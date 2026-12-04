@@ -1,0 +1,370 @@
+"""Generic, source-bound operations for procedures outside the character tables."""
+import re
+import unicodedata
+
+OPS = {"book_table","book_progress","book_binding","book_option","attune","unattune","wear_magic","charges","pearl_of_power","staff_self_armor","staff_mage_armor","staff_shield","drink_healing_potion"}
+SCHEMA = """
+喝治疗药水或给队友喂药用 drink_healing_potion，actor 持药并使用动作，target 为自己或能接触到的队友，item 为背包中确切的药水名称，source 为城主指南第140页治疗药水表或普通治疗药水的战役附录条目。
+使用防护法杖施放法师护甲用 staff_mage_armor，target 为可触及的自愿目标，给他人施放时填 willing_targets，item 为防护法杖，source 为战役附录物品原文。这个动作自行扣除充能。防护法杖施放护盾术用 staff_shield，消耗动作和2充能。
+法力再生珍珠用 pearl_of_power，item 为法力再生珍珠，source 取物品条文，rank 选择已消耗法术位的原环阶。兼职角色选择契约位时填 pact:true。命令语、动作与黎明次数由引擎核对。
+读书操作均需要source=本轮实际查到的原文id。book_table：table为原文骰表的表头（如温度），由后端选行掷骰；hidden=true用于主持暗表。
+book_option：只有玩家明确提出采用或停用书内可选规则时才提交 name、enabled（布尔）、quote（具体条文）、source；在后续检定中先确认该规则已开启。击杀经验和角色数据始终依既定游戏设置结算。
+book_progress：actor、name、delta（带符号整数）、unit、reason、quote（逐字支撑本次变更的条文）；维护条文要求的特殊进度或次数，不能修改金币、经验、职业资源或生命值。
+book_binding：针对书中有规则且会影响后续场景的契约、诅咒、魔法物品特性或世界条件，保存其适用范围和解除条件。subject取在场角色位或当前地点/物件确切名称，name、trigger、consequence、end_condition、reason、quote逐字规则、minutes（有定时才填）。 mode:'end'仅依已满足的解除条件结束同名记录。绑定仅提供后续裁定的事实，数值变化仍用本引擎操作。
+attune/unattune：actor、item（背包的确切魔法物品）、source（物品自己条文）， spend_short_rest 默认为true，为专注同调经过一小时，不能和另一个同调合并；若刚完成同一短休传false。wear_magic：actor,item,source,worn（布尔）表示着装/卸下饰品。charges：actor,item,source,amount（使用正整数充能）或 mode:'dawn' / 'dusk'（按物品条文在黎明 / 黄昏恢复）；数值和骰式读取物品条文。
+"""
+
+def norm(v):
+    return re.sub(r"\s+","",unicodedata.normalize("NFKC",str(v))).casefold()
+
+
+POTION_TABLE="dmg:r140-923"
+
+
+def healing_potion_row(text,item):
+    if not re.fullmatch(r"(?:高等|强效|极效)?治疗药水",item):return None
+    return re.search(r"^"+re.escape(item)+r"[ \t]+(?:[a-z]+[ \t]+)?\S+[ \t]+(\d+d\d+\+\d+)$",text,re.M)
+
+
+def finish_binding(state,key,reason,at=None):
+    row=state["book_bindings"].pop(key)
+    state.setdefault("book_history",[]).append({**row,"ended":state["minutes"] if at is None else at,"ended_by":reason})
+
+
+def expire_bindings(state):
+    for key,row in list(state.get("book_bindings",{}).items()):
+        if row.get("until") is not None and row["until"]<=state["minutes"]:
+            finish_binding(state,key,"持续时间结束",row["until"])
+
+
+def magic_bonus(card, stat):
+    worn=card.get("worn_magic",{})
+    return sum(spec.get(stat,0) for name,spec in worn.items()
+               if card.get("inventory",{}).get(name,0)>0 and
+               (not spec["requires_attunement"] or name in card.get("attuned",[])))
+
+def tables(text):
+    result=[]
+    header=re.compile(r"^\s*(\d*)d(4|6|8|10|12|20|100|%)\s+([^\d].{0,90})$",re.I)
+    row=re.compile(r"^\s*(\d{1,3})(?:\s*[~～–—\-至]\s*(\d{1,3}))?\s+(.+)$")
+    lines=text.splitlines()
+    for i,line in enumerate(lines):
+        match=header.match(line)
+        if not match: continue
+        count=int(match[1] or 1); sides=int(match[2].replace("%","100"))
+        first=count; last=count*sides; expected=first; rows=[]
+        for raw in lines[i+1:]:
+            if raw.startswith("〔PDF p") or not raw.strip(): continue
+            cell=row.match(raw)
+            if not cell:
+                if rows and not header.match(raw):
+                    rows[-1][2]+=" "+raw.strip()
+                    continue
+                break
+            lo=int(cell[1]);hi=int(cell[2] or cell[1])
+            lo=100 if lo==0 and sides==100 else lo
+            hi=100 if hi==0 and sides==100 else hi
+            if lo!=expected or hi<lo or hi>last:break
+            rows.append([lo,hi,cell[3].strip()]);expected=hi+1
+            if hi==last:break
+        if expected==last+1: result.append((match[3].strip(),count,sides,rows))
+    return result
+
+
+def apply(state,op,out,sources):
+    import rules
+    hit=next((s for s in sources if s.get("id")==op.get("source")),None)
+    rules.require(hit is not None,"须先查到完整原文，再提交source")
+    text=hit["text"];compact=norm(text);kind=op["op"]
+    if kind=="book_option":
+        name=rules.string(op.get("name"),"可选规则名",100)
+        quote=rules.string(op.get("quote"),"所采用的规则",500)
+        rules.require(hit["kind"] in ("dmg","phb") and norm(quote) in compact and len(norm(quote))>3,"需要本次查到的可选条文")
+        enabled=op.get("enabled")
+        rules.require(type(enabled) is bool,"须明确启用或停用")
+        state.setdefault("book_options",{})[name]={"enabled":enabled,"source":hit["id"],"quote":quote}
+        out.append(f"本团{'启用' if enabled else '停用'}{name}（{hit['title']}）。");return
+    if kind=="book_binding":
+        subject=rules.string(op.get("subject"),"影响的对象",90)
+        name=rules.string(op.get("name"),"条文效果名",90)
+        quote=rules.string(op.get("quote"),"持续规则依据",450)
+        rules.require(len(norm(quote))>=4 and norm(quote) in compact,"持续规则依据须在原文中")
+        key=subject+"/"+name
+        ledger=state.setdefault("book_bindings",{})
+        reason=rules.string(op.get("reason"),"实际发生的事件",240)
+        if op.get("mode")=="end":
+            rules.require(key in ledger,"没有可结束的有效规则")
+            finish_binding(state,key,reason)
+        else:
+            duration=op.get("minutes")
+            if duration is not None:
+                rules.require(type(duration) in (float,int) and 0<duration<=52560000,"持续分钟须为有限正数")
+            spell=op.get("concentration_spell")
+            caster=op.get("actor","hero")
+            if spell:
+                rules.require(rules.actor(state,caster).get("concentration")==spell,"施法者必须在专注该法术")
+            if hit["kind"]=="phb" and "施法时间" in text and re.search(r"(?:你(?:再次|再度)施[展放]该法术|你再施放此法术).{0,65}(?:该|此)法术(?:终止|结束)",compact):
+                for prior in [k for k,b in ledger.items() if b["source"]==hit["id"] and b.get("actor")==caster]:
+                    finish_binding(state,prior,"同一施法者再次施放")
+            if key in ledger:finish_binding(state,key,"同名条件已更新")
+            ledger[key]={"name":name,"subject":subject,"source":hit["id"],"quote":quote,"reason":reason,
+                         "trigger":rules.string(op.get("trigger"),"触发条件",200),
+                         "consequence":rules.string(op.get("consequence"),"规则影响",300),
+                         "end_condition":rules.string(op.get("end_condition"),"结束条件",200),
+                         "start":state["minutes"],"until":state["minutes"]+duration if duration else None,
+                         "place":state.get("scene_location",""),"actor":op.get("actor","hero")}
+            if spell:ledger[key].update(caster=caster,concentration_spell=spell)
+        if not op.get("hidden") and hit["kind"] in ("phb","dmg"):
+            out.append(f"{subject}：{name}（{reason}）。")
+        return
+    if kind=="book_table":
+        name=norm(op.get("table",""))
+        if ":t-" in hit["id"]:
+            from book_tables import roll_spec
+            spec=roll_spec(hit["id"])
+            rules.require(spec is not None,"该表按指定条件查列，无独立骰面。")
+            choices=[spec]
+        elif re.search(r"魔法物品表\s*[A-I]\b|Magic Item Table [A-I]\b",hit["title"],re.I):
+            import library
+            face=rules.dice(100)
+            result=library.roll_table(hit["id"],face)
+            faces=[face]
+            if result.get("subdie"):
+                subface=rules.dice(result["subdie"]);faces.append(subface)
+                result=library.roll_table(hit["id"],face,subface)
+            answer=result.get("subresult",result["text"])
+            rules.record(state,out,f"{hit['title']}：{faces}，{answer}",faces,op.get("hidden",False),source=hit["id"],result=answer,place=state.get("scene_location",""))
+            return
+        else:
+            choices=[t for t in tables(text) if name and name in norm(t[0])]
+        rules.require(len(choices)==1,"需有唯一、覆盖完整数字范围的书表；请补查具体表头或相邻页")
+        title,count,sides,rows=choices[0]
+        faces=[rules.dice(sides) for _ in range(count)];total=sum(faces)
+        answer=next(r[2] for r in rows if r[0]<=total<=r[1])
+        rules.record(state,out,f"{title}：{count}d{sides} {faces} = {total}，{answer}",faces,
+                     bool(op.get("hidden")) or hit["kind"]=="campaign",source=hit["id"],result=answer)
+        return
+    actor=op.get("actor","hero")
+    card=rules.actor(state,actor)
+    rules.require(actor in state["party"] and card["status"]=="alive","需要在场的存活队员")
+    if kind=="book_progress":
+        name=rules.string(op.get("name"),"规则进度",80);unit=rules.string(op.get("unit"),"单位",20)
+        quote=rules.string(op.get("quote"),"进度依据",400)
+        rules.require(len(norm(quote))>=4 and norm(quote) in compact,"进度依据必须逐字匹配原文")
+        delta=rules.integer(op.get("delta"),-1000,1000,"变化")
+        reason=rules.string(op.get("reason"),"造成变化的实际事件",160)
+        table=card.setdefault("book_progress",{})
+        tag=hit["id"]+"/"+name
+        rec=table.setdefault(tag,{"name":name,"unit":unit,"value":0,"source":hit["id"]})
+        rules.require(rec["unit"]==unit and rec["value"]+delta>=0,"单位不一致或目标没有足够的进度")
+        rec["value"]+=delta;rec["last_event"]=reason
+        out.append(f"{card['name']}的{name} {delta:+}，累计 {rec['value']} {unit}（{reason}）。");return
+    item=rules.string(op.get("item"),"魔法物品",90)
+    rules.require(card["inventory"].get(item,0)>0,"背包里没有这件物品")
+    heading=hit["title"].rsplit(" · ",1)[-1]
+    from library import CAMPAIGN_ITEM_NAMES
+    item_name=CAMPAIGN_ITEM_NAMES.get(item,item)
+    if kind=="drink_healing_potion":
+        dice=None
+        if hit["id"]==POTION_TABLE:
+            dice=healing_potion_row(text,item)
+        elif item=="治疗药水" and "Potion of Healing" in heading:
+            dice=re.search(r"饮用此药水后,你恢复(\d+d\d+\+\d+)点生命值",compact)
+        rules.require(dice,"需要与背包内药水品质一致的恢复条文")
+        target=op.get("target",actor)
+        rules.require(target in state["party"],"需要指定一名队员")
+        patient=state["party"][target]
+        if target!=actor:
+            start,end=(rules.divination.where(state,k) for k in (actor,target))
+            rules.require(patient["status"]!="dead","死者需要复活")
+            rules.require(start is not None and end is not None and abs(start-end)<=5,"需要靠近到能够接触受药者的位置")
+        rules.spend(state,actor,"action")
+        rules.process(state,dict(op="item",actor=actor,item=item,quantity=-1,reason="饮用治疗药水"),out,sources)
+        rules.heal(patient,rules.damage_roll(state,dice[1],out,"治疗药水恢复"),out)
+        if not state["combat"].get("active"):rules.clock(state,.1)
+        return
+    rules.require(any(norm(n) in norm(heading) for n in (item,item_name)),"请使用该物品自己的条目")
+    descriptor="".join(line for line in text.splitlines()[:6] if not line.startswith("〔PDF"))
+    need="同调" in descriptor
+    attuned=card.setdefault("attuned",[])
+    if kind=="wear_magic":
+        worn=card.setdefault("worn_magic",{})
+        if op.get("worn",True):
+            rules.require(any(k in descriptor for k in ("戒指","斗篷","项链","护符","奇物","护腕")),"护甲、盾牌与武器使用equip操作")
+            spec={"requires_attunement":need,"source":hit["id"]}
+            bonus=re.search(r"(?:你的)?ac(和豁免(?:检定)?)?(?:获得|具有|得到)\+(\d+)加值",compact)
+            if bonus:
+                spec["AC"]=int(bonus[2])
+                if bonus[1]:spec["save"]=int(bonus[2])
+            worn[item]=spec
+        else:
+            rules.require(item in worn,"尚未着装该物品")
+            del worn[item]
+        rules.recalc_ac(card)
+        out.append(f"{card['name']}{'着装' if item in worn else '卸下'}{item}，AC {card['ac']}。");return
+    if kind in ("attune","unattune"):
+        if kind=="attune":
+            rules.require(need and all(CAMPAIGN_ITEM_NAMES.get(n,n)!=item_name for n in attuned) and len(attuned)<3,"需要可同调、尚未同调的物品和空闲的同调位")
+            jobs=card.get("class_levels",{card["class"]:card["level"]})
+            header=norm(descriptor)
+            clause=re.search(r"\((?:须|需|需要)([^()]*?)同调\)",header)
+            requirement=clause[1] if clause else ""
+            device=jobs.get("游荡者",0)>=13 and card.get("subclasses",{}).get("游荡者")=="盗贼"
+            applicable=[j for j in rules.CLASS if j in requirement]
+            if "诗人" in requirement:applicable.append("吟游诗人")
+            if applicable and not device:rules.require(any(j in jobs for j in applicable),"不满足该物品的职业先决条件")
+            if "矮人" in requirement and not device:rules.require("矮人" in card["race"],"该物品要求矮人同调")
+            if "精灵或半精灵" in requirement and not device:rules.require("精灵" in card["race"],"该物品要求精灵或半精灵同调")
+            if "中立善良" in requirement:rules.require(card.get("alignment")=="中立善良","该物品要求中立善良阵营")
+            for alignment in ("善良","邪恶"):
+                if alignment+"阵营生物" in requirement:
+                    rules.require(card.get("alignment","").endswith(alignment),f"该物品要求{alignment}阵营")
+            if "非守序" in requirement:
+                alignment=card.get("alignment")
+                rules.require(alignment in rules.dmg_options.ALIGNMENTS and not alignment.startswith("守序"),"该物品要求已确定的非守序阵营")
+            minimum=re.search(r"(\d+)级",requirement)
+            if minimum and not device:rules.require(card["level"]>=int(minimum[1]),"不满足该物品的等级先决条件")
+            if "施法者" in requirement:rules.require(rules.build.has_spell(card),"须具备施法能力")
+            if device and (applicable or "矮人" in requirement or "精灵或半精灵" in requirement or minimum):
+                out.append("使用魔法装置允许忽略该物品的职业、种族和等级要求（玩家手册第97页）。")
+        else:
+            rules.require(item in attuned and "诅咒" not in text,"物品未同调或诅咒阻止自愿解除")
+            rules.require(item!="月刃","按月刃条文，同调持续至持有者死亡或武器被摧毁。")
+        if op.get("spend_short_rest",True):
+            rules.process(state,{"op":"rest","kind":"short"},out,sources)
+        rules.require(card.get("attunement_rest")!=state["minutes"],"一次短休只能专注一件物品")
+        if not op.get("spend_short_rest",True):
+            rules.require(card.get("last_short_rest_at")==state["minutes"],"须刚完成同一段短休")
+        card["attunement_rest"]=state["minutes"]
+        if kind=="attune": attuned.append(item)
+        else: attuned.remove(item)
+        rules.recalc_ac(card)
+        out.append(f"{card['name']}{'完成' if kind=='attune' else '解除'}与{item}的同调。");return
+    recovering=kind=="charges" and op.get("mode") in ("dawn","dusk")
+    if not recovering:
+        rules.require(not need or item in attuned,"需要先完成同调")
+    if kind in ("staff_self_armor","staff_mage_armor","staff_shield"):
+        spell="护盾术" if kind=="staff_shield" else "法师护甲"
+        rules.require(item=="防护法杖" and item in attuned and spell in text and "Staff of Defense" in heading,"需要已同调的防护法杖及附录原文")
+        if kind in ("staff_self_armor","staff_shield"):
+            rules.require(op.get("target",actor)==actor and op.get("targets",[]) in ([],[actor]),"这次施法只针对自己")
+        rules.require(item in card.get("hands",{}).values(),"须先手持防护法杖")
+        lists=rules.tables()[0]
+        jobs=set(card["class_levels"])
+        if any(sub in ("奥法骑士","诡术师") for sub in card.get("subclasses",{}).values()):jobs.add("法师")
+        rules.require(any(spell in lists.get(job,{}) for job in jobs),f"{spell}须在持用者的职业法术列表中")
+        rules.require(not rules.rage.active(card) and not rules.forms.active(card),"当前形态或狂暴状态无法用法杖施法")
+        rules.spend(state,actor,"action")
+        if not state["combat"].get("active"):rules.clock(state,.1)
+        if kind=="staff_shield":
+            rules.grant_shield(state,card)
+            out.append(f"{card['name']}施放护盾术，当前 AC {card['ac']}，持续到自己下回合开始。")
+        else:
+            rules.mage_armor.protection(state,actor,{k:op[k] for k in ("target","targets","willing_targets","willing") if k in op},out,None)
+        update_charges(state,{**op,"mode":"spend","amount":2 if kind=="staff_shield" else 1},card,item,compact,out)
+        return
+    if kind=="pearl_of_power":
+        rules.require(item=="法力再生珍珠" and item in attuned,"需要已同调的法力再生珍珠")
+        day=int(state["minutes"]//1440)
+        rules.require(card.get("pearl_used_day")!=day,"珍珠须等到次日黎明才能再次启动")
+        rules.require("沉默" not in rules.conditions.all_names(card) and rules.silence.sound_reaches(state,actor,actor),"沉默术阻止说出珍珠的命令语")
+        rank=rules.integer(op.get("rank"),1,9,"已消耗法术位的环阶")
+        restored=min(rank,3)
+        if op.get("pact") and list(card["class_levels"])!=["邪术师"]:
+            pact=card.get("pact",{})
+            rules.require(pact.get("rank")==rank and pact["remaining"]+pact.get("pearl_converted",0)<pact["max"],"没有该环阶可恢复的已消耗契约位")
+            rules.spend(state,actor,"action")
+            if restored==rank:pact["remaining"]+=1
+            else:
+                pact["pearl_converted"]=pact.get("pearl_converted",0)+1
+                pact["pearl_slots"]=pact.get("pearl_slots",0)+1
+            card["pearl_used_day"]=day
+            out.append(f"{card['name']}以法力再生珍珠恢复一个 {restored} 环契约位。")
+            return
+        slots=card["slots"];maximum=card["slot_max"]
+        converted=card.get("pearl_converted",{}).get(str(rank),0)
+        rules.require(rank<=len(maximum) and slots[rank-1]-rules.build.flexible_slots(card,rank)+converted<maximum[rank-1],"该环阶没有可恢复的已消耗法术位")
+        rules.spend(state,actor,"action")
+        slots[restored-1]+=1
+        if rank>3:
+            card.setdefault("pearl_converted",{})[str(rank)]=converted+1
+        if list(card["class_levels"])==["邪术师"] and card.get("pact"):
+            card["pact"]["remaining"]=slots[card["pact"]["rank"]-1]
+        card["pearl_used_day"]=day
+        out.append(f"{card['name']}说出法力再生珍珠的命令语，恢复一个 {restored} 环法术位。")
+        return
+    rules.require(item!="公羊戒指" or op.get("mode")=="dawn","公羊戒指用 ram_ring 一次结算充能、攻击或破物检定")
+    return update_charges(state,op,card,item,compact,out)
+
+
+def recharge_rule(compact):
+    return re.search(r"(黎明|黄昏)(?:时)?(?:每天)?(?:恢复|重新获得)(\d+d\d+(?:[+-]\d+)?|\d+)",compact)
+
+
+def recharge_items(state,start,out):
+    import library
+    import rules
+    end=state["minutes"]
+    if start//720==end//720:return
+    entries=[(item,charge,True) for card in state["party"].values()
+             for item,charge in card.get("item_charges",{}).items() if card.get("inventory",{}).get(item)]
+    entries.extend((row["item"],row["item_charge"],False) for row in state.get("ground_items",[])
+                   if "item_charge" in row and "item" in row)
+    for item,charge,carried in entries:
+        if not isinstance(charge,dict) or not {"remaining","max"}<=charge.keys():continue
+        source=charge.get("source")
+        if source:hit=library.read(source)
+        elif item in ("蜘蛛法杖","防护法杖","魔法飞弹魔杖"):
+            hits=library.lookup(item,["campaign"],1)
+            hit=hits[0] if hits else None
+        else:continue
+        regen=recharge_rule(norm(hit["text"])) if hit else None
+        if not regen:continue
+        offset=720 if regen[1]=="黄昏" else 0
+        first=int((start-offset)//1440)
+        last=int((end-offset)//1440)
+        for day in range(max(first,charge.get("day",first))+1,last+1):
+            charge["day"]=day
+            if charge["remaining"]>=charge["max"]:
+                charge["day"]=last
+                break
+            if carried:
+                amount=rules.damage_roll(state,regen[2],out,item+"·"+regen[1]+"充能恢复")
+            else:
+                amount,_=rules.roll_expr(regen[2])
+            charge["remaining"]=min(charge["max"],charge["remaining"]+amount)
+            if carried:out.append(f"{item}剩余充能 {charge['remaining']}/{charge['max']}。")
+
+
+def update_charges(state,op,card,item,compact,out):
+    import rules
+    match=re.search(r"(?:有|具备)(\d+)(?:发|次|点|个)?充能",compact)
+    rules.require(match is not None,"此条目未确认充能上限")
+    cap=int(match[1])
+    regen=recharge_rule(compact)
+    dusk=bool(regen and regen[1]=="黄昏")
+    # The campaign clock already counts dawns in 1440-minute intervals.
+    day=int((state["minutes"]-(720 if dusk else 0))//1440)
+    charge=card.setdefault("item_charges",{}).setdefault(item,{"remaining":cap,"max":cap,"day":day})
+    if op.get("source"):charge["source"]=op["source"]
+    if op.get("mode") in ("dawn","dusk"):
+        phase="黄昏" if dusk else "黎明"
+        rules.require(regen and op["mode"]==("dusk" if dusk else "dawn") and day>charge["day"],
+                      f"须经过新的{phase}且条文给出了恢复骰式")
+        n=rules.damage_roll(state,regen[2],out,"充能恢复")
+        charge.update(remaining=min(cap,charge["remaining"]+n),day=day)
+    else:
+        amount=rules.integer(op.get("amount"),1,charge["remaining"],"消耗充能");charge["remaining"]-=amount
+        if not charge["remaining"] and re.search(r"(?:充能耗尽|最后一[发个次]充能).{0,24}d20",compact) and re.search(r"(?:化为|摧毁|毁灭)",compact):
+            face=rules.dice(20);rules.record(state,out,f"充能耗尽：d20 [{face}]",[face])
+            if face==1 and re.search(r"(?:骰值为|结果为|如果是)1",compact):
+                attuned=card.get("attuned",[])
+                if item in attuned:attuned.remove(item)
+                card.get("worn_magic",{}).pop(item,None)
+                del card["item_charges"][item]
+                rules.process(state,dict(op="item",actor=op.get("actor","hero"),item=item,
+                              quantity=-1,reason="末次充能掷出1，物品按条文毁坏"),out,[])
+                rules.recalc_ac(card)
+                out.append(f"{item}耗尽充能后毁坏。");return
+    out.append(f"{item}剩余充能 {charge['remaining']}/{cap}。")
+

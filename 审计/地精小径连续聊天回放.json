@@ -1,0 +1,1715 @@
+{
+  "起点": {
+    "原独立存档": {
+      "source": ".aidm\\journey-calendar.bench.sqlite3",
+      "place": "无冬城·酒馆后巷货栈",
+      "initial_minutes": 1470,
+      "hero": "阿黛",
+      "xp": 0
+    },
+    "起点说明": "原独立存档停在无冬城，未发现持久保存的已结束弯道战。复制后通过原护送场景、实际先攻/移动/攻击/逃跑/结束战斗操作制作战后夹具。仅用于制作起点的骰面被固定：游侠命中取20、伤害骰最大，地精攻击取1。聊天回合将使用正常随机骰。",
+    "战斗总回合操作": [
+      "阿黛以短剑攻击路北的地精甲：d20 [20] +5 = 25，目标 15，成功",
+      "短剑：1d6+3（重击加倍骰数） [6, 6] = 15",
+      "路北的地精甲 受到 15 点伤害，剩余 HP 0。",
+      "击杀路北的地精甲，参战者各得 50 EXP。",
+      "路北的地精甲：死亡。",
+      "第 1 轮，轮到路南的地精丁。",
+      "路南的地精丁以短弓攻击阿黛：d20 [1] +4 = 5，目标 16，失败",
+      "第 1 轮，轮到路北的地精丙。",
+      "路北的地精丙以短弓攻击阿黛：d20 [1] +4 = 5，目标 16，失败",
+      "第 1 轮，轮到路南的地精乙。",
+      "路南的地精乙以弯刀攻击阿黛：d20 [1] +4 = 5，目标 16，失败",
+      "第 2 轮，轮到阿黛。",
+      "阿黛以短剑攻击路南的地精乙：d20 [20] +5 = 25，目标 15，成功",
+      "短剑：1d6+3（重击加倍骰数） [6, 6] = 15",
+      "路南的地精乙 受到 15 点伤害，剩余 HP 0。",
+      "击杀路南的地精乙，参战者各得 50 EXP。",
+      "路南的地精乙：死亡。",
+      "第 2 轮，轮到路南的地精丁。",
+      "路南的地精丁以短弓攻击阿黛：d20 [1] +4 = 5，目标 16，失败",
+      "第 2 轮，轮到路北的地精丙。",
+      "路北的地精丙以短弓攻击阿黛：d20 [1] +4 = 5，目标 16，失败",
+      "第 3 轮，轮到阿黛。",
+      "阿黛移动25尺。",
+      "阿黛以短剑攻击路北的地精丙：d20 [20] +5 = 25，目标 15，成功",
+      "短剑：1d6+3（重击加倍骰数） [6, 6] = 15",
+      "路北的地精丙 受到 15 点伤害，剩余 HP 0。",
+      "击杀路北的地精丙，参战者各得 50 EXP。",
+      "路北的地精丙：死亡。",
+      "第 3 轮，轮到路南的地精丁。",
+      "路南的地精丁退出战斗，无击杀经验。",
+      "第 4 轮，轮到阿黛。"
+    ],
+    "战后": {
+      "地点": "三猪小径 · 弯道",
+      "分钟": 4590.3,
+      "血量": 11,
+      "经验": 150,
+      "伏击者": [
+        "dead",
+        "dead",
+        "dead",
+        "escaped"
+      ]
+    },
+    "实玩存档": ".aidm\\trail-play-272da22591\\campaign.sqlite3"
+  },
+  "聊天回合": [
+    {
+      "label": "调查",
+      "request": "我检查伏击现场，辨认脚印和拖痕。",
+      "action": "4107abce-6e81-4fbe-a603-4431cb0cd6f7",
+      "before": {
+        "location": "三猪小径 · 弯道",
+        "scene_location": "三猪小径 · 弯道",
+        "minutes": 4590.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {},
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "escorting",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "after": {
+        "location": "三猪小径 · 弯道",
+        "scene_location": "三猪小径 · 弯道",
+        "minutes": 4590.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {},
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          }
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "escorting",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "reply": {
+        "role": "assistant",
+        "text": "北侧灌木后有一条向西北延伸的小径。来回踩踏的地面表明这里曾反复设伏。",
+        "rolls": [],
+        "sources": [],
+        "evidence": [],
+        "action_id": "4107abce-6e81-4fbe-a603-4431cb0cd6f7",
+        "witnessed_for": {
+          "hero": "3db024b81d15427186f0a9b7f2947c20"
+        },
+        "stats": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "api_ms": 0,
+          "cached_tokens": 0
+        }
+      },
+      "stage": "done",
+      "stats": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "stages": [],
+      "wall_ms": 642,
+      "error": ""
+    },
+    {
+      "label": "限定路程",
+      "request": "我自己沿小径只走五分钟。",
+      "action": "777601b8-8736-470b-af4b-40965b32b2a4",
+      "before": {
+        "location": "三猪小径 · 弯道",
+        "scene_location": "三猪小径 · 弯道",
+        "minutes": 4590.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {},
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          }
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "escorting",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "after": {
+        "location": "地精小径 · 0.25英里处",
+        "scene_location": "地精小径 · 0.25英里处",
+        "minutes": 4595.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {},
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25
+          }
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "reply": {
+        "role": "assistant",
+        "text": "你们沿小径走了0.25英里，在林中停下。",
+        "rolls": [],
+        "sources": [],
+        "evidence": [],
+        "action_id": "777601b8-8736-470b-af4b-40965b32b2a4",
+        "witnessed_for": {
+          "hero": "3db024b81d15427186f0a9b7f2947c20"
+        },
+        "stats": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "api_ms": 0,
+          "cached_tokens": 0
+        }
+      },
+      "stage": "done",
+      "stats": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "stages": [],
+      "wall_ms": 66,
+      "error": ""
+    },
+    {
+      "label": "第一次折返",
+      "request": "我沿原路返回弯道。",
+      "action": "4e36cda3-0b61-45f9-ba89-e2e9411e3b45",
+      "before": {
+        "location": "地精小径 · 0.25英里处",
+        "scene_location": "地精小径 · 0.25英里处",
+        "minutes": 4595.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {},
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25
+          }
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "after": {
+        "location": "三猪小径 · 弯道",
+        "scene_location": "三猪小径 · 弯道",
+        "minutes": 4600.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {},
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0
+          }
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "reply": {
+        "role": "assistant",
+        "text": "你沿走过的小径回到伏击地点。",
+        "rolls": [],
+        "sources": [],
+        "evidence": [],
+        "action_id": "4e36cda3-0b61-45f9-ba89-e2e9411e3b45",
+        "witnessed_for": {
+          "hero": "3db024b81d15427186f0a9b7f2947c20"
+        },
+        "stats": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "api_ms": 0,
+          "cached_tokens": 0
+        }
+      },
+      "stage": "done",
+      "stats": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "stages": [],
+      "wall_ms": 55,
+      "error": ""
+    },
+    {
+      "label": "搜寻绳套",
+      "request": "我独自沿小径前进，一边搜寻陷阱。",
+      "action": "b4b56968-778f-4684-a991-07e0a68b554a",
+      "before": {
+        "location": "三猪小径 · 弯道",
+        "scene_location": "三猪小径 · 弯道",
+        "minutes": 4600.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {},
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0
+          }
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "after": {
+        "location": "地精小径 · 0.5英里处",
+        "scene_location": "地精小径 · 0.5英里处",
+        "minutes": 4610.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5
+          },
+          "other_pending": {},
+          "pending": {
+            "where": "地精小径 · 0.5英里处",
+            "trap": "圈套",
+            "leader": "3db024b81d15427186f0a9b7f2947c20",
+            "state": "seen"
+          }
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "reply": {
+        "role": "assistant",
+        "text": "阿黛在踏过去之前发现了圈套。你们停在它前面。",
+        "rolls": [],
+        "sources": [],
+        "evidence": [],
+        "action_id": "b4b56968-778f-4684-a991-07e0a68b554a",
+        "witnessed_for": {
+          "hero": "3db024b81d15427186f0a9b7f2947c20"
+        },
+        "stats": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "api_ms": 0,
+          "cached_tokens": 0
+        }
+      },
+      "stage": "done",
+      "stats": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "stages": [],
+      "wall_ms": 59,
+      "error": ""
+    },
+    {
+      "label": "选择绕行",
+      "request": "我从旁边绕过圈套。",
+      "action": "39c5231d-3d6e-4fea-9601-6f1a0e7740ff",
+      "before": {
+        "location": "地精小径 · 0.5英里处",
+        "scene_location": "地精小径 · 0.5英里处",
+        "minutes": 4610.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5
+          },
+          "other_pending": {},
+          "pending": {
+            "where": "地精小径 · 0.5英里处",
+            "trap": "圈套",
+            "leader": "3db024b81d15427186f0a9b7f2947c20",
+            "state": "seen"
+          }
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "after": {
+        "location": "地精小径 · 0.5英里处",
+        "scene_location": "地精小径 · 0.5英里处",
+        "minutes": 4610.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5
+          },
+          "other_pending": {}
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "reply": {
+        "role": "assistant",
+        "text": "你们绕过了圈套，记住了安全的落脚处。",
+        "rolls": [],
+        "sources": [],
+        "evidence": [],
+        "action_id": "39c5231d-3d6e-4fea-9601-6f1a0e7740ff",
+        "witnessed_for": {
+          "hero": "3db024b81d15427186f0a9b7f2947c20"
+        },
+        "stats": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "api_ms": 0,
+          "cached_tokens": 0
+        }
+      },
+      "stage": "done",
+      "stats": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "stages": [],
+      "wall_ms": 57,
+      "error": ""
+    },
+    {
+      "label": "继续探路",
+      "request": "我沿小径继续往前走，留心脚下。",
+      "action": "c2bb3f78-bd94-4554-8e3f-471d8ab62ad1",
+      "before": {
+        "location": "地精小径 · 0.5英里处",
+        "scene_location": "地精小径 · 0.5英里处",
+        "minutes": 4610.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5
+          },
+          "other_pending": {}
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "after": {
+        "location": "地精小径 · 1英里处",
+        "scene_location": "地精小径 · 1英里处",
+        "minutes": 4620.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            },
+            "陷坑": {
+              "known": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5,
+            "地精小径 · 1英里处": 1.0
+          },
+          "other_pending": {},
+          "pending": {
+            "where": "地精小径 · 1英里处",
+            "trap": "陷坑",
+            "leader": "3db024b81d15427186f0a9b7f2947c20",
+            "state": "seen"
+          }
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "reply": {
+        "role": "assistant",
+        "text": "阿黛在踏过去之前发现了陷坑。你们停在它前面。",
+        "rolls": [],
+        "sources": [],
+        "evidence": [],
+        "action_id": "c2bb3f78-bd94-4554-8e3f-471d8ab62ad1",
+        "witnessed_for": {
+          "hero": "3db024b81d15427186f0a9b7f2947c20"
+        },
+        "stats": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "api_ms": 0,
+          "cached_tokens": 0
+        }
+      },
+      "stage": "done",
+      "stats": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "stages": [],
+      "wall_ms": 59,
+      "error": ""
+    },
+    {
+      "label": "选择绕行",
+      "request": "我从旁边绕过陷坑。",
+      "action": "0c55b109-bca8-4ec7-a1f8-8982fcb7d6e4",
+      "before": {
+        "location": "地精小径 · 1英里处",
+        "scene_location": "地精小径 · 1英里处",
+        "minutes": 4620.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            },
+            "陷坑": {
+              "known": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5,
+            "地精小径 · 1英里处": 1.0
+          },
+          "other_pending": {},
+          "pending": {
+            "where": "地精小径 · 1英里处",
+            "trap": "陷坑",
+            "leader": "3db024b81d15427186f0a9b7f2947c20",
+            "state": "seen"
+          }
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "after": {
+        "location": "地精小径 · 1英里处",
+        "scene_location": "地精小径 · 1英里处",
+        "minutes": 4620.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            },
+            "陷坑": {
+              "known": true,
+              "bypass": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5,
+            "地精小径 · 1英里处": 1.0
+          },
+          "other_pending": {}
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "reply": {
+        "role": "assistant",
+        "text": "你们绕过了陷坑，记住了安全的落脚处。",
+        "rolls": [],
+        "sources": [],
+        "evidence": [],
+        "action_id": "0c55b109-bca8-4ec7-a1f8-8982fcb7d6e4",
+        "witnessed_for": {
+          "hero": "3db024b81d15427186f0a9b7f2947c20"
+        },
+        "stats": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "api_ms": 0,
+          "cached_tokens": 0
+        }
+      },
+      "stage": "done",
+      "stats": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "stages": [],
+      "wall_ms": 58,
+      "error": ""
+    },
+    {
+      "label": "继续探路",
+      "request": "我沿小径继续往前走，留心脚下。",
+      "action": "f4ad56ac-1b50-4437-aaf7-d536b1be691e",
+      "before": {
+        "location": "地精小径 · 1英里处",
+        "scene_location": "地精小径 · 1英里处",
+        "minutes": 4620.3,
+        "hp": 11,
+        "xp": 150,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            },
+            "陷坑": {
+              "known": true,
+              "bypass": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5,
+            "地精小径 · 1英里处": 1.0
+          },
+          "other_pending": {}
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "after": {
+        "location": "克拉摩窝点 · 洞口",
+        "scene_location": "克拉摩窝点 · 洞口",
+        "minutes": 4700.3,
+        "hp": 11,
+        "xp": 225,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            },
+            "陷坑": {
+              "known": true,
+              "bypass": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5,
+            "地精小径 · 1英里处": 1.0,
+            "克拉摩窝点 · 洞口": 5.0
+          },
+          "other_pending": {},
+          "reached": true,
+          "awarded": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "reply": {
+        "role": "assistant",
+        "text": "山坡脚下出现一个大洞口，浅溪从洞口流出，溪流右岸有一条进洞的干燥窄路。你停在洞外。",
+        "rolls": [
+          "阿黛完成地精踪迹里程碑，获得 75 EXP。"
+        ],
+        "sources": [],
+        "evidence": [],
+        "action_id": "f4ad56ac-1b50-4437-aaf7-d536b1be691e",
+        "witnessed_for": {
+          "hero": "3db024b81d15427186f0a9b7f2947c20"
+        },
+        "stats": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "api_ms": 0,
+          "cached_tokens": 0
+        }
+      },
+      "stage": "done",
+      "stats": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "stages": [],
+      "wall_ms": 60,
+      "error": ""
+    },
+    {
+      "label": "洞口折返",
+      "request": "我沿原路返回弯道。",
+      "action": "c8daa615-5f57-4c4b-9d21-c1283be15c47",
+      "before": {
+        "location": "克拉摩窝点 · 洞口",
+        "scene_location": "克拉摩窝点 · 洞口",
+        "minutes": 4700.3,
+        "hp": 11,
+        "xp": 225,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            },
+            "陷坑": {
+              "known": true,
+              "bypass": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5,
+            "地精小径 · 1英里处": 1.0,
+            "克拉摩窝点 · 洞口": 5.0
+          },
+          "other_pending": {},
+          "reached": true,
+          "awarded": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "after": {
+        "location": "三猪小径 · 弯道",
+        "scene_location": "三猪小径 · 弯道",
+        "minutes": 4800.3,
+        "hp": 11,
+        "xp": 225,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            },
+            "陷坑": {
+              "known": true,
+              "bypass": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5,
+            "地精小径 · 1英里处": 1.0,
+            "克拉摩窝点 · 洞口": 5.0
+          },
+          "other_pending": {},
+          "reached": true,
+          "awarded": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "reply": {
+        "role": "assistant",
+        "text": "你沿走过的小径回到伏击地点。",
+        "rolls": [],
+        "sources": [],
+        "evidence": [],
+        "action_id": "c8daa615-5f57-4c4b-9d21-c1283be15c47",
+        "witnessed_for": {
+          "hero": "3db024b81d15427186f0a9b7f2947c20"
+        },
+        "stats": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "api_ms": 0,
+          "cached_tokens": 0
+        }
+      },
+      "stage": "done",
+      "stats": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "stages": [],
+      "wall_ms": 59,
+      "error": ""
+    },
+    {
+      "label": "重访已知路段",
+      "request": "我独自沿小径再走五分钟。",
+      "action": "e11aa423-9b49-443e-b8bd-cc444b2626bf",
+      "before": {
+        "location": "三猪小径 · 弯道",
+        "scene_location": "三猪小径 · 弯道",
+        "minutes": 4800.3,
+        "hp": 11,
+        "xp": 225,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            },
+            "陷坑": {
+              "known": true,
+              "bypass": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5,
+            "地精小径 · 1英里处": 1.0,
+            "克拉摩窝点 · 洞口": 5.0
+          },
+          "other_pending": {},
+          "reached": true,
+          "awarded": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "after": {
+        "location": "地精小径 · 0.25英里处",
+        "scene_location": "地精小径 · 0.25英里处",
+        "minutes": 4805.3,
+        "hp": 11,
+        "xp": 225,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            },
+            "陷坑": {
+              "known": true,
+              "bypass": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5,
+            "地精小径 · 1英里处": 1.0,
+            "克拉摩窝点 · 洞口": 5.0
+          },
+          "other_pending": {},
+          "reached": true,
+          "awarded": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "reply": {
+        "role": "assistant",
+        "text": "你们沿小径走了0.25英里，在林中停下。",
+        "rolls": [],
+        "sources": [],
+        "evidence": [],
+        "action_id": "e11aa423-9b49-443e-b8bd-cc444b2626bf",
+        "witnessed_for": {
+          "hero": "3db024b81d15427186f0a9b7f2947c20"
+        },
+        "stats": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "api_ms": 0,
+          "cached_tokens": 0
+        }
+      },
+      "stage": "done",
+      "stats": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "stages": [],
+      "wall_ms": 62,
+      "error": ""
+    },
+    {
+      "label": "自由观察",
+      "request": "我背对小径，把两只手拢在耳后，轮流朝林子的左右侧听，试着辨别风声里有没有脚步。我只听一会儿，双脚留在原处。",
+      "action": "afa24949-18e9-4e4c-be71-e6168fc21fc1",
+      "before": {
+        "location": "地精小径 · 0.25英里处",
+        "scene_location": "地精小径 · 0.25英里处",
+        "minutes": 4805.3,
+        "hp": 11,
+        "xp": 225,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            },
+            "陷坑": {
+              "known": true,
+              "bypass": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5,
+            "地精小径 · 1英里处": 1.0,
+            "克拉摩窝点 · 洞口": 5.0
+          },
+          "other_pending": {},
+          "reached": true,
+          "awarded": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "after": {
+        "location": "地精小径 · 0.25英里处",
+        "scene_location": "地精小径 · 0.25英里处",
+        "minutes": 4806.3,
+        "hp": 11,
+        "xp": 225,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            },
+            "陷坑": {
+              "known": true,
+              "bypass": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5,
+            "地精小径 · 1英里处": 1.0,
+            "克拉摩窝点 · 洞口": 5.0
+          },
+          "other_pending": {},
+          "reached": true,
+          "awarded": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "reply": {
+        "role": "assistant",
+        "text": "你背对小径，双手拢在耳后，先朝左侧、再朝右侧细听。风穿过枝叶，溪水在远处低响，其余的声音都混在里面，分不出是脚步还是枝条相碰。你听了一会儿，仍只听见这些。",
+        "rolls": [],
+        "sources": [],
+        "evidence": [],
+        "action_id": "afa24949-18e9-4e4c-be71-e6168fc21fc1",
+        "witnessed_for": {
+          "hero": "3db024b81d15427186f0a9b7f2947c20"
+        },
+        "stats": {
+          "calls": 4,
+          "input_tokens": 22354,
+          "output_tokens": 415,
+          "api_ms": 7106,
+          "cached_tokens": 8704
+        }
+      },
+      "stage": "done",
+      "stats": {
+        "calls": 4,
+        "input_tokens": 22354,
+        "output_tokens": 415,
+        "api_ms": 7106,
+        "cached_tokens": 8704
+      },
+      "stages": [
+        {
+          "stage": "分流与检索词",
+          "ms": 1130,
+          "input": 722,
+          "output": 56,
+          "cached": 128,
+          "ok": 1
+        },
+        {
+          "stage": "规则裁定",
+          "ms": 3048,
+          "input": 14729,
+          "output": 168,
+          "cached": 7296,
+          "ok": 1
+        },
+        {
+          "stage": "场景与记忆",
+          "ms": 1947,
+          "input": 6186,
+          "output": 182,
+          "cached": 1152,
+          "ok": 1
+        },
+        {
+          "stage": "结算复核",
+          "ms": 981,
+          "input": 717,
+          "output": 9,
+          "cached": 128,
+          "ok": 1
+        }
+      ],
+      "wall_ms": 7537,
+      "error": ""
+    },
+    {
+      "label": "观察后返回",
+      "request": "我沿原路返回弯道。",
+      "action": "f4e28759-9dbd-49be-b4fa-5595674811c6",
+      "before": {
+        "location": "地精小径 · 0.25英里处",
+        "scene_location": "地精小径 · 0.25英里处",
+        "minutes": 4806.3,
+        "hp": 11,
+        "xp": 225,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            },
+            "陷坑": {
+              "known": true,
+              "bypass": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5,
+            "地精小径 · 1英里处": 1.0,
+            "克拉摩窝点 · 洞口": 5.0
+          },
+          "other_pending": {},
+          "reached": true,
+          "awarded": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "after": {
+        "location": "三猪小径 · 弯道",
+        "scene_location": "三猪小径 · 弯道",
+        "minutes": 4811.3,
+        "hp": 11,
+        "xp": 225,
+        "trail": {
+          "found": true,
+          "traps": {
+            "圈套": {
+              "known": true,
+              "bypass": true
+            },
+            "陷坑": {
+              "known": true,
+              "bypass": true
+            }
+          },
+          "tracks_by": {
+            "3db024b81d15427186f0a9b7f2947c20": false
+          },
+          "leader": "3db024b81d15427186f0a9b7f2947c20",
+          "awaiting_order": false,
+          "positions": {
+            "地精小径 · 0.25英里处": 0.25,
+            "三猪小径 · 弯道": 0.0,
+            "地精小径 · 0.5英里处": 0.5,
+            "地精小径 · 1英里处": 1.0,
+            "克拉摩窝点 · 洞口": 5.0
+          },
+          "other_pending": {},
+          "reached": true,
+          "awarded": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "cargo": {
+          "owner": "刚铎·寻岩者",
+          "custody": "parked",
+          "location": "三猪小径 · 弯道",
+          "cargo": "intact",
+          "paid": {},
+          "vehicle": "两头牛拉的四轮货车",
+          "consignment": "采矿补给和食物",
+          "escorts": [
+            "3db024b81d15427186f0a9b7f2947c20"
+          ]
+        },
+        "ambushers": {
+          "road_goblin_1": "dead",
+          "road_goblin_2": "dead",
+          "road_goblin_3": "dead",
+          "road_goblin_4": "escaped"
+        }
+      },
+      "reply": {
+        "role": "assistant",
+        "text": "你沿走过的小径回到伏击地点。",
+        "rolls": [],
+        "sources": [],
+        "evidence": [],
+        "action_id": "f4e28759-9dbd-49be-b4fa-5595674811c6",
+        "witnessed_for": {
+          "hero": "3db024b81d15427186f0a9b7f2947c20"
+        },
+        "stats": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "api_ms": 0,
+          "cached_tokens": 0
+        }
+      },
+      "stage": "done",
+      "stats": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "stages": [],
+      "wall_ms": 94,
+      "error": ""
+    }
+  ],
+  "验收者可见的真实掷骰": [
+    {
+      "text": "阿黛 求生：d20 [5] +4 = 9，目标 10，失败",
+      "faces": [
+        5
+      ],
+      "hidden": true,
+      "total": 9,
+      "modifier": 4,
+      "extra": [],
+      "dc": 10,
+      "success": false,
+      "advantage": 0
+    },
+    {
+      "text": "阿黛 被动察觉：被动值 14，目标 12，成功。",
+      "faces": [],
+      "hidden": true,
+      "total": 14,
+      "dc": 12,
+      "extra": [],
+      "success": true,
+      "advantage": 0
+    },
+    {
+      "text": "阿黛 被动察觉：被动值 14，目标 15，失败。",
+      "faces": [],
+      "hidden": true,
+      "total": 14,
+      "dc": 15,
+      "extra": [],
+      "success": false,
+      "advantage": 0
+    },
+    {
+      "text": "阿黛 察觉：d20 [15] +4 = 19，目标 15，成功",
+      "faces": [
+        15
+      ],
+      "hidden": true,
+      "total": 19,
+      "modifier": 4,
+      "extra": [],
+      "dc": 15,
+      "success": true,
+      "advantage": 0
+    },
+    {
+      "text": "阿黛 背对小径，拢耳细听林中左右两侧是否有脚步或异响：d20 [6] +4 = 10，目标 12，失败",
+      "faces": [
+        6
+      ],
+      "hidden": true,
+      "total": 10,
+      "modifier": 4,
+      "extra": [],
+      "dc": 12,
+      "success": false,
+      "advantage": 0
+    }
+  ],
+  "条文核对": [
+    {
+      "id": "campaign:L214",
+      "subject": "地精踪迹、两个陷阱、五英里、75 点经验值"
+    },
+    {
+      "id": "campaign:L276",
+      "subject": "洞口浅溪与溪流右岸的窄路"
+    }
+  ],
+  "最终核对": {
+    "完成回合": 12,
+    "游戏内消耗分钟": 221.0,
+    "创意叙事边界": "距弯道 0.25 英里处的远处溪声没有当地条文佐证，仅为当轮即兴描写。",
+    "生产代码修改": false
+  }
+}

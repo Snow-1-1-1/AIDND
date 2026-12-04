@@ -1,0 +1,76 @@
+[
+  {
+    "gold_book": "phb",
+    "gold_page": 275,
+    "question": "我施展变形术变成一只狼，我的智力、感知和魅力会变吗？我的装备可以继续穿着吗？",
+    "answer": "会变。变形术会把目标的游戏资料以及心智相关的属性值都替换成所选野兽的属性数据，只保留阵营和个性；因此变成狼后，智力、感知、魅力按狼的数据为 3、12、6，而不是你原来的数值[1][2]。装备不能继续正常穿着使用：目标的装备会融入新形态，不能启动、使用、挥舞或以其他方式从装备上获得增益[3]。",
+    "sources": [
+      "phb:r266-1006",
+      "phb:r311-715",
+      "phb:r266-1006"
+    ],
+    "quotes_verified": false,
+    "stats": {
+      "calls": 2,
+      "input_tokens": 4016,
+      "output_tokens": 234,
+      "api_ms": 2479,
+      "cached_tokens": 128,
+      "elapsed_ms": 3679
+    }
+  },
+  {
+    "gold_book": "dmg",
+    "gold_page": 31,
+    "question": "我的法师在11级时能使用几环法术？",
+    "answer": "按法师职业表，11 级法师最高有 6 环法术位，共 1 个[1]。",
+    "sources": [
+      "phb:r113-0"
+    ],
+    "quotes_verified": true,
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 146
+    }
+  },
+  {
+    "gold_book": "dmg",
+    "gold_page": 234,
+    "question": "挑战等级5的生物对应多少XP？",
+    "answer": "挑战等级 5 对应 1800 XP。",
+    "sources": [
+      "dmg:p204"
+    ],
+    "quotes_verified": true,
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 64
+    }
+  },
+  {
+    "gold_book": "dmg",
+    "gold_page": 235,
+    "question": "成年红龙的挑战等级是多少，对应多少经验值？",
+    "answer": "成年红龙的挑战等级为 17，对应 18000 XP。",
+    "sources": [
+      "monster:L6242"
+    ],
+    "quotes_verified": true,
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 87
+    }
+  }
+]

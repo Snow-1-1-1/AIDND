@@ -1,0 +1,147 @@
+[
+  {
+    "request": "请为主角「南星」建卡：种族为人类，职业为法师，背景为智者。今日准备选法师护甲、虚假生命。法术书一环法术选法师护甲、虚假生命。其余按手册快速建卡。",
+    "turn": "76c5d6d9-c221-421b-935b-a1b890d89366",
+    "reply": "主角南星的角色卡已建好。人类，1 级法师，智者背景。生命值 8/8，护甲等级 12。\n\n法术书一环法术选了法师护甲、虚假生命；今日准备选了法师护甲、虚假生命。\n\n还可以创建一位同伴。准备好了就告诉我何时出发。",
+    "proof": [
+      "phb:r29-0",
+      "phb:r113-1212",
+      "phb:r137-757",
+      "phb:p13",
+      "phb:r114-1164",
+      "phb:r114-1250",
+      "phb:r256-973",
+      "phb:r239-807"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0
+    },
+    "ms": 859,
+    "ac": 12,
+    "temp_hp": 0,
+    "slots": [
+      2
+    ],
+    "minutes": 0
+  },
+  {
+    "request": "我给自己施放法师护甲。",
+    "turn": "a0327b88-8d3b-42b1-91fc-4bb7178f9d16",
+    "reply": "南星施放法师护甲（1环）。 PHB 第256页。\n南星受到法师护甲保护，当前 AC 15，持续 8 小时。",
+    "proof": [
+      "phb:r256-973",
+      "phb:r256-973",
+      "phb:r256-973"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0
+    },
+    "ms": 94,
+    "ac": 15,
+    "temp_hp": 0,
+    "slots": [
+      1
+    ],
+    "minutes": 0.1
+  },
+  {
+    "request": "我给自己施放法师护甲。",
+    "turn": "a0327b88-8d3b-42b1-91fc-4bb7178f9d16",
+    "reply": "南星施放法师护甲（1环）。 PHB 第256页。\n南星受到法师护甲保护，当前 AC 15，持续 8 小时。",
+    "proof": [
+      "phb:r256-973",
+      "phb:r256-973",
+      "phb:r256-973"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0
+    },
+    "ms": 16,
+    "ac": 15,
+    "temp_hp": 0,
+    "slots": [
+      1
+    ],
+    "minutes": 0.1
+  },
+  {
+    "request": "我用一环法术位施放虚假生命。",
+    "turn": "772eff6f-589c-4831-a60f-7038dac7ba3a",
+    "reply": "南星施放虚假生命（1环）。 PHB 第239页。\n虚假生命：1d4+4 [4] = 8\n南星当前有 8 点临时生命。",
+    "proof": [
+      "phb:r239-807",
+      "phb:r239-807"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0
+    },
+    "ms": 93,
+    "ac": 15,
+    "temp_hp": 8,
+    "slots": [
+      0
+    ],
+    "minutes": 0.2
+  },
+  {
+    "request": "我用一环法术位施放虚假生命。",
+    "turn": "3468d77d-62b6-4d38-a708-85e70a288baf",
+    "reply": "法术位用尽或缺少所需环阶",
+    "proof": [
+      "phb:r239-807",
+      "phb:r239-807"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0
+    },
+    "ms": 47,
+    "ac": 15,
+    "temp_hp": 8,
+    "slots": [
+      0
+    ],
+    "minutes": 0.2
+  },
+  {
+    "request": "我用一个动作解散自己身上的法师护甲。",
+    "turn": "bf515914-694d-45b0-bf95-e4bcbce7c14e",
+    "reply": "南星解散了自己施放的法师护甲。南星当前 AC 12。",
+    "proof": [
+      "phb:r256-973"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0
+    },
+    "ms": 63,
+    "ac": 12,
+    "temp_hp": 8,
+    "slots": [
+      0
+    ],
+    "minutes": 0.3
+  }
+]

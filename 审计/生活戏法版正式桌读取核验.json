@@ -1,0 +1,362 @@
+{
+  "正式桌": "http://127.0.0.1:8766/",
+  "版本": {
+    "app": "aidm",
+    "code_mtime_ms": 1796258412530
+  },
+  "独立打开链接": 361,
+  "涉及原PDF起始物理页": 75,
+  "原PDF": "5eDnD_玩家手册PHB_中译v1.72版.pdf",
+  "原PDF_SHA256": "0f6ce6167a9812d43a4942a4754ce6ae6b53e5f6b98f1e59c6491f3ca46d87b3",
+  "四字段": [
+    "施法时间",
+    "施法距离",
+    "法术成分",
+    "持续时间"
+  ],
+  "独立PDF核对": 361,
+  "逐字字段计数": 1444,
+  "标题锚点核对": 361,
+  "四字段可在打开条文定位": 361,
+  "异常条目": [],
+  "逐项明细": ".aidm/minor-desktop-release-20261203-01/all-http-spells.json",
+  "本版7条": {
+    "德鲁伊伎俩": {
+      "id": "phb:r236-526",
+      "url": "http://127.0.0.1:8766/api/reference?id=phb%3Ar236-526",
+      "title": "玩家手册 · PDF 第 236 页 · 德鲁伊伎俩Druidcraft 变化 戏法",
+      "name_ok": true,
+      "content_probes": [
+        [
+          "24小时",
+          true
+        ],
+        [
+          "鲜花绽放",
+          true
+        ],
+        [
+          "种子破壳",
+          true
+        ],
+        [
+          "火把",
+          true
+        ]
+      ]
+    },
+    "魔法伎俩": {
+      "id": "phb:r267-383",
+      "url": "http://127.0.0.1:8766/api/reference?id=phb%3Ar267-383",
+      "title": "玩家手册 · PDF 第 267 页 · 魔法伎俩Prestidigitation 变化 戏法",
+      "name_ok": true,
+      "content_probes": [
+        [
+          "1立方尺",
+          true
+        ],
+        [
+          "三个不同的非即时效应",
+          true
+        ],
+        [
+          "下回合结束",
+          true
+        ]
+      ]
+    },
+    "奇术": {
+      "id": "phb:r282-962",
+      "url": "http://127.0.0.1:8766/api/reference?id=phb%3Ar282-962",
+      "title": "玩家手册 · PDF 第 282 页 · 奇术Thaumaturgy 变化 戏法",
+      "name_ok": true,
+      "content_probes": [
+        [
+          "没有锁上的门或窗",
+          true
+        ],
+        [
+          "最多三个持续1分钟的效应",
+          true
+        ],
+        [
+          "自己眼睛的颜色",
+          true
+        ]
+      ]
+    },
+    "武器联结": {
+      "id": "phb:r75-836",
+      "url": "http://127.0.0.1:8766/api/reference?id=phb%3Ar75-836",
+      "title": "玩家手册 · PDF 第 75 页 · 武器联结Weapon Bond",
+      "name_ok": true,
+      "content_probes": [
+        [
+          "仪式耗时1小时",
+          true
+        ],
+        [
+          "同一位面",
+          true
+        ],
+        [
+          "附赠动作",
+          true
+        ],
+        [
+          "两把",
+          true
+        ],
+        [
+          "第三把",
+          true
+        ]
+      ]
+    },
+    "身高与体重": {
+      "id": "phb:r121-1298",
+      "url": "http://127.0.0.1:8766/api/reference?id=phb%3Ar121-1298",
+      "title": "玩家手册 · PDF 第 121 页 · 身高与体重Height and Weight",
+      "name_ok": true,
+      "content_probes": [
+        [
+          "所选种族",
+          true
+        ],
+        [
+          "随机身高体重",
+          true
+        ]
+      ]
+    },
+    "随机身高体重": {
+      "id": "phb:r121-1534",
+      "url": "http://127.0.0.1:8766/api/reference?id=phb%3Ar121-1534",
+      "title": "玩家手册 · PDF 第 121 页 · 随机身高体重Random Height and Weight",
+      "name_ok": true,
+      "content_probes": [
+        [
+          "基础体重",
+          true
+        ],
+        [
+          "人类",
+          true
+        ],
+        [
+          "2d10",
+          true
+        ],
+        [
+          "110磅",
+          true
+        ]
+      ]
+    },
+    "抬举与载重": {
+      "id": "phb:r176-105",
+      "url": "http://127.0.0.1:8766/api/reference?id=phb%3Ar176-105",
+      "title": "玩家手册 · PDF 第 176 页 · 抬举与载重Lifting and Carrying",
+      "name_ok": true,
+      "content_probes": [
+        [
+          "力量值乘以15",
+          true
+        ],
+        [
+          "双倍载重",
+          true
+        ],
+        [
+          "30倍力量值",
+          true
+        ],
+        [
+          "速度减到5尺",
+          true
+        ]
+      ]
+    }
+  },
+  "本版静态界面标记": [
+    "身高体重表",
+    "身高与体重（可选）",
+    "随身负重",
+    "重量待确认",
+    "逐项查看重量",
+    "实物编号",
+    "card.weapon_bonds",
+    "武器联结原文",
+    "phb:r176-105"
+  ],
+  "正式目录": {
+    "race": 15,
+    "class": 12,
+    "subclass": 40,
+    "background": 18,
+    "skill": 18,
+    "feat": 42,
+    "spell": 361,
+    "weapon": 37,
+    "ancestry": 10,
+    "feat_tools": 39,
+    "maneuver": 16,
+    "language": 16,
+    "instrument": 10,
+    "dmg_race": 2,
+    "dmg_subclass": 2
+  },
+  "奥法骑士目录": {
+    "所属": "战士",
+    "选择等级": 3
+  },
+  "正式存档起点": {
+    "file": "38eeca9a9bab2f524c2b5d492060571ea9857bccefba0d5f9ad29d9240dd283e",
+    "quick_check": "ok",
+    "table_rows": {
+      "game": 1,
+      "turns": 0,
+      "api_calls": 0
+    }
+  },
+  "正式存档终点": {
+    "file": "38eeca9a9bab2f524c2b5d492060571ea9857bccefba0d5f9ad29d9240dd283e",
+    "quick_check": "ok",
+    "table_rows": {
+      "game": 1,
+      "turns": 0,
+      "api_calls": 0
+    }
+  },
+  "与启动前一致": true,
+  "当前正式桌快照": {
+    "party": 0,
+    "minutes": 0,
+    "messages": 1,
+    "pending": false
+  },
+  "静态文件和工作区完全一致": {
+    "/static/style.css": {
+      "bytes": 11078,
+      "sha256": "40669a709b8af9bf7641e13509955ba060320b5be6eee0b1e4e943d63fbf8bad"
+    },
+    "/static/sheet.css": {
+      "bytes": 7148,
+      "sha256": "7f165ae8943f0f582a586ee67bd6aa61b04f167aab5edf71480663eaa511bb75"
+    },
+    "/static/journal.css": {
+      "bytes": 1368,
+      "sha256": "7eb188e7d44b44c0efc643023a3c6729a0307b1a9542e42e4c64854547003845"
+    },
+    "/static/background.js": {
+      "bytes": 3929,
+      "sha256": "b72eb41b832748c703c7099578e064075a6cd1c7240a7751437e35b6c99ae110"
+    },
+    "/static/sheet.js": {
+      "bytes": 61278,
+      "sha256": "2c9a08fe2fa49a34b5843da21393e16b7961c66d4a87f897670b9c7157819ac9"
+    },
+    "/static/spells.js": {
+      "bytes": 6167,
+      "sha256": "137c038a9a4c34a99471e7552a43663a29a569ea7334387b860efd98fb587bd6"
+    },
+    "/static/journal.js": {
+      "bytes": 5533,
+      "sha256": "9a9636eb945168b5fd87e4da5b74c4acf8ba5f7f0ebf83ebd9a4cd2d9ddd0f7d"
+    },
+    "/static/app.js": {
+      "bytes": 19794,
+      "sha256": "6ff0d00621b598bcb15e65166725182b83e685b78c9417b506f1ae9da23e3714"
+    }
+  },
+  "只读请求计数": {
+    "/api/version": 1,
+    "/": 1,
+    "/static/style.css": 1,
+    "/static/sheet.css": 1,
+    "/static/journal.css": 1,
+    "/static/background.js": 1,
+    "/static/sheet.js": 2,
+    "/static/spells.js": 2,
+    "/static/journal.js": 1,
+    "/static/app.js": 1,
+    "/api/game": 1,
+    "/api/catalog": 1,
+    "/api/reference": 368
+  },
+  "用时_秒": 5.672,
+  "验收范围": "HTTP GET 校核加原 PDF 坐标读取，无游戏行动、无付费模型调用。逐页标题来自实物 PDF 的双栏阅读顺序。",
+  "复跑": ".\\.venv\\Scripts\\python -B -X utf8 .aidm/minor-desktop-release-20261203-01/verify.py http://127.0.0.1:8766",
+  "正式浏览器": {
+    "真实地址": "http://127.0.0.1:8766/",
+    "正式浏览器": "Chrome",
+    "操作": "打开已部署桌面页、只读建卡控件和法术原文；浏览器禁用非 GET/HEAD fetch。",
+    "建卡身高体重选项": [
+      "暂不登记",
+      "按玩家手册掷骰",
+      "手动登记"
+    ],
+    "建卡打开依据": "玩家手册 · PDF 第 121 页 · 随机身高体重Random Height and Weight",
+    "法术目录首次显示": "共 361 项 · 显示 1–20",
+    "点开的三个原书条目": [
+      {
+        "名称": "德鲁伊伎俩",
+        "目录显示": "德鲁伊伎俩\n戏法 · 德鲁伊\n学派与环阶\n变化 戏法\n施法时间\n1 动作\n距离\n30 尺\n成分\nV、S\n持续时间\n立即\n职业法术表\n德鲁伊\n出处\n《玩家手册》· 第 236 页\n查原文",
+        "原文标题": "玩家手册 · PDF 第 236 页 · 德鲁伊伎俩Druidcraft 变化 戏法"
+      },
+      {
+        "名称": "魔法伎俩",
+        "目录显示": "魔法伎俩\n戏法 · 吟游诗人、术士、邪术师、法师\n学派与环阶\n变化 戏法\n施法时间\n1 动作\n距离\n10 尺\n成分\nV、S\n持续时间\n至多 1 小时\n职业法术表\n吟游诗人、术士、邪术师、法师\n出处\n《玩家手册》· 第 267 页\n查原文",
+        "原文标题": "玩家手册 · PDF 第 267 页 · 魔法伎俩Prestidigitation 变化 戏法"
+      },
+      {
+        "名称": "奇术",
+        "目录显示": "奇术\n戏法 · 牧师\n学派与环阶\n变化 戏法\n施法时间\n1 动作\n距离\n30 尺\n成分\nV\n持续时间\n至多 1 分钟\n职业法术表\n牧师\n出处\n《玩家手册》· 第 282 页\n查原文",
+        "原文标题": "玩家手册 · PDF 第 282 页 · 奇术Thaumaturgy 变化 戏法"
+      }
+    ],
+    "390px视口": {
+      "width": 390,
+      "docWidth": 390,
+      "panelWidth": 350,
+      "panelScroll": 350
+    }
+  },
+  "隔离档在已发布页面的浏览器显示": [
+    {
+      "打开方式": "浏览器临时检查面板调用当前正式桌的drawSummary/drawGear，用独立存档真实公开卡为输入；正式角色状态不变。",
+      "只读样例": ".aidm/eldritch-knight-field-01/game.sqlite3",
+      "亲历角色": "听泉",
+      "负重显示": "随身负重\n随身物品\n至少 130.2 磅\n通常载重\n240 磅\n推、拉、抬上限\n480 磅\n\n重量待确认 · 水袋、军衔徽章、战利品、骰子\n\n逐项查看重量\n链甲 × 1\n55 磅\n盾牌 × 1\n6 磅\n轻弩 × 1\n5 磅\n弩矢 × 20\n1.5 磅\n背包 × 1\n5 磅\n撬棍 × 1\n5 磅\n锤子 × 1\n3 磅\n岩钉 × 10\n2.5 磅\n火把 × 10\n10 磅\n火绒盒 × 1\n1 磅\n口粮 × 10\n20 磅\n水袋 × 1\n未确定\n麻绳 × 1\n10 磅\n军衔徽章 × 1\n未确定\n战利品 × 1\n未确定\n骰子 × 1\n未确定\n普通服装 × 1\n3 磅\n金币 × 10\n0.2 磅\n长剑 × 1\n3 磅\n查原文",
+      "存档指纹": "9fc897618efe99c34262b066e9f0f2a25bb0400488d35309bee1250e46497a81",
+      "实物编号": "20414e9043684be6b230363edfb9b022",
+      "物品": "长剑",
+      "实物来源": "玩家手册 · PDF 第 75 页 · 武器联结Weapon Bond"
+    },
+    {
+      "打开方式": "浏览器临时检查面板调用当前正式桌的drawSummary/drawGear，用独立存档真实公开卡为输入；正式角色状态不变。",
+      "只读样例": ".aidm/ledge-20261202-01/ledge-accepted.sqlite3",
+      "亲历角色": "阿黛",
+      "负重显示": "随身负重\n随身物品\n至少 134.7 磅\n通常载重\n180 磅\n推、拉、抬上限\n360 磅\n\n重量待确认 · 水袋、手杖、猎物纪念品\n\n逐项查看重量\n鳞甲 × 1\n45 磅\n短剑 × 2\n4 磅\n长弓 × 1\n2 磅\n箭 × 20\n1 磅\n背包 × 1\n5 磅\n撬棍 × 1\n5 磅\n锤子 × 1\n3 磅\n岩钉 × 10\n2.5 磅\n火把 × 9\n9 磅\n火绒盒 × 1\n1 磅\n口粮 × 9\n18 磅\n水袋 × 1\n未确定\n麻绳 × 1\n10 磅\n手杖 × 1\n未确定\n狩猎陷阱 × 1\n25 磅\n猎物纪念品 × 1\n未确定\n旅行服 × 1\n4 磅\n金币 × 10\n0.2 磅\n查原文",
+      "存档指纹": "08ea70382b932a90cd2d7527ba6ae6b98aa4ef12da8245ad546abcc4b95d4d08",
+      "正式页面的体貌显示": "身高 5 尺 4 寸，体重 110 磅"
+    }
+  ],
+  "主进程互验": {
+    "主代理已另行GET相同版本": true,
+    "code_mtime_ms": 1796258412530
+  },
+  "正式服务入口": {
+    "桌面": "http://127.0.0.1:8766/",
+    "版本": "http://127.0.0.1:8766/api/version",
+    "目录": "http://127.0.0.1:8766/api/catalog",
+    "当前世界": "http://127.0.0.1:8766/api/game",
+    "启动器": {
+      "port": 8766,
+      "launcher_pid": 2228,
+      "ts": "2026-12-03T08:40:50.0999211+08:00"
+    }
+  },
+  "数字含义": "361 是独立法术条目和可打开的专属原文锚点。每一项的施法时间、距离、成分和持续时间共 1,444 个字段均从该条目在本地 PDF 上的双栏原文核对。",
+  "人物界面边界": "正式桌目前未建卡。正式 Chrome 界面直接打开建卡身高控件及法术。负重和奥法骑士联结面板的有数据状态以另存的真实角色公开卡核对，独立记录所用存档及其指纹。"
+}

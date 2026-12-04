@@ -1,0 +1,1419 @@
+{
+  "口径": "按两张本地表的每一行在独立 SQLite 战役用正常聊天发问，读回实际回执中的原文、游戏时间和调用记录。端到端计时从提交输入到收到完整回复。",
+  "项目数": 50,
+  "防具": 13,
+  "武器": 37,
+  "中位毫秒": 43.35,
+  "P95毫秒": 69.3,
+  "外部请求": 0,
+  "token": 0,
+  "逐件回执": [
+    {
+      "名称": "布甲",
+      "提问": "布甲的价格、重量分别是多少？",
+      "答复": "布甲　价格 5 gp，重量 8磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p145:layout",
+          "title": "玩家手册 · PDF 第 145 页 · 表格版式",
+          "quote": "布甲 padded                 5 gp    11＋敏捷调整值          －      劣势    8磅"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 952.1
+    },
+    {
+      "名称": "皮甲",
+      "提问": "皮甲的价格、重量分别是多少？",
+      "答复": "皮甲　价格 10 gp，重量 10 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p145:layout",
+          "title": "玩家手册 · PDF 第 145 页 · 表格版式",
+          "quote": "皮甲 leather               10 gp    11＋敏捷调整值          －      －    10 磅"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 42.0
+    },
+    {
+      "名称": "镶钉皮甲",
+      "提问": "镶钉皮甲的价格、重量分别是多少？",
+      "答复": "镶钉皮甲　价格 45 gp，重量 13 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p145:layout",
+          "title": "玩家手册 · PDF 第 145 页 · 表格版式",
+          "quote": "镶钉皮甲 studded leather     45 gp    12＋敏捷调整值          －      －    13 磅"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 43.0
+    },
+    {
+      "名称": "兽皮甲",
+      "提问": "兽皮甲的价格、重量分别是多少？",
+      "答复": "兽皮甲　价格 10 gp，重量 12 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p145:layout",
+          "title": "玩家手册 · PDF 第 145 页 · 表格版式",
+          "quote": "兽皮甲 hide                 10 gp    12＋敏捷调整值(最大 2)    －      －    12 磅"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 42.5
+    },
+    {
+      "名称": "链甲衫",
+      "提问": "链甲衫的价格、重量分别是多少？",
+      "答复": "链甲衫　价格 50 gp，重量 20 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p145:layout",
+          "title": "玩家手册 · PDF 第 145 页 · 表格版式",
+          "quote": "链甲衫 chain shirt          50 gp    13＋敏捷调整值(最大 2)    －      －    20 磅"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 41.9
+    },
+    {
+      "名称": "鳞甲",
+      "提问": "鳞甲的价格、重量分别是多少？",
+      "答复": "鳞甲　价格 50 gp，重量 45 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p145:layout",
+          "title": "玩家手册 · PDF 第 145 页 · 表格版式",
+          "quote": "鳞甲 scale mail            50 gp    14＋敏捷调整值(最大 2)    －      劣势   45 磅"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 41.7
+    },
+    {
+      "名称": "胸甲",
+      "提问": "胸甲的价格、重量分别是多少？",
+      "答复": "胸甲　价格 400 gp，重量 20 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p145:layout",
+          "title": "玩家手册 · PDF 第 145 页 · 表格版式",
+          "quote": "胸甲 breastplate          400 gp    14＋敏捷调整值(最大 2)    －      －    20 磅"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 45.2
+    },
+    {
+      "名称": "半身板甲",
+      "提问": "半身板甲的价格、重量分别是多少？",
+      "答复": "半身板甲　价格 750 gp，重量 40 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p145:layout",
+          "title": "玩家手册 · PDF 第 145 页 · 表格版式",
+          "quote": "半身板甲 half plate         750 gp    15＋敏捷调整值(最大 2)    －      劣势   40 磅"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 41.1
+    },
+    {
+      "名称": "环甲",
+      "提问": "环甲的价格、重量分别是多少？",
+      "答复": "环甲　价格 30 gp，重量 40 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p145:layout",
+          "title": "玩家手册 · PDF 第 145 页 · 表格版式",
+          "quote": "环甲 ring mail              30 gp   14                －      劣势   40 磅"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 43.5
+    },
+    {
+      "名称": "链甲",
+      "提问": "链甲的价格、重量分别是多少？",
+      "答复": "链甲　价格 75 gp，重量 55 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p145:layout",
+          "title": "玩家手册 · PDF 第 145 页 · 表格版式",
+          "quote": "链甲 chain mail             75 gp   16               力量 13   劣势   55 磅"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 41.2
+    },
+    {
+      "名称": "板条甲",
+      "提问": "板条甲的价格、重量分别是多少？",
+      "答复": "板条甲　价格 200 gp，重量 60 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p145:layout",
+          "title": "玩家手册 · PDF 第 145 页 · 表格版式",
+          "quote": "板条甲 splint               200 gp   17               力量 15   劣势   60 磅"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 41.4
+    },
+    {
+      "名称": "板甲",
+      "提问": "板甲的价格、重量分别是多少？",
+      "答复": "板甲　价格 1,500 gp，重量 65 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p145:layout",
+          "title": "玩家手册 · PDF 第 145 页 · 表格版式",
+          "quote": "板甲 plate               1,500 gp   18               力量 15   劣势   65 磅"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 40.7
+    },
+    {
+      "名称": "盾牌",
+      "提问": "盾牌的价格、重量分别是多少？",
+      "答复": "盾牌　价格 10 gp，重量 6磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p145:layout",
+          "title": "玩家手册 · PDF 第 145 页 · 表格版式",
+          "quote": "盾牌 shield                10 gp    +2                －      －    6磅"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 40.4
+    },
+    {
+      "名称": "短棒",
+      "提问": "短棒的价格、重量分别是多少？",
+      "答复": "短棒　价格 1 sp，重量 2磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "短棒 club                        1 sp   1d4 钝击     2磅     轻型"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 42.0
+    },
+    {
+      "名称": "匕首",
+      "提问": "匕首的价格、重量分别是多少？",
+      "答复": "匕首　价格 2 gp，重量 1磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "匕首 dagger                      2 gp   1d4 穿刺     1磅     灵巧，轻型，投掷（射程 20/60）"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 42.1
+    },
+    {
+      "名称": "巨棒",
+      "提问": "巨棒的价格、重量分别是多少？",
+      "答复": "巨棒　价格 2 sp，重量 10 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "巨棒 greatclub                   2 sp   1d8 钝击    10 磅    双手"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 40.6
+    },
+    {
+      "名称": "手斧",
+      "提问": "手斧的价格、重量分别是多少？",
+      "答复": "手斧　价格 5 gp，重量 2磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "手斧 handaxe                     5 gp   1d6 挥砍     2磅     轻型，投掷（射程 20/60）"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 41.8
+    },
+    {
+      "名称": "标枪",
+      "提问": "标枪的价格、重量分别是多少？",
+      "答复": "标枪　价格 5 sp，重量 2磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "标枪 javelin                     5 sp   1d6 穿刺     2磅     投掷（射程 30/120）"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 39.6
+    },
+    {
+      "名称": "轻锤",
+      "提问": "轻锤的价格、重量分别是多少？",
+      "答复": "轻锤　价格 2 gp，重量 2磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "轻锤 light hammer                2 gp   1d4 钝击     2磅     轻型，投掷（射程 20/60）"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 41.8
+    },
+    {
+      "名称": "硬头锤",
+      "提问": "硬头锤的价格、重量分别是多少？",
+      "答复": "硬头锤　价格 5 gp，重量 4磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "硬头锤 mace                       5 gp   1d6 钝击     4磅     －"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 39.5
+    },
+    {
+      "名称": "长棍",
+      "提问": "长棍的价格、重量分别是多少？",
+      "答复": "长棍　价格 2 sp，重量 4磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "长棍 quarterstaff                2 sp   1d6 钝击     4磅     两用（1d8）"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 42.1
+    },
+    {
+      "名称": "镰刀",
+      "提问": "镰刀的价格、重量分别是多少？",
+      "答复": "镰刀　价格 1 gp，重量 2磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "镰刀 sickle                      1 gp   1d4 挥砍     2磅     轻型"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 42.7
+    },
+    {
+      "名称": "矛",
+      "提问": "矛的价格、重量分别是多少？",
+      "答复": "矛　价格 1 gp，重量 3磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "矛 spear                        1 gp   1d6 穿刺     3磅     投掷（射程 20/60），两用（1d8）"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 43.2
+    },
+    {
+      "名称": "轻弩",
+      "提问": "轻弩的价格、重量分别是多少？",
+      "答复": "轻弩　价格 25 gp，重量 5磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "轻弩 light crossbow             25 gp   1d8 穿刺      5磅    弹药（射程 80/320），装填，双手"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 42.2
+    },
+    {
+      "名称": "飞镖",
+      "提问": "飞镖的价格、重量分别是多少？",
+      "答复": "飞镖　价格 5 cp，重量 1/4 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "飞镖 dart                        5 cp   1d4 穿刺    1/4 磅   灵巧，投掷（射程 20/60）"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 42.7
+    },
+    {
+      "名称": "短弓",
+      "提问": "短弓的价格、重量分别是多少？",
+      "答复": "短弓　价格 25 gp，重量 2磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "短弓 shortbow                   25 gp   1d6 穿刺      2磅    弹药（射程 80/320），双手"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 43.9
+    },
+    {
+      "名称": "投石索",
+      "提问": "投石索的价格、重量分别是多少？",
+      "答复": "投石索　价格 1 sp，重量 — [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "投石索 sling                      1 sp   1d4 钝击        —   弹药（射程 30/120）"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 42.1
+    },
+    {
+      "名称": "战斧",
+      "提问": "战斧的价格、重量分别是多少？",
+      "答复": "战斧　价格 10 gp，重量 4磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "战斧 battleaxe                  10 gp    1d8 挥砍    4磅     两用（1d10）"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 41.5
+    },
+    {
+      "名称": "链枷",
+      "提问": "链枷的价格、重量分别是多少？",
+      "答复": "链枷　价格 10 gp，重量 2磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "链枷 flail                      10 gp    1d8 钝击    2磅     －"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 42.9
+    },
+    {
+      "名称": "长柄刀",
+      "提问": "长柄刀的价格、重量分别是多少？",
+      "答复": "长柄刀　价格 20 gp，重量 6磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "长柄刀 glaive                    20 gp   1d10 挥砍    6磅     重型，触及，双手"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 50.3
+    },
+    {
+      "名称": "巨斧",
+      "提问": "巨斧的价格、重量分别是多少？",
+      "答复": "巨斧　价格 30 gp，重量 7磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "巨斧 greataxe                   30 gp   1d12 挥砍    7磅     重型，双手"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 46.8
+    },
+    {
+      "名称": "巨剑",
+      "提问": "巨剑的价格、重量分别是多少？",
+      "答复": "巨剑　价格 50 gp，重量 6磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "巨剑 greatsword                 50 gp    2d6 挥砍    6磅     重型，双手"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 48.6
+    },
+    {
+      "名称": "戟",
+      "提问": "戟的价格、重量分别是多少？",
+      "答复": "戟　价格 20 gp，重量 6磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "戟 hallerd                     20 gp   1d10 挥砍    6磅     重型，触及，双手"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 50.0
+    },
+    {
+      "名称": "骑枪",
+      "提问": "骑枪的价格、重量分别是多少？",
+      "答复": "骑枪　价格 10 gp，重量 6磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "骑枪 lance                      10 gp   1d12 穿刺    6磅     触及，特殊"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 61.1
+    },
+    {
+      "名称": "长剑",
+      "提问": "长剑的价格、重量分别是多少？",
+      "答复": "长剑　价格 15 gp，重量 3磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "长剑 longsword                  15 gp    1d8 挥砍    3磅     两用（1d10）"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 68.8
+    },
+    {
+      "名称": "巨锤",
+      "提问": "巨锤的价格、重量分别是多少？",
+      "答复": "巨锤　价格 10 gp，重量 10 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "巨锤 maul                       10 gp    2d6 钝击   10 磅    重型，双手"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 67.6
+    },
+    {
+      "名称": "钉头锤",
+      "提问": "钉头锤的价格、重量分别是多少？",
+      "答复": "钉头锤　价格 15 gp，重量 4磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "钉头锤 morningstar               15 gp    1d8 穿刺    4磅     －"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 63.8
+    },
+    {
+      "名称": "长矛",
+      "提问": "长矛的价格、重量分别是多少？",
+      "答复": "长矛　价格 5 gp，重量 18 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "长矛 pike                        5 gp   1d10 穿刺   18 磅    重型，触及，双手"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 59.7
+    },
+    {
+      "名称": "刺剑",
+      "提问": "刺剑的价格、重量分别是多少？",
+      "答复": "刺剑　价格 25 gp，重量 2磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "刺剑 rapier                     25 gp    1d8 穿刺    2磅     灵巧"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 57.9
+    },
+    {
+      "名称": "弯刀",
+      "提问": "弯刀的价格、重量分别是多少？",
+      "答复": "弯刀　价格 25 gp，重量 3磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "弯刀 scimitar                   25 gp    1d6 挥砍    3磅     灵巧，轻型"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 65.7
+    },
+    {
+      "名称": "短剑",
+      "提问": "短剑的价格、重量分别是多少？",
+      "答复": "短剑　价格 10 gp，重量 2磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "短剑 shortsword                 10 gp    1d6 穿刺    2磅     灵巧，轻型"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 67.1
+    },
+    {
+      "名称": "三叉戟",
+      "提问": "三叉戟的价格、重量分别是多少？",
+      "答复": "三叉戟　价格 5 gp，重量 4磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "三叉戟 trident                    5 gp    1d6 穿刺    4磅     投掷（射程 20/60），两用（1d8）"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 66.3
+    },
+    {
+      "名称": "战镐",
+      "提问": "战镐的价格、重量分别是多少？",
+      "答复": "战镐　价格 5 gp，重量 2磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "战镐 war pick                    5 gp    1d8 穿刺    2磅     —"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 72.5
+    },
+    {
+      "名称": "战锤",
+      "提问": "战锤的价格、重量分别是多少？",
+      "答复": "战锤　价格 15 gp，重量 2磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "战锤 warhammer                  15 gp    1d8 钝击    2磅     两用（1d10）"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 67.7
+    },
+    {
+      "名称": "鞭",
+      "提问": "鞭的价格、重量分别是多少？",
+      "答复": "鞭　价格 2 gp，重量 3磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "鞭 whip                         2 gp    1d4 挥砍    3磅     灵巧，触及"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 68.2
+    },
+    {
+      "名称": "吹箭筒",
+      "提问": "吹箭筒的价格、重量分别是多少？",
+      "答复": "吹箭筒　价格 10 gp，重量 1磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "吹箭筒 blowgun                   10 gp      1 穿刺    1磅     弹药（射程 25/100）装填"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 61.9
+    },
+    {
+      "名称": "手弩",
+      "提问": "手弩的价格、重量分别是多少？",
+      "答复": "手弩　价格 75 gp，重量 3磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "手弩 hand crossbow              75 gp    1d6 穿刺    3磅     弹药（射程 30/120），轻型，装填"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 64.9
+    },
+    {
+      "名称": "重弩",
+      "提问": "重弩的价格、重量分别是多少？",
+      "答复": "重弩　价格 50 gp，重量 18 磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "重弩 heavy crossbow             50 gp   1d10 穿刺   18 磅    弹药（射程 100/400），重型，装填，双手"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 69.3
+    },
+    {
+      "名称": "长弓",
+      "提问": "长弓的价格、重量分别是多少？",
+      "答复": "长弓　价格 50 gp，重量 2磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "长弓 longbow                    50 gp    1d8 穿刺    2磅     弹药（射程 150/600），重型，双手"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 67.6
+    },
+    {
+      "名称": "捕网",
+      "提问": "捕网的价格、重量分别是多少？",
+      "答复": "捕网　价格 1 gp，重量 3磅 [1]",
+      "证据": [
+        {
+          "id": "phb:p149:layout",
+          "title": "玩家手册 · PDF 第 149 页 · 表格版式",
+          "quote": "捕网 net                         1 gp         —    3磅     特殊，投掷（射程 5/15）"
+        }
+      ],
+      "调用": 0,
+      "毫秒": 58.6
+    }
+  ],
+  "独立原表复核": {
+    "pdf": "5eDnD_玩家手册PHB_中译v1.72版.pdf",
+    "pdf_sha256": "0f6ce6167a9812d43a4942a4754ce6ae6b53e5f6b98f1e59c6491f3ca46d87b3",
+    "source_sha256": "be8dba954b341d725511406e67a149d84f8d5a8129d098f9e4672a31081c6fa4",
+    "method": "独立从本地 PDF 第145、149物理页按原印刷行取名与列值，比较 handbook.answer 单条来源和逐列值，特殊提问记录是否由本地装备快捷处理。",
+    "items": [
+      {
+        "name": "布甲",
+        "page": 145,
+        "question": "查规则，布甲的价格、护甲等级、力量要求、隐匿和重量分别是什么？",
+        "response": "布甲　表列价格 5 gp，护甲等级 11＋敏捷调整值，力量要求 －，隐匿 劣势，重量 8磅 [1]",
+        "source_ids": [
+          "phb:p145:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "皮甲",
+        "page": 145,
+        "question": "查规则，皮甲的价格、护甲等级、力量要求、隐匿和重量分别是什么？",
+        "response": "皮甲　表列价格 10 gp，护甲等级 11＋敏捷调整值，力量要求 －，隐匿 －，重量 10 磅 [1]",
+        "source_ids": [
+          "phb:p145:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "镶钉皮甲",
+        "page": 145,
+        "question": "查规则，镶钉皮甲的价格、护甲等级、力量要求、隐匿和重量分别是什么？",
+        "response": "镶钉皮甲　表列价格 45 gp，护甲等级 12＋敏捷调整值，力量要求 －，隐匿 －，重量 13 磅 [1]",
+        "source_ids": [
+          "phb:p145:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "兽皮甲",
+        "page": 145,
+        "question": "查规则，兽皮甲的价格、护甲等级、力量要求、隐匿和重量分别是什么？",
+        "response": "兽皮甲　表列价格 10 gp，护甲等级 12＋敏捷调整值(最大 2)，力量要求 －，隐匿 －，重量 12 磅 [1]",
+        "source_ids": [
+          "phb:p145:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "链甲衫",
+        "page": 145,
+        "question": "查规则，链甲衫的价格、护甲等级、力量要求、隐匿和重量分别是什么？",
+        "response": "链甲衫　表列价格 50 gp，护甲等级 13＋敏捷调整值(最大 2)，力量要求 －，隐匿 －，重量 20 磅 [1]",
+        "source_ids": [
+          "phb:p145:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "鳞甲",
+        "page": 145,
+        "question": "查规则，鳞甲的价格、护甲等级、力量要求、隐匿和重量分别是什么？",
+        "response": "鳞甲　表列价格 50 gp，护甲等级 14＋敏捷调整值(最大 2)，力量要求 －，隐匿 劣势，重量 45 磅 [1]",
+        "source_ids": [
+          "phb:p145:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "胸甲",
+        "page": 145,
+        "question": "查规则，胸甲的价格、护甲等级、力量要求、隐匿和重量分别是什么？",
+        "response": "胸甲　表列价格 400 gp，护甲等级 14＋敏捷调整值(最大 2)，力量要求 －，隐匿 －，重量 20 磅 [1]",
+        "source_ids": [
+          "phb:p145:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "半身板甲",
+        "page": 145,
+        "question": "查规则，半身板甲的价格、护甲等级、力量要求、隐匿和重量分别是什么？",
+        "response": "半身板甲　表列价格 750 gp，护甲等级 15＋敏捷调整值(最大 2)，力量要求 －，隐匿 劣势，重量 40 磅 [1]",
+        "source_ids": [
+          "phb:p145:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "环甲",
+        "page": 145,
+        "question": "查规则，环甲的价格、护甲等级、力量要求、隐匿和重量分别是什么？",
+        "response": "环甲　表列价格 30 gp，护甲等级 14，力量要求 －，隐匿 劣势，重量 40 磅 [1]",
+        "source_ids": [
+          "phb:p145:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "链甲",
+        "page": 145,
+        "question": "查规则，链甲的价格、护甲等级、力量要求、隐匿和重量分别是什么？",
+        "response": "链甲　表列价格 75 gp，护甲等级 16，力量要求 力量 13，隐匿 劣势，重量 55 磅 [1]",
+        "source_ids": [
+          "phb:p145:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "板条甲",
+        "page": 145,
+        "question": "查规则，板条甲的价格、护甲等级、力量要求、隐匿和重量分别是什么？",
+        "response": "板条甲　表列价格 200 gp，护甲等级 17，力量要求 力量 15，隐匿 劣势，重量 60 磅 [1]",
+        "source_ids": [
+          "phb:p145:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "板甲",
+        "page": 145,
+        "question": "查规则，板甲的价格、护甲等级、力量要求、隐匿和重量分别是什么？",
+        "response": "板甲　表列价格 1,500 gp，护甲等级 18，力量要求 力量 15，隐匿 劣势，重量 65 磅 [1]",
+        "source_ids": [
+          "phb:p145:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "盾牌",
+        "page": 145,
+        "question": "查规则，盾牌的价格、护甲等级、力量要求、隐匿和重量分别是什么？",
+        "response": "盾牌　表列价格 10 gp，护甲等级 +2，力量要求 －，隐匿 －，重量 6磅 [1]",
+        "source_ids": [
+          "phb:p145:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "短棒",
+        "page": 149,
+        "question": "查规则，短棒的价格、伤害、重量和属性分别是什么？",
+        "response": "短棒　表列价格 1 sp，伤害 1d4 钝击，重量 2磅，属性 轻型 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "匕首",
+        "page": 149,
+        "question": "查规则，匕首的价格、伤害、重量和属性分别是什么？",
+        "response": "匕首　表列价格 2 gp，伤害 1d4 穿刺，重量 1磅，属性 灵巧，轻型，投掷（射程 20/60） [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "巨棒",
+        "page": 149,
+        "question": "查规则，巨棒的价格、伤害、重量和属性分别是什么？",
+        "response": "巨棒　表列价格 2 sp，伤害 1d8 钝击，重量 10 磅，属性 双手 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "手斧",
+        "page": 149,
+        "question": "查规则，手斧的价格、伤害、重量和属性分别是什么？",
+        "response": "手斧　表列价格 5 gp，伤害 1d6 挥砍，重量 2磅，属性 轻型，投掷（射程 20/60） [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "标枪",
+        "page": 149,
+        "question": "查规则，标枪的价格、伤害、重量和属性分别是什么？",
+        "response": "标枪　表列价格 5 sp，伤害 1d6 穿刺，重量 2磅，属性 投掷（射程 30/120） [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "轻锤",
+        "page": 149,
+        "question": "查规则，轻锤的价格、伤害、重量和属性分别是什么？",
+        "response": "轻锤　表列价格 2 gp，伤害 1d4 钝击，重量 2磅，属性 轻型，投掷（射程 20/60） [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "硬头锤",
+        "page": 149,
+        "question": "查规则，硬头锤的价格、伤害、重量和属性分别是什么？",
+        "response": "硬头锤　表列价格 5 gp，伤害 1d6 钝击，重量 4磅，属性 － [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "长棍",
+        "page": 149,
+        "question": "查规则，长棍的价格、伤害、重量和属性分别是什么？",
+        "response": "长棍　表列价格 2 sp，伤害 1d6 钝击，重量 4磅，属性 两用（1d8） [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "镰刀",
+        "page": 149,
+        "question": "查规则，镰刀的价格、伤害、重量和属性分别是什么？",
+        "response": "镰刀　表列价格 1 gp，伤害 1d4 挥砍，重量 2磅，属性 轻型 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "矛",
+        "page": 149,
+        "question": "查规则，矛的价格、伤害、重量和属性分别是什么？",
+        "response": "矛　表列价格 1 gp，伤害 1d6 穿刺，重量 3磅，属性 投掷（射程 20/60），两用（1d8） [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "轻弩",
+        "page": 149,
+        "question": "查规则，轻弩的价格、伤害、重量和属性分别是什么？",
+        "response": "轻弩　表列价格 25 gp，伤害 1d8 穿刺，重量 5磅，属性 弹药（射程 80/320），装填，双手 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "飞镖",
+        "page": 149,
+        "question": "查规则，飞镖的价格、伤害、重量和属性分别是什么？",
+        "response": "飞镖　表列价格 5 cp，伤害 1d4 穿刺，重量 1/4 磅，属性 灵巧，投掷（射程 20/60） [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "短弓",
+        "page": 149,
+        "question": "查规则，短弓的价格、伤害、重量和属性分别是什么？",
+        "response": "短弓　表列价格 25 gp，伤害 1d6 穿刺，重量 2磅，属性 弹药（射程 80/320），双手 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "投石索",
+        "page": 149,
+        "question": "查规则，投石索的价格、伤害、重量和属性分别是什么？",
+        "response": "投石索　表列价格 1 sp，伤害 1d4 钝击，重量 —，属性 弹药（射程 30/120） [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "战斧",
+        "page": 149,
+        "question": "查规则，战斧的价格、伤害、重量和属性分别是什么？",
+        "response": "战斧　表列价格 10 gp，伤害 1d8 挥砍，重量 4磅，属性 两用（1d10） [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "链枷",
+        "page": 149,
+        "question": "查规则，链枷的价格、伤害、重量和属性分别是什么？",
+        "response": "链枷　表列价格 10 gp，伤害 1d8 钝击，重量 2磅，属性 － [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "长柄刀",
+        "page": 149,
+        "question": "查规则，长柄刀的价格、伤害、重量和属性分别是什么？",
+        "response": "长柄刀　表列价格 20 gp，伤害 1d10 挥砍，重量 6磅，属性 重型，触及，双手 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "巨斧",
+        "page": 149,
+        "question": "查规则，巨斧的价格、伤害、重量和属性分别是什么？",
+        "response": "巨斧　表列价格 30 gp，伤害 1d12 挥砍，重量 7磅，属性 重型，双手 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "巨剑",
+        "page": 149,
+        "question": "查规则，巨剑的价格、伤害、重量和属性分别是什么？",
+        "response": "巨剑　表列价格 50 gp，伤害 2d6 挥砍，重量 6磅，属性 重型，双手 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "戟",
+        "page": 149,
+        "question": "查规则，戟的价格、伤害、重量和属性分别是什么？",
+        "response": "戟　表列价格 20 gp，伤害 1d10 挥砍，重量 6磅，属性 重型，触及，双手 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "骑枪",
+        "page": 149,
+        "question": "查规则，骑枪的价格、伤害、重量和属性分别是什么？",
+        "response": "骑枪　表列价格 10 gp，伤害 1d12 穿刺，重量 6磅，属性 触及，特殊 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "长剑",
+        "page": 149,
+        "question": "查规则，长剑的价格、伤害、重量和属性分别是什么？",
+        "response": "长剑　表列价格 15 gp，伤害 1d8 挥砍，重量 3磅，属性 两用（1d10） [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "巨锤",
+        "page": 149,
+        "question": "查规则，巨锤的价格、伤害、重量和属性分别是什么？",
+        "response": "巨锤　表列价格 10 gp，伤害 2d6 钝击，重量 10 磅，属性 重型，双手 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "钉头锤",
+        "page": 149,
+        "question": "查规则，钉头锤的价格、伤害、重量和属性分别是什么？",
+        "response": "钉头锤　表列价格 15 gp，伤害 1d8 穿刺，重量 4磅，属性 － [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "长矛",
+        "page": 149,
+        "question": "查规则，长矛的价格、伤害、重量和属性分别是什么？",
+        "response": "长矛　表列价格 5 gp，伤害 1d10 穿刺，重量 18 磅，属性 重型，触及，双手 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "刺剑",
+        "page": 149,
+        "question": "查规则，刺剑的价格、伤害、重量和属性分别是什么？",
+        "response": "刺剑　表列价格 25 gp，伤害 1d8 穿刺，重量 2磅，属性 灵巧 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "弯刀",
+        "page": 149,
+        "question": "查规则，弯刀的价格、伤害、重量和属性分别是什么？",
+        "response": "弯刀　表列价格 25 gp，伤害 1d6 挥砍，重量 3磅，属性 灵巧，轻型 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "短剑",
+        "page": 149,
+        "question": "查规则，短剑的价格、伤害、重量和属性分别是什么？",
+        "response": "短剑　表列价格 10 gp，伤害 1d6 穿刺，重量 2磅，属性 灵巧，轻型 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "三叉戟",
+        "page": 149,
+        "question": "查规则，三叉戟的价格、伤害、重量和属性分别是什么？",
+        "response": "三叉戟　表列价格 5 gp，伤害 1d6 穿刺，重量 4磅，属性 投掷（射程 20/60），两用（1d8） [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "战镐",
+        "page": 149,
+        "question": "查规则，战镐的价格、伤害、重量和属性分别是什么？",
+        "response": "战镐　表列价格 5 gp，伤害 1d8 穿刺，重量 2磅，属性 — [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "战锤",
+        "page": 149,
+        "question": "查规则，战锤的价格、伤害、重量和属性分别是什么？",
+        "response": "战锤　表列价格 15 gp，伤害 1d8 钝击，重量 2磅，属性 两用（1d10） [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "鞭",
+        "page": 149,
+        "question": "查规则，鞭的价格、伤害、重量和属性分别是什么？",
+        "response": "鞭　表列价格 2 gp，伤害 1d4 挥砍，重量 3磅，属性 灵巧，触及 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "吹箭筒",
+        "page": 149,
+        "question": "查规则，吹箭筒的价格、伤害、重量和属性分别是什么？",
+        "response": "吹箭筒　表列价格 10 gp，伤害 1 穿刺，重量 1磅，属性 弹药（射程 25/100）装填 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "手弩",
+        "page": 149,
+        "question": "查规则，手弩的价格、伤害、重量和属性分别是什么？",
+        "response": "手弩　表列价格 75 gp，伤害 1d6 穿刺，重量 3磅，属性 弹药（射程 30/120），轻型，装填 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "重弩",
+        "page": 149,
+        "question": "查规则，重弩的价格、伤害、重量和属性分别是什么？",
+        "response": "重弩　表列价格 50 gp，伤害 1d10 穿刺，重量 18 磅，属性 弹药（射程 100/400），重型，装填，双手 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "长弓",
+        "page": 149,
+        "question": "查规则，长弓的价格、伤害、重量和属性分别是什么？",
+        "response": "长弓　表列价格 50 gp，伤害 1d8 穿刺，重量 2磅，属性 弹药（射程 150/600），重型，双手 [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      },
+      {
+        "name": "捕网",
+        "page": 149,
+        "question": "查规则，捕网的价格、伤害、重量和属性分别是什么？",
+        "response": "捕网　表列价格 1 gp，伤害 —，重量 3磅，属性 特殊，投掷（射程 5/15） [1]",
+        "source_ids": [
+          "phb:p149:layout"
+        ],
+        "matches_printed_line": true,
+        "fields_match_pdf": true
+      }
+    ],
+    "edge_cases": [
+      {
+        "question": "长矛和矛的价格和伤害分别是多少？",
+        "local_response": "长矛　表列价格 5 gp，伤害 1d10 穿刺，重量 18 磅，属性 重型，触及，双手 [1]\n矛　表列价格 1 gp，伤害 1d6 穿刺，重量 3磅，属性 投掷（射程 20/60），两用（1d8） [2]",
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "半身板甲和板甲的重量分别是多少？",
+        "local_response": "半身板甲　表列价格 750 gp，护甲等级 15＋敏捷调整值(最大 2)，力量要求 －，隐匿 劣势，重量 40 磅 [1]\n板甲　表列价格 1,500 gp，护甲等级 18，力量要求 力量 15，隐匿 劣势，重量 65 磅 [2]",
+        "refs": [
+          "phb:p145:layout"
+        ]
+      },
+      {
+        "question": "三叉戟和戟的伤害分别是多少？",
+        "local_response": "三叉戟　表列价格 5 gp，伤害 1d6 穿刺，重量 4磅，属性 投掷（射程 20/60），两用（1d8） [1]\n戟　表列价格 20 gp，伤害 1d10 挥砍，重量 6磅，属性 重型，触及，双手 [2]",
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "捕网的伤害骰是什么？",
+        "local_response": "捕网　表列价格 1 gp，伤害 —，重量 3磅，属性 特殊，投掷（射程 5/15） [1]",
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "吹箭筒的伤害骰是什么？",
+        "local_response": "吹箭筒　表列价格 10 gp，伤害 1 穿刺，重量 1磅，属性 弹药（射程 25/100）装填 [1]",
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "投石索的重量是多少磅？",
+        "local_response": "投石索　表列价格 1 sp，伤害 1d4 钝击，重量 —，属性 弹药（射程 30/120） [1]",
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "手弩的射程是多少？",
+        "local_response": "手弩　表列价格 75 gp，伤害 1d6 穿刺，重量 3磅，属性 弹药（射程 30/120），轻型，装填 [1]",
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "鞭的射程是多少？",
+        "local_response": null,
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "火焰长剑的价格是多少？",
+        "local_response": null,
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "我的骑枪这次打中能造成多少伤害？",
+        "local_response": null,
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "穿板甲时盾牌的护甲等级是多少？",
+        "local_response": null,
+        "refs": [
+          "phb:p145:layout"
+        ]
+      },
+      {
+        "question": "商人肯用多少金币收购我的板甲？",
+        "local_response": null,
+        "refs": [
+          "phb:p145:layout"
+        ]
+      },
+      {
+        "question": "查城主指南，长剑的伤害多少？",
+        "local_response": null,
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "长剑的属性是投掷吗？",
+        "local_response": null,
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "吹箭筒的常规射程和长射程分别为多少尺？",
+        "local_response": null,
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "我想用长剑攻击，它的伤害是多少？",
+        "local_response": "长剑　表列价格 15 gp，伤害 1d8 挥砍，重量 3磅，属性 两用（1d10） [1]",
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "轻弩和短弓的射程谁更远？",
+        "local_response": null,
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "长剑的伤害是多少gp？",
+        "local_response": null,
+        "refs": [
+          "phb:p149:layout"
+        ]
+      },
+      {
+        "question": "盾牌的AC是多少？",
+        "local_response": "盾牌　表列价格 10 gp，护甲等级 +2，力量要求 －，隐匿 －，重量 6磅 [1]",
+        "refs": [
+          "phb:p145:layout"
+        ]
+      },
+      {
+        "question": "兽皮甲和皮甲的隐匿有劣势吗？",
+        "local_response": null,
+        "refs": [
+          "phb:p145:layout"
+        ]
+      },
+      {
+        "question": "不用盾牌的板甲护甲等级是多少？",
+        "local_response": null,
+        "refs": [
+          "phb:p145:layout"
+        ]
+      }
+    ]
+  }
+}

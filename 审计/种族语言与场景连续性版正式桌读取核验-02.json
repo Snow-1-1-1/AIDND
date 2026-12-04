@@ -1,0 +1,293 @@
+{
+  "入口": "http://127.0.0.1:8770",
+  "方式": "仅HTTP GET；新进程按当前根目录运行版本戳、静态资源内容以及实际数据库公开字段互相核对。",
+  "验收时间秒": 22.203,
+  "版本": {
+    "app": "aidm",
+    "code_mtime_ms": 1796264163866
+  },
+  "根目录运行时文件数": 131,
+  "本地期望版本毫秒": 1796264163866,
+  "源文件清单摘要": "9c1a06ea26b9df6f8551c0afc06ba3f94c73d1661d9f13980999fa132d7fdf14",
+  "与上版976相比有变化的运行文件": [
+    "campaign.py",
+    "director.py",
+    "gnome_chat.py",
+    "handbook.py",
+    "heritage_facts.py",
+    "inventory_claims.py",
+    "knowledge_domain.py",
+    "library_trade.py",
+    "player_catalog.py",
+    "player_languages.py",
+    "rules.py",
+    "rules_build.py",
+    "rules_effects.py",
+    "rules_gnomes.py",
+    "scene_doors.py"
+  ],
+  "种族语言版冻结运行代码符合清单": true,
+  "对照冻结清单": "D:\\aidm\\.aidm\\heritage-release-20261203-02\\inputs-before.json",
+  "上版976正式报告SHA256": "b0ea9496885d12612c84eebc8e0a5c459e161919a74f6b11ec113bfea39c3ebb",
+  "正式目录": {
+    "race": 15,
+    "class": 12,
+    "subclass": 40,
+    "background": 18,
+    "skill": 18,
+    "feat": 42,
+    "spell": 361,
+    "weapon": 37,
+    "ancestry": 10,
+    "feat_tools": 39,
+    "maneuver": 16,
+    "language": 16,
+    "instrument": 10,
+    "dmg_race": 2,
+    "dmg_subclass": 2
+  },
+  "全部独立原书链接": 361,
+  "原PDF标题锚点": 361,
+  "核对目录及打开文本的原PDF字段": 1444,
+  "具体链接": "D:\\aidm\\.aidm\\heritage-release-20261203-02\\http-逐条361.json",
+  "逐条记录sha256": "ffe3b4898fb20c52cbdc18a8a84322153612cce9148ddbb717a38663bb568598",
+  "PDF": "5eDnD_玩家手册PHB_中译v1.72版.pdf",
+  "PDF_SHA256": "0f6ce6167a9812d43a4942a4754ce6ae6b53e5f6b98f1e59c6491f3ca46d87b3",
+  "静态文件与本地逐字节相同": {
+    "/static/style.css": {
+      "字节": 11078,
+      "sha256": "40669a709b8af9bf7641e13509955ba060320b5be6eee0b1e4e943d63fbf8bad"
+    },
+    "/static/sheet.css": {
+      "字节": 7148,
+      "sha256": "7f165ae8943f0f582a586ee67bd6aa61b04f167aab5edf71480663eaa511bb75"
+    },
+    "/static/journal.css": {
+      "字节": 1368,
+      "sha256": "7eb188e7d44b44c0efc643023a3c6729a0307b1a9542e42e4c64854547003845"
+    },
+    "/static/background.js": {
+      "字节": 3929,
+      "sha256": "b72eb41b832748c703c7099578e064075a6cd1c7240a7751437e35b6c99ae110"
+    },
+    "/static/sheet.js": {
+      "字节": 64192,
+      "sha256": "4cbb109030d2215fd6ef6c474cf7b9e5b73bce46046ba94d86324a1bfe336f3d"
+    },
+    "/static/spells.js": {
+      "字节": 6167,
+      "sha256": "137c038a9a4c34a99471e7552a43663a29a569ea7334387b860efd98fb587bd6"
+    },
+    "/static/journal.js": {
+      "字节": 5533,
+      "sha256": "9a9636eb945168b5fd87e4da5b74c4acf8ba5f7f0ebf83ebd9a4cd2d9ddd0f7d"
+    },
+    "/static/app.js": {
+      "字节": 19794,
+      "sha256": "6ff0d00621b598bcb15e65166725182b83e685b78c9417b506f1ae9da23e3714"
+    }
+  },
+  "HTTP静态界面标记": {
+    "装备与行囊": {
+      "装备与行囊": true,
+      "护甲表": true,
+      "熟练与持盾": true,
+      "穿脱用时": true,
+      "逐项查看重量": true
+    },
+    "语言来源与合法补选": {
+      "每门语言的来源与文字": true,
+      "blessing_language_choices": true,
+      "标准语言表": true,
+      "特种语言表": true,
+      "原初语方言与语言选择": true,
+      "把两门语言带入聊天": true,
+      "phb:r123-324": true,
+      "phb:r123-578": true,
+      "phb:r123-0": true
+    },
+    "成长选项与聊天草稿": {
+      "成长与特性": true,
+      "查看成长选项": true,
+      "card.advancement_choices": true,
+      "选择此子职": true,
+      "升级选此专长": true,
+      "选择此兼职": true,
+      "若本级还有必须自选的项目，请列出选项让我决定。": true
+    }
+  },
+  "装备原页抽查": {
+    "phb:p145": {
+      "标题": "玩家手册 · PDF 第 145 页",
+      "所含实例": "板甲"
+    },
+    "phb:p146": {
+      "标题": "玩家手册 · PDF 第 146 页",
+      "所含实例": "中甲"
+    },
+    "phb:p149": {
+      "标题": "玩家手册 · PDF 第 149 页",
+      "所含实例": "匕首"
+    },
+    "phb:p150": {
+      "标题": "玩家手册 · PDF 第 150 页",
+      "所含实例": "滚珠"
+    },
+    "phb:p154": {
+      "标题": "玩家手册 · PDF 第 154 页",
+      "所含实例": "盗贼工具"
+    }
+  },
+  "语言目录与手册条文": {
+    "phb:r123-0": {
+      "标题": "玩家手册 · PDF 第 123 页 · 语言Languages",
+      "核对的内容": [
+        "原初语",
+        "气族语",
+        "水族语",
+        "火族语",
+        "土族语"
+      ],
+      "匹配目录项": [],
+      "正文SHA256": "73e625a2011edd65c803e019d2b661dc47ad78bb0ddc8644fda80693de17ab7f"
+    },
+    "phb:r123-324": {
+      "标题": "玩家手册 · PDF 第 123 页 · 标准语言Standard Languages",
+      "核对的内容": [
+        "巨人语",
+        "矮人语",
+        "地精语"
+      ],
+      "匹配目录项": [
+        "通用语",
+        "矮人语",
+        "精灵语",
+        "巨人语",
+        "侏儒语",
+        "地精语",
+        "半身人语",
+        "兽人语"
+      ],
+      "正文SHA256": "70ce6982e3d5db9afe4b7cdeb5fd71c0657d6db6efce43a05a1e1649312b4303"
+    },
+    "phb:r123-578": {
+      "标题": "玩家手册 · PDF 第 123 页 · 特种语言Exotic Languages",
+      "核对的内容": [
+        "深潜语",
+        "炼狱语",
+        "地底通用语"
+      ],
+      "匹配目录项": [
+        "深渊语",
+        "天界语",
+        "龙语",
+        "深潜语",
+        "炼狱语",
+        "原初语",
+        "木族语",
+        "地底通用语"
+      ],
+      "正文SHA256": "34db2f147a65f8a57135785a448129eda6a5a724d69bed3b723ed837074a12b0"
+    }
+  },
+  "界面核验范围": "通过首页引用的真实静态资源及其文本标记核验已部署功能。不在正式档捏造角色以显示条件按钮；本次没有在浏览器点击、发起游戏行动或调用模型。",
+  "信息边界": {
+    "公开快照顶层实际字段": [
+      "combat",
+      "id",
+      "journal",
+      "location",
+      "messages",
+      "minutes",
+      "notebook",
+      "party",
+      "pending",
+      "renown"
+    ],
+    "两条战役内部资料直读": {
+      "campaign:L122": {
+        "HTTP": 404,
+        "公开回复": {
+          "detail": "未找到可查阅的规则。"
+        }
+      },
+      "campaign:L159": {
+        "HTTP": 404,
+        "公开回复": {
+          "detail": "未找到可查阅的规则。"
+        }
+      }
+    },
+    "战役专名书源检索": [],
+    "范围": "检验上述公开入口、请求及当前存档的快照结构。"
+  },
+  "存档路径": "D:\\aidm\\.aidm\\campaign.sqlite3",
+  "正式库全程访问": "mode=ro和PRAGMA query_only",
+  "GET之前": {
+    "物理文件SHA256": "38eeca9a9bab2f524c2b5d492060571ea9857bccefba0d5f9ad29d9240dd283e",
+    "一致性": "ok",
+    "表": {
+      "game": {
+        "行数": 1,
+        "全表行SHA256": "4c8adce33136120fb8410d3b5d975e653744a91e0bd4dcf177553ac545ae00c0"
+      },
+      "turns": {
+        "行数": 0,
+        "全表行SHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "api_calls": {
+        "行数": 0,
+        "全表行SHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "公开值对照": {
+      "分钟": 0,
+      "地点SHA256": "aedb6ed2f880161cc19b52d5ec418ec87566d3ebe0678632468ac4c3c1a44b22",
+      "队员ID": []
+    }
+  },
+  "GET之后": {
+    "物理文件SHA256": "38eeca9a9bab2f524c2b5d492060571ea9857bccefba0d5f9ad29d9240dd283e",
+    "一致性": "ok",
+    "表": {
+      "game": {
+        "行数": 1,
+        "全表行SHA256": "4c8adce33136120fb8410d3b5d975e653744a91e0bd4dcf177553ac545ae00c0"
+      },
+      "turns": {
+        "行数": 0,
+        "全表行SHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "api_calls": {
+        "行数": 0,
+        "全表行SHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "公开值对照": {
+      "分钟": 0,
+      "地点SHA256": "aedb6ed2f880161cc19b52d5ec418ec87566d3ebe0678632468ac4c3c1a44b22",
+      "队员ID": []
+    }
+  },
+  "两次公开快照指纹": "f49dc81c019f5ef895c2eca288fdbe4b80e6dea861d721a1c025f284d62544ca",
+  "公开消息数": 1,
+  "同版分组及逐页发布报告": null,
+  "HTTP请求计数": {
+    "/api/version [200]": 1,
+    "/ [200]": 1,
+    "/static/style.css [200]": 1,
+    "/static/sheet.css [200]": 1,
+    "/static/journal.css [200]": 1,
+    "/static/background.js [200]": 1,
+    "/static/sheet.js [200]": 2,
+    "/static/spells.js [200]": 1,
+    "/static/journal.js [200]": 1,
+    "/static/app.js [200]": 1,
+    "/api/game [200]": 2,
+    "/api/catalog [200]": 1,
+    "/api/reference [200]": 369,
+    "/api/reference [404]": 2,
+    "/api/references [200]": 1
+  },
+  "脚本": "D:\\aidm\\.aidm\\heritage-release-20261203-02\\http_read.py"
+}

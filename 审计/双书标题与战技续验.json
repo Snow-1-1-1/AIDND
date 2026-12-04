@@ -1,0 +1,566 @@
+{
+  "基线已通过": 734,
+  "基线凭据": "D:\\aidm\\.aidm\\equipment-release-20261202-01\\unittest.log",
+  "基线用例丢失": 0,
+  "本轮完整通过": 753,
+  "本轮新增通过": {
+    "test_handbook_conditions": 6,
+    "test_handbook_titles": 4,
+    "test_precision": 9
+  },
+  "逐页专项组": 58,
+  "逐页专项用例": 438,
+  "新增专项对应物理页": {
+    "test_precision": [
+      "phb:p73",
+      "phb:p74",
+      "phb:p168"
+    ]
+  },
+  "物理页": {
+    "玩家手册": 313,
+    "城主指南": 236
+  },
+  "核对状态": {
+    "已渲染、文字与页引用已对照": 549
+  },
+  "生物原始数据块核对": {
+    "monster": 569,
+    "campaign": 52
+  },
+  "原文四文件SHA256": {
+    "phb": "0f6ce6167a9812d43a4942a4754ce6ae6b53e5f6b98f1e59c6491f3ca46d87b3",
+    "dmg": "ffbbc1ec5bfde9a082ed37549a712c5d4f2a7ddbcb9cc64d4d17461038f2ccd2",
+    "monster": "868d764d165602c884ed0157f17cec05013a7739489b1fc76d384058d4616a77",
+    "campaign": "cbf7e3ce32f724e9a18e8aeb7f582493ff898ec94dae17bf1edaf8b3f19117d5"
+  },
+  "两次运行": {
+    "unittest": {
+      "exit": 0,
+      "seconds": 432.422,
+      "changed": [],
+      "source_sha256": "d1379b1666cc390d0d2988d34de61186cb3567910cec739a9e18aacf3b4d9abe",
+      "save": "D:\\aidm\\.aidm\\title-maneuver-release-20261202-01\\unittest.sqlite3",
+      "save_integrity": "ok",
+      "api_call_rows_in_outer_save": 0
+    },
+    "book": {
+      "exit": 0,
+      "seconds": 376.484,
+      "changed": [],
+      "source_sha256": "d1379b1666cc390d0d2988d34de61186cb3567910cec739a9e18aacf3b4d9abe",
+      "save": "D:\\aidm\\.aidm\\title-maneuver-release-20261202-01\\book.sqlite3",
+      "save_integrity": "ok",
+      "api_call_rows_in_outer_save": 0
+    }
+  },
+  "隔离目录": "D:\\aidm\\.aidm\\title-maneuver-release-20261202-01",
+  "来源及代码校验文件数": 250,
+  "输入清单SHA256": "d1379b1666cc390d0d2988d34de61186cb3567910cec739a9e18aacf3b4d9abe",
+  "正式存档起止SHA256相同": true,
+  "核验文件SHA256": {
+    "verify.py": "16999db94e1fd20e4a77fd95091c97fafa67fc391f31f65d703c0b879363a62d",
+    "inputs-before.json": "8af8e2215377d5b475438fcb5fe5bfea9f9e16b13b39af2bed915adc3cb52efb",
+    "setup.json": "7b8b96ab1977b223ec2659d4dd7ae434d5ce83f6c772b257a1c7b32e871187c4",
+    "unittest.log": "54ac2a4a32ffad03473b3552146668d77cd49c329da11ed3b18404b892a7b27d",
+    "book.log": "2acd584258456a76d99449dcdf2f67fe6614f27b6e63b400cc1885850bc695c8",
+    "规则书逐页核查.csv": "782902e517f888068d6c07d1bf845faa212886c378394b88daddd6fb0b0a56e3",
+    "本地书库核查.json": "62ae4ad2a5e60c009b0f1547cd236c2cededf2a16546bfc0bdcd0d876ec76f5c"
+  },
+  "正式库只读完整性": "ok",
+  "正式库逻辑起止相同": true,
+  "上版发布报告SHA256": "b7c3f21c712acf83a80bdad7eac0c2d6bfa69e22d254d2546acf7a5aff758154",
+  "沿用上版逐页专项所属模块映射": {
+    "test_ability_sources": [
+      "phb:p53",
+      "phb:p154",
+      "phb:p174",
+      "phb:p175",
+      "phb:p176",
+      "phb:p177",
+      "phb:p178",
+      "phb:p179",
+      "phb:p182",
+      "phb:p193"
+    ],
+    "test_armor_equipment": [
+      "phb:p144",
+      "phb:p145",
+      "phb:p146"
+    ],
+    "test_bardic": [
+      "phb:p53"
+    ],
+    "test_beasts": [
+      "phb:p93"
+    ],
+    "test_brief_wait": [
+      "phb:p59"
+    ],
+    "test_build_facts": [
+      "phb:p165",
+      "phb:p166",
+      "phb:p167",
+      "phb:p168",
+      "phb:p169",
+      "phb:p170"
+    ],
+    "test_cantrip_planning": [
+      "phb:p237",
+      "phb:p251"
+    ],
+    "test_check_request": [
+      "phb:p174"
+    ],
+    "test_class_features": [
+      "phb:p60",
+      "phb:p63",
+      "phb:p72",
+      "phb:p84",
+      "phb:p85"
+    ],
+    "test_custom_background": [
+      "phb:p125"
+    ],
+    "test_divination": [
+      "phb:p231",
+      "phb:p252",
+      "dmg:p107"
+    ],
+    "test_downtime": [
+      "phb:p132",
+      "phb:p187"
+    ],
+    "test_downtime_craft": [
+      "phb:p187"
+    ],
+    "test_downtime_parallel": [
+      "phb:p187"
+    ],
+    "test_dragonborn": [
+      "phb:p34",
+      "phb:p196",
+      "phb:p204",
+      "phb:p205"
+    ],
+    "test_exploration_magic": [
+      "phb:p224",
+      "phb:p230",
+      "phb:p255",
+      "phb:p277",
+      "phb:p283"
+    ],
+    "test_false_life": [
+      "phb:p198",
+      "phb:p239"
+    ],
+    "test_familiar": [
+      "phb:p107",
+      "phb:p111",
+      "phb:p189",
+      "phb:p192",
+      "phb:p240"
+    ],
+    "test_feature_case": [
+      "phb:p48",
+      "phb:p53",
+      "phb:p60"
+    ],
+    "test_forms": [
+      "phb:p266"
+    ],
+    "test_goodberry": [
+      "phb:p185",
+      "phb:p246"
+    ],
+    "test_hex": [
+      "phb:p205",
+      "phb:p251",
+      "phb:p271"
+    ],
+    "test_images": [
+      "phb:p118",
+      "phb:p258",
+      "phb:p260",
+      "phb:p276"
+    ],
+    "test_knowledge_domain": [
+      "phb:p58",
+      "phb:p59",
+      "phb:p154",
+      "phb:p157",
+      "phb:p173",
+      "phb:p174",
+      "phb:p197",
+      "dmg:p186"
+    ],
+    "test_level_preparation": [
+      "phb:p58",
+      "phb:p66",
+      "phb:p84",
+      "phb:p114"
+    ],
+    "test_library": [
+      "phb:p15",
+      "phb:p143",
+      "phb:p144",
+      "phb:p145",
+      "phb:p149",
+      "phb:p150",
+      "phb:p157"
+    ],
+    "test_mending": [
+      "phb:p202",
+      "phb:p203",
+      "phb:p259"
+    ],
+    "test_personal_wards": [
+      "phb:p114",
+      "phb:p239",
+      "phb:p256"
+    ],
+    "test_quick_build": [
+      "phb:p11",
+      "phb:p12",
+      "phb:p13",
+      "phb:p14",
+      "phb:p15"
+    ],
+    "test_quick_selections": [
+      "phb:p13",
+      "phb:p14",
+      "phb:p123"
+    ],
+    "test_racial_selections": [
+      "phb:p20",
+      "phb:p24",
+      "phb:p31",
+      "phb:p34",
+      "phb:p39"
+    ],
+    "test_ram_ring": [
+      "dmg:p144"
+    ],
+    "test_ranger": [
+      "phb:p90",
+      "phb:p91",
+      "phb:p181",
+      "phb:p182",
+      "phb:p183",
+      "dmg:p84",
+      "dmg:p179"
+    ],
+    "test_recuperation": [
+      "phb:p187",
+      "dmg:p190"
+    ],
+    "test_research": [
+      "phb:p187"
+    ],
+    "test_restoration": [
+      "phb:p205",
+      "phb:p255",
+      "phb:p270"
+    ],
+    "test_roleplay_inspiration": [
+      "phb:p123",
+      "phb:p124",
+      "phb:p125"
+    ],
+    "test_rules": [
+      "phb:p47",
+      "phb:p53",
+      "phb:p57",
+      "phb:p65",
+      "phb:p71",
+      "phb:p77",
+      "phb:p83",
+      "phb:p90",
+      "phb:p95",
+      "phb:p100",
+      "phb:p106",
+      "phb:p113",
+      "phb:p186",
+      "phb:p197",
+      "phb:p256"
+    ],
+    "test_sleep": [
+      "phb:p23",
+      "phb:p39",
+      "phb:p86",
+      "phb:p276"
+    ],
+    "test_social": [
+      "dmg:p180",
+      "dmg:p181"
+    ],
+    "test_spell_clauses": [
+      "phb:p211",
+      "phb:p212",
+      "phb:p213",
+      "phb:p214",
+      "phb:p215",
+      "phb:p216",
+      "phb:p217",
+      "phb:p218",
+      "phb:p219",
+      "phb:p220",
+      "phb:p221",
+      "phb:p222",
+      "phb:p223",
+      "phb:p224",
+      "phb:p225",
+      "phb:p226",
+      "phb:p227",
+      "phb:p228",
+      "phb:p229",
+      "phb:p230",
+      "phb:p231",
+      "phb:p232",
+      "phb:p233",
+      "phb:p234",
+      "phb:p235",
+      "phb:p236",
+      "phb:p237",
+      "phb:p238",
+      "phb:p239",
+      "phb:p240",
+      "phb:p241",
+      "phb:p242",
+      "phb:p243",
+      "phb:p244",
+      "phb:p245",
+      "phb:p246",
+      "phb:p247",
+      "phb:p248",
+      "phb:p249",
+      "phb:p250",
+      "phb:p251",
+      "phb:p252",
+      "phb:p253",
+      "phb:p254",
+      "phb:p255",
+      "phb:p256",
+      "phb:p257",
+      "phb:p258",
+      "phb:p259",
+      "phb:p260",
+      "phb:p261",
+      "phb:p262",
+      "phb:p263",
+      "phb:p264",
+      "phb:p265",
+      "phb:p266",
+      "phb:p267",
+      "phb:p268",
+      "phb:p269",
+      "phb:p270",
+      "phb:p271",
+      "phb:p272",
+      "phb:p273",
+      "phb:p274",
+      "phb:p275",
+      "phb:p276",
+      "phb:p277",
+      "phb:p278",
+      "phb:p279",
+      "phb:p280",
+      "phb:p281",
+      "phb:p282",
+      "phb:p283",
+      "phb:p284",
+      "phb:p285",
+      "phb:p286",
+      "phb:p287",
+      "phb:p288",
+      "phb:p289"
+    ],
+    "test_spell_copy": [
+      "phb:p58",
+      "phb:p66",
+      "phb:p84",
+      "phb:p114",
+      "phb:p118",
+      "phb:p169",
+      "phb:p240",
+      "phb:p246",
+      "phb:p251",
+      "dmg:p148"
+    ],
+    "test_spell_interactions": [
+      "phb:p203",
+      "phb:p231",
+      "phb:p276",
+      "phb:p287",
+      "phb:p288"
+    ],
+    "test_stonecunning": [
+      "phb:p20",
+      "phb:p173",
+      "phb:p177"
+    ],
+    "test_stonework_scene": [
+      "phb:p20",
+      "phb:p174"
+    ],
+    "test_supplies": [
+      "phb:p185",
+      "dmg:p84"
+    ],
+    "test_thoughts": [
+      "phb:p231",
+      "phb:p233"
+    ],
+    "test_travel": [
+      "phb:p181",
+      "phb:p182",
+      "phb:p183",
+      "dmg:p84",
+      "dmg:p179"
+    ],
+    "test_vigor": [
+      "phb:p215",
+      "phb:p250"
+    ],
+    "test_weapon_grip": [
+      "phb:p147",
+      "phb:p149"
+    ],
+    "test_web": [
+      "phb:p287",
+      "phb:p288"
+    ],
+    "test_wild_shape": [
+      "phb:p66",
+      "phb:p67",
+      "phb:p69"
+    ]
+  },
+  "已冻结台账": {
+    "职业与子职等级组合": 800,
+    "法术条目": 361,
+    "进阶台账结果分布": {
+      "本行已测项目通过": 800
+    },
+    "法术结算方式分布": {
+      "按原文情境裁定": 275,
+      "含专用结算": 86
+    }
+  },
+  "本轮新增通过的完整测试ID": [
+    "test_handbook_conditions.HandbookConditionsTests.test_both_alternatives_and_an_unsettled_material_fact",
+    "test_handbook_conditions.HandbookConditionsTests.test_dice_faces_and_printed_row_numbers_are_independent",
+    "test_handbook_conditions.HandbookConditionsTests.test_independent_same_class_and_body_examples",
+    "test_handbook_conditions.HandbookConditionsTests.test_other_renown_rules_are_not_answered_as_an_award",
+    "test_handbook_conditions.HandbookConditionsTests.test_printed_count_in_a_question_also_requesting_a_table_row",
+    "test_handbook_conditions.HandbookConditionsTests.test_side_by_side_dice_columns_keep_their_printed_positions",
+    "test_handbook_titles.NamedHeadings.test_ambiguity_survives_reload_and_a_short_reply_selects_the_printed_class_section",
+    "test_handbook_titles.NamedHeadings.test_book_and_parent_select_the_correct_homonym",
+    "test_handbook_titles.NamedHeadings.test_exact_source_is_first_for_quoted_unquoted_and_english_names",
+    "test_handbook_titles.NamedHeadings.test_two_named_rules_get_separate_matches_and_incidental_quotes_stay_with_their_question",
+    "test_precision.Precision.test_advantage_preview_after_roll_damage_only_after_decision_and_no_reroll",
+    "test_precision.Precision.test_battlemaster_class_levels_and_automatic_hit_miss_rules",
+    "test_precision.Precision.test_delay_pool_choice_until_after_d20_without_losing_the_pending_roll",
+    "test_precision.Precision.test_dual_sources_keep_own_counts_and_use_either_on_acquired_maneuver",
+    "test_precision.Precision.test_fifteenth_level_relentless_recovery_requires_every_pool_empty",
+    "test_precision.Precision.test_keep_keeps_die_and_result_once_no_switch_to_other_actor",
+    "test_precision.Precision.test_normal_chat_with_two_idempotent_retries",
+    "test_precision.Precision.test_only_learned_maneuver_weapon_attack_and_no_double_booking",
+    "test_precision.Precision.test_reserved_bardic_die_and_precision_can_share_one_attack"
+  ],
+  "新增回归逐页登记的完整ID": [
+    "test_precision.Precision.test_advantage_preview_after_roll_damage_only_after_decision_and_no_reroll",
+    "test_precision.Precision.test_battlemaster_class_levels_and_automatic_hit_miss_rules",
+    "test_precision.Precision.test_delay_pool_choice_until_after_d20_without_losing_the_pending_roll",
+    "test_precision.Precision.test_dual_sources_keep_own_counts_and_use_either_on_acquired_maneuver",
+    "test_precision.Precision.test_fifteenth_level_relentless_recovery_requires_every_pool_empty",
+    "test_precision.Precision.test_keep_keeps_die_and_result_once_no_switch_to_other_actor",
+    "test_precision.Precision.test_normal_chat_with_two_idempotent_retries",
+    "test_precision.Precision.test_only_learned_maneuver_weapon_attack_and_no_double_booking",
+    "test_precision.Precision.test_reserved_bardic_die_and_precision_can_share_one_attack"
+  ],
+  "未单独映射书页的新增回归": {
+    "test_handbook_conditions": 6,
+    "test_handbook_titles": 4
+  },
+  "未单独映射书页的完整新增ID": [
+    "test_handbook_conditions.HandbookConditionsTests.test_both_alternatives_and_an_unsettled_material_fact",
+    "test_handbook_conditions.HandbookConditionsTests.test_dice_faces_and_printed_row_numbers_are_independent",
+    "test_handbook_conditions.HandbookConditionsTests.test_independent_same_class_and_body_examples",
+    "test_handbook_conditions.HandbookConditionsTests.test_other_renown_rules_are_not_answered_as_an_award",
+    "test_handbook_conditions.HandbookConditionsTests.test_printed_count_in_a_question_also_requesting_a_table_row",
+    "test_handbook_conditions.HandbookConditionsTests.test_side_by_side_dice_columns_keep_their_printed_positions",
+    "test_handbook_titles.NamedHeadings.test_ambiguity_survives_reload_and_a_short_reply_selects_the_printed_class_section",
+    "test_handbook_titles.NamedHeadings.test_book_and_parent_select_the_correct_homonym",
+    "test_handbook_titles.NamedHeadings.test_exact_source_is_first_for_quoted_unquoted_and_english_names",
+    "test_handbook_titles.NamedHeadings.test_two_named_rules_get_separate_matches_and_incidental_quotes_stay_with_their_question"
+  ],
+  "页表与库证据": [
+    ".aidm\\title-maneuver-release-20261202-01\\规则书逐页核查.csv",
+    ".aidm\\title-maneuver-release-20261202-01\\本地书库核查.json"
+  ],
+  "逐项机械登记变化": {
+    "test_precision": {
+      "原验收例数": 0,
+      "本版验收例数": 9,
+      "本版物理页": [
+        "phb:p168",
+        "phb:p73",
+        "phb:p74"
+      ],
+      "新增页": [
+        "phb:p168",
+        "phb:p73",
+        "phb:p74"
+      ],
+      "移除页": []
+    }
+  },
+  "上版及本轮逐页专项组数": {
+    "上版": 57,
+    "本轮": 58
+  },
+  "逐页运行方式": "调用冻结的 book_audit.main，将同一组四个输入的校验副本、两份逐页输出及全部549张渲染置于本次隔离目录。",
+  "正式存档起止SHA256": {
+    "起点": "38eeca9a9bab2f524c2b5d492060571ea9857bccefba0d5f9ad29d9240dd283e",
+    "终点": "38eeca9a9bab2f524c2b5d492060571ea9857bccefba0d5f9ad29d9240dd283e"
+  },
+  "正式存档起点和终点": {
+    "起点": {
+      "game": 1,
+      "turns": 0,
+      "api_calls": 0,
+      "quick_check": "ok",
+      "state_sha256": "74587850679628aa03903485ef7ff243c3f16f14c97ce7e64ebb35c71d77f612",
+      "world_sha256": "f6ba100a7a01214f13dc35471d202a3c22a39721ea8edbfa918f6e0906ee30c1",
+      "epoch": 0,
+      "formal_path": "D:\\aidm\\.aidm\\campaign.sqlite3",
+      "access": "mode=ro; PRAGMA query_only=ON"
+    },
+    "终点": {
+      "game": 1,
+      "turns": 0,
+      "api_calls": 0,
+      "quick_check": "ok",
+      "state_sha256": "74587850679628aa03903485ef7ff243c3f16f14c97ce7e64ebb35c71d77f612",
+      "world_sha256": "f6ba100a7a01214f13dc35471d202a3c22a39721ea8edbfa918f6e0906ee30c1",
+      "epoch": 0,
+      "formal_path": "D:\\aidm\\.aidm\\campaign.sqlite3",
+      "access": "mode=ro; PRAGMA query_only=ON"
+    }
+  },
+  "基线原始日志SHA256": "32f85638c456f4cf4ce27bd91bf04663a310b6ff8d93cdf3ef7e2955dc055b9b",
+  "逐页测试及全库测试的关系": "逐页审计独立重跑登记的测试组；其运行数含重复项，和全库不同用例数分别统计。每页核验原文、渲染和可引用性，机械专项的证据限各行列出的场景。",
+  "原始证据": {
+    "inputs-before.json": ".aidm\\title-maneuver-release-20261202-01\\inputs-before.json",
+    "setup.json": ".aidm\\title-maneuver-release-20261202-01\\setup.json",
+    "unittest.log": ".aidm\\title-maneuver-release-20261202-01\\unittest.log",
+    "book.log": ".aidm\\title-maneuver-release-20261202-01\\book.log",
+    "规则书逐页核查.csv": ".aidm\\title-maneuver-release-20261202-01\\规则书逐页核查.csv",
+    "本地书库核查.json": ".aidm\\title-maneuver-release-20261202-01\\本地书库核查.json"
+  },
+  "标准审计目录已发布的逐页报告": {
+    "审计\\规则书逐页核查.csv": "782902e517f888068d6c07d1bf845faa212886c378394b88daddd6fb0b0a56e3",
+    "审计\\本地书库核查.json": "62ae4ad2a5e60c009b0f1547cd236c2cededf2a16546bfc0bdcd0d876ec76f5c"
+  }
+}

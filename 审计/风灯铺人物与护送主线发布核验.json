@@ -1,0 +1,375 @@
+{
+  "通过的正式基线": 1145,
+  "基线报告": "D:\\aidm\\审计\\协助行动与四项戏法发布核验.json",
+  "基线报告SHA256": "58f7f49c5fb0ef6f3fea66d89f271d07cded6147da807e6e1b2752b1f2792991",
+  "前期冻结清单原件SHA256": "737ddafdeb5f25d6e14deec22651abc506c42dc355b093683eca1ffcade1bc10",
+  "本轮完整通过": 1161,
+  "按完整ID恰好实际运行并通过一次": 1161,
+  "保留1145正式基线全部ID": true,
+  "新增用例": [
+    "test_artisan_visit.ArtisanVisit.test_costs_training_travel_and_hazards_keep_full_rules",
+    "test_artisan_visit.ArtisanVisit.test_look_for_someone_who_might_teach_is_a_visit",
+    "test_commission_departure.CommissionDepartureTests.test_freely_worded_departure_uses_actual_travel_operation_and_module",
+    "test_commission_departure.CommissionDepartureTests.test_looking_walking_another_cart_and_custom_destinations_stay_free",
+    "test_commission_departure.CommissionDepartureTests.test_nearby_decision_preempts_jump_past_food_or_marching_order",
+    "test_commission_departure.CommissionDepartureTests.test_no_spoofed_handover_wrong_site_and_no_second_departure",
+    "test_commission_departure.CommissionDepartureTests.test_using_canonical_road_respects_requested_time_and_partial_progress",
+    "test_commission_departure.CommissionDepartureTests.test_witnessed_handover_and_destination_reach_the_module_decision",
+    "test_npc_identity.NpcIntroductions.test_actual_second_scene_pronoun_chain_and_indirect_name_of_someone_else",
+    "test_npc_identity.NpcIntroductions.test_distinct_hire_offstage_name_question_and_private_information",
+    "test_npc_identity.NpcIntroductions.test_later_second_unnamed_speaker_introduces_same_name_without_declaring_homonym",
+    "test_npc_identity.NpcIntroductions.test_legacy_duplicate_restored_for_recall_and_only_persisted_on_accepted_visit",
+    "test_npc_identity.NpcIntroductions.test_old_named_npc_and_explicitly_distinct_homonym_keep_separate_dossiers",
+    "test_npc_identity.NpcIntroductions.test_single_speaker_renamed_retains_history_and_apprentice_remains_another_person",
+    "test_npc_identity.NpcIntroductions.test_two_matching_unnamed_people_and_a_different_shop_are_not_united",
+    "test_npc_identity.NpcIntroductions.test_unrelated_legacy_names_are_not_united_by_role_or_claim"
+  ],
+  "本期实际运行的全库分组": {
+    "shard1": {
+      "exit": 0,
+      "seconds": 303.281,
+      "save": "D:\\aidm\\.aidm\\artisan-story-release-20261203-01\\shard1.sqlite3",
+      "quick_check": "ok",
+      "api_calls": 0,
+      "输入一致": true
+    },
+    "shard2": {
+      "exit": 0,
+      "seconds": 259.656,
+      "save": "D:\\aidm\\.aidm\\artisan-story-release-20261203-01\\shard2.sqlite3",
+      "quick_check": "ok",
+      "api_calls": 0,
+      "输入一致": true
+    },
+    "shard3": {
+      "exit": 0,
+      "seconds": 228.297,
+      "save": "D:\\aidm\\.aidm\\artisan-story-release-20261203-01\\shard3.sqlite3",
+      "quick_check": "ok",
+      "api_calls": 0,
+      "输入一致": true
+    },
+    "shard4": {
+      "exit": 0,
+      "seconds": 248.844,
+      "save": "D:\\aidm\\.aidm\\artisan-story-release-20261203-01\\shard4.sqlite3",
+      "quick_check": "ok",
+      "api_calls": 0,
+      "输入一致": true
+    }
+  },
+  "分组模块": {
+    "shard1": [
+      "test_option_coverage",
+      "test_adventure_bridge",
+      "test_silence",
+      "test_build",
+      "test_knowledge_domain",
+      "test_web",
+      "test_precision",
+      "test_adventure_delivery",
+      "test_forms",
+      "test_source_sections",
+      "test_bardic",
+      "test_feature_case",
+      "test_parry",
+      "test_restoration",
+      "test_book_index",
+      "test_dmg_facts",
+      "test_handbook_conditions",
+      "test_memory_topics",
+      "test_recuperation",
+      "test_spell_material_story",
+      "test_build_facts",
+      "test_growth_pending",
+      "test_spell_clauses",
+      "test_inspiration_qa",
+      "test_spell_interactions",
+      "test_false_life",
+      "test_action_time",
+      "test_weapon_grip"
+    ],
+    "shard2": [
+      "test_progressions",
+      "test_alarm",
+      "test_mobility",
+      "test_adventure_ledge",
+      "test_minor_magic",
+      "test_weapon_bond",
+      "test_gnomes",
+      "test_research",
+      "test_goodberry",
+      "test_shillelagh",
+      "test_exploration_magic",
+      "test_tactical_cantrips",
+      "test_group_boundaries",
+      "test_ranger",
+      "test_level_preparation",
+      "test_scene_doors",
+      "test_check_request",
+      "test_personal_wards",
+      "test_travel",
+      "test_downtime_craft",
+      "test_library",
+      "test_racial_selections",
+      "test_stonework_scene",
+      "test_downtime_parallel",
+      "test_handbook_equipment",
+      "test_party_witnesses",
+      "test_road_handover",
+      "test_vigor",
+      "test_campaign",
+      "test_page_overview",
+      "test_spell_facts",
+      "test_maneuver_questions",
+      "test_wizard_book_limit",
+      "test_handbook_examples",
+      "test_artisan_visit"
+    ],
+    "shard3": [
+      "test_maneuvers",
+      "test_scene_memory",
+      "test_spell_copy",
+      "test_familiar",
+      "test_adventure_kennel",
+      "test_mending",
+      "test_stabilizing",
+      "test_conditions",
+      "test_help_action",
+      "test_social_magic",
+      "test_racial_hiding",
+      "test_sleep",
+      "test_images",
+      "test_armor_equipment",
+      "test_group_checks",
+      "test_thoughts",
+      "test_physique",
+      "test_wagon_journey",
+      "test_dmg_options",
+      "test_rules",
+      "test_wild_shape",
+      "test_growth_drafts",
+      "test_player_catalog",
+      "test_scene_position",
+      "test_class_features",
+      "test_effects",
+      "test_identity_facts",
+      "test_quick_build",
+      "test_source_context",
+      "test_work_witness",
+      "test_feat_support",
+      "test_roleplay_inspiration",
+      "test_adventure_opening",
+      "test_custom_background",
+      "test_oath_atonement",
+      "test_brief_wait",
+      "test_spell_materials"
+    ],
+    "shard4": [
+      "test_aid",
+      "test_grounding",
+      "test_adventure_road",
+      "test_dragonborn",
+      "test_ability_sources",
+      "test_feats",
+      "test_spell_dice",
+      "test_beasts",
+      "test_downtime",
+      "test_hex",
+      "test_adventure_lookout",
+      "test_renown",
+      "test_adventure_trail",
+      "test_supplies",
+      "test_divination",
+      "test_mine_route",
+      "test_book_tables",
+      "test_quick_selections",
+      "test_adventure_threshold",
+      "test_npc_identity",
+      "test_stonecunning",
+      "test_book_reading",
+      "test_heritage_facts",
+      "test_player_languages",
+      "test_spell_hits",
+      "test_commission_departure",
+      "test_growth_options",
+      "test_local_return",
+      "test_ram_ring",
+      "test_source_continuations",
+      "test_adventure_index",
+      "test_goodberry_chat",
+      "test_social",
+      "test_handbook_titles",
+      "test_player_journal",
+      "test_cantrip_planning",
+      "test_spell_options"
+    ]
+  },
+  "分组用例数": {
+    "shard1": 183,
+    "shard2": 296,
+    "shard3": 341,
+    "shard4": 341
+  },
+  "并行运行": {
+    "各进程通过": {
+      "shard1": true,
+      "shard2": true,
+      "shard3": true,
+      "shard4": true
+    },
+    "并行耗时秒": 303.578
+  },
+  "完整输出": "D:\\aidm\\.aidm\\artisan-story-release-20261203-01\\unittest.log",
+  "独立目录": "D:\\aidm\\.aidm\\artisan-story-release-20261203-01",
+  "冻结清单SHA256": "ff6d01e81afcfe7db1572cf62fa13118776d51e9a4cbf9a757c72fe04cce4efe",
+  "冻结文件数": 356,
+  "当前核实并沿用的逐页轨": {
+    "口径": "本期重新核对1145期已封存产物和549页原文/PNG像素，沿用当期独立逐页执行结果。本期全库重跑其全部映页测试。",
+    "上期独立目录": "D:\\aidm\\.aidm\\cooperation-release-20261203-01",
+    "原逐页主报告与CSV": {
+      "规则书逐页核查.csv": "b9659aaa7430d5ab77e1aae6aff0d40ad7993c97119b6ed291e3ee6ccf944e36",
+      "本地书库核查.json": "d6e661c2614831685c5b48eefba6dfddc7b4d807d0f4a02b105e56b0e0038fba"
+    },
+    "原四书": {
+      "phb": "0f6ce6167a9812d43a4942a4754ce6ae6b53e5f6b98f1e59c6491f3ca46d87b3",
+      "dmg": "ffbbc1ec5bfde9a082ed37549a712c5d4f2a7ddbcb9cc64d4d17461038f2ccd2",
+      "monster": "868d764d165602c884ed0157f17cec05013a7739489b1fc76d384058d4616a77",
+      "campaign": "cbf7e3ce32f724e9a18e8aeb7f582493ff898ec94dae17bf1edaf8b3f19117d5"
+    },
+    "逐页声明组数": 96,
+    "页与专项组合数": 511,
+    "沿用逐页轨执行数": 813,
+    "书源物理页": {
+      "PHB": 313,
+      "DMG": 236
+    },
+    "原页分类": {
+      "题页/图示/留白": 24,
+      "可引用、待验具体规则": 251,
+      "含专项行为": 274
+    },
+    "正文与像素已比对页数": 549,
+    "PNG文件集合SHA256": "5c742afa449efc77155b0a74c1e58f984e9f7ef1896f776dcf319b3c17d05435",
+    "原逐页明细SHA256": "fb43efdc75c6fd06ddf848edbdaa4ea05a9f9ef210b4b7822379c1f431671a9f",
+    "具名与规则台账SHA256": {
+      "审计/规则条目覆盖摘要.json": "5351ad4b600208952704f053628b434152700063fd2754ed4818645fb7731220",
+      "审计/规则条目覆盖清单.csv": "dfe241beeee44f32c0b284899204066331c67b7bc9ea4dfcd7766927d81d3145",
+      "审计/法术正文条款核查.csv": "4d14f25fa29b50701a4ff1e1cedb1cd528f8b6c4b741c90db860701b140cda7f",
+      "审计/法术正文条款核查说明.md": "988138afb0e6355a6dc980da12be363fe9842e68847f7e36e37371b586986776",
+      "审计/法术逐项能力.csv": "5843fdcc86567b615d850e8bc485caf5851c8fde298dbac9c9806ade42146b46",
+      "审计/法术字段回放.json": "d188227c245a6379c5d97125ce7d14af01a2c8a92c71cce37ee35394882e72b2",
+      "审计/专长行为核查.csv": "9f1a396046b3af9b035e4ed79761e90c3df05d6e2634736b5f313217060e5e27",
+      "审计/城主指南可选建卡核查.md": "845a7c4aee96bea7a74149f092c7af41ec863e9cdea8fabec0952fa2a3ea4410",
+      "审计/职业与子职进阶核查.csv": "fbc949a3e057e4138e0d067dbe44526d4a046707bff73363617da97bfd54f3b2"
+    },
+    "全项目冻结输入相对1145期的变动": {
+      "adventure_road.py": {
+        "1145期": "0dfe2812477a5f48366c40cb19bc30d12f364b95e48690b09ca435501b1ab10d",
+        "本期": "7b5e6a0c7c9ca34171d17877f05c40a947272c1ea0fc6acf505813f3acedfb19"
+      },
+      "campaign.py": {
+        "1145期": "deb807318dc4b93b6027c0c5dee097f3f17ed785e71e5342ad74e3362cb759e6",
+        "本期": "ad3b8b2f6d9cbb774a559732682493be456506c5ab8ea1d9de622d72f0e8cbeb"
+      },
+      "director.py": {
+        "1145期": "1799471c858db1b739fe7af146d3173d6c15c2c1e462454348b878bdb338e8a9",
+        "本期": "7573f1e16dbe57071dca198dd0acb75d34d12578321ae0e74b0ad363c2bb9662"
+      },
+      "npc_identity.py": {
+        "1145期": null,
+        "本期": "db13f693adf246200e58b23e59abaabbd7c611df12ebf140f684ea02953fa76d"
+      },
+      "test_artisan_visit.py": {
+        "1145期": null,
+        "本期": "d031e52c06fbeb20ff528ed6e807e547a6b435127ab8a1fe838b437b4e88ce2c"
+      },
+      "test_commission_departure.py": {
+        "1145期": null,
+        "本期": "2a4bb3146e49241c4315930514f4ea61013a22427d6d18a92302d60b8f0d297d"
+      },
+      "test_npc_identity.py": {
+        "1145期": null,
+        "本期": "5a3134b44e7be17f97497d119524ec21557e80a829ce6ea3c94c2b1b03e6dc71"
+      },
+      "town_visit.py": {
+        "1145期": "8bbf06be68632518904186789d6edd69a92556a5516b13adbc3a7899a3a244bf",
+        "本期": "e7a533a0d57efa88922b91a1282f43cdf7e00cec07c2ac39d68a92a32dc9404c"
+      },
+      "worldbook.py": {
+        "1145期": "b3d803071dc2d20482a75688cf7fb3c84538e27d73549cbdc5ff7d5770207331",
+        "本期": "d537529a8ae60980209d4edc78f53c4506e9b5ffac1dbb28beea6b109e4f9841"
+      }
+    }
+  },
+  "物理页": {
+    "PHB": 313,
+    "DMG": 236
+  },
+  "法术与路线台账": {
+    "独立法术": 361,
+    "职业子职等级": 800,
+    "专长": 42,
+    "法术结算分类": {
+      "按原文情境裁定": 262,
+      "含专用结算": 99
+    }
+  },
+  "正式库只读起点": {
+    "game": 1,
+    "turns": 0,
+    "api_calls": 0,
+    "quick_check": "ok",
+    "state_sha256": "74587850679628aa03903485ef7ff243c3f16f14c97ce7e64ebb35c71d77f612",
+    "world_sha256": "f6ba100a7a01214f13dc35471d202a3c22a39721ea8edbfa918f6e0906ee30c1",
+    "epoch": 0,
+    "formal_path": "D:\\aidm\\.aidm\\campaign.sqlite3",
+    "access": "mode=ro; PRAGMA query_only=ON"
+  },
+  "正式库只读终点": {
+    "game": 1,
+    "turns": 0,
+    "api_calls": 0,
+    "quick_check": "ok",
+    "state_sha256": "74587850679628aa03903485ef7ff243c3f16f14c97ce7e64ebb35c71d77f612",
+    "world_sha256": "f6ba100a7a01214f13dc35471d202a3c22a39721ea8edbfa918f6e0906ee30c1",
+    "epoch": 0,
+    "formal_path": "D:\\aidm\\.aidm\\campaign.sqlite3",
+    "access": "mode=ro; PRAGMA query_only=ON"
+  },
+  "正式 SQLite 物理起止SHA256": "38eeca9a9bab2f524c2b5d492060571ea9857bccefba0d5f9ad29d9240dd283e",
+  "完整冻结输入": "D:\\aidm\\.aidm\\artisan-story-release-20261203-01\\inputs-before.json",
+  "核验文件SHA256": {
+    "core.py": "4b833e8ea5bb68eadda2d21626c893c10908df5e6de30da731913c5453f3f44d",
+    "workers.py": "8d54a15c3b13a85ad93c7e7d39b31b719f7c9e7be796f735080c21c96d833a4f",
+    "reuse.py": "bf99622d30dd3c0113b97ec2bbe2a50cc8fc4c524717da22a28cc231b6d4bb4e",
+    "verify.py": "ac87bf67a1ebe48ee3c5e852c19e8f5dafd86da343f489cf07b4a006b5c4c023",
+    "沿用逐页审计起点.json": "ad648294ddba7a2cce00eb3362a5cb77adc4f11e34063a204cc989cf7d9cb2c6",
+    "沿用逐页审计终点.json": "ad648294ddba7a2cce00eb3362a5cb77adc4f11e34063a204cc989cf7d9cb2c6",
+    "inputs-before.json": "d693ee41168b0133f6a77e5ec872c661eef259cacb39fbf94e0d713e4203eb1c",
+    "setup.json": "12d85753c5df9d8bc9a89095b7f17c95c3183caa7121ab9ba8db4aeb568123e8",
+    "unittest.log": "5dca50fbc6e98129cfef8ecb53a7d65a011c2e9fa4cf5a64c1eb16e75cc16c45",
+    "run-status.json": "1d93f883ff182004b27c080e0a3bede35e4383d0f96dd37c45b80e5a1ff2e966",
+    "正式库起点.json": "a2df02afdda320dadcb1d87bfb1ce0bf5b8e475525f9bcf8f89528f5c501a049",
+    "正式库终点.json": "a2df02afdda320dadcb1d87bfb1ce0bf5b8e475525f9bcf8f89528f5c501a049",
+    "shard1-status.json": "fa2a0e93289e39a74c0c617ccbc37c8339b2f08847b1ba45511e0762ba29c5b8",
+    "shard1-ids.json": "feae5c6b9542c1709499dda4c29838251454ad2f5a3e2abc9319f08b553e758a",
+    "shard1.log": "7f5d63585e291e5626c6e64b5c87360365f9c0fd8e48923683ea74e922bef418",
+    "shard2-status.json": "73b74a6a26e1f431f7d444394808bbbec1e3e8a4ae5bec9f5d16394a70de2347",
+    "shard2-ids.json": "4fc476bf42ce868358c038efc8952a89b72964c107c8f74244b5b35900b8d954",
+    "shard2.log": "170d9eace05facf345ac44074944f8c34c9dc2007ba15b23ee2cd9105b6e7aba",
+    "shard3-status.json": "1cc2d1c1340a349f1afeb7fe986c104b50cf3562a727e8713bd44b962ebe6d54",
+    "shard3-ids.json": "19dc95ac3f2d80b12ef3ee564738ed100abc8284aec98c1129587ffda5a13cc8",
+    "shard3.log": "600d2ecd7d410255f60f3bb4d85fa5955e097673f2db18002f89b2364afe1363",
+    "shard4-status.json": "d23dd1c900e647aa6fdb368b663719077d986e2fb3424b6cf1e2f0fe2d42c686",
+    "shard4-ids.json": "1737669dd006aeca7f903d726d24c6e9e4d337320c94d1f1eb212690dcb45868",
+    "shard4.log": "7860667461ca1c9eb11c17dc106a44444d6ee62d454da912f1739ed28a91eb8b"
+  },
+  "本期独立实玩与HTTP证据SHA256": {
+    "审计/城内寻访手艺人响应与用量.json": "41925705429097d4fe0212428313b95ddbaaa6dc2c4d4b935126d5901269c08b",
+    "审计/风灯铺自报姓名与同名人物复核.json": "e0960a2fb3f7eee8bc5cabc57a2abe6833ec9079c77755c954bd8dc85389de86",
+    "审计/受托货车委托路线与自由措辞实玩.json": "5c7b19f88798fb6cef23a528955b4a3016178db6437461be927e88be8d9026fc",
+    "审计/德鲁伊从灯铺问名到护送主线实玩.json": "01be0ca4be530a1b6ddb9f7e83c5af63286ba04f084c88c86eba4a279b24a0c8",
+    "审计/风灯铺与原委托正式桌核验.json": "798f3135f2d4056df5c9c0696bf64dc1bd9d3eb13aa93de3db1c55bc0843804c"
+  }
+}

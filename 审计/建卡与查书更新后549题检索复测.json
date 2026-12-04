@@ -1,0 +1,477 @@
+{
+  "方法": "同一549道原题，各调用一次本地检索。按候选的物理页来源对照出题页，无模型调用。",
+  "旧版": {
+    "questions": 549,
+    "top1": {
+      "matched": 248,
+      "pct": 45.17
+    },
+    "top3": {
+      "matched": 418,
+      "pct": 76.14
+    },
+    "top15": {
+      "matched": 544,
+      "pct": 99.09
+    }
+  },
+  "本次": {
+    "questions": 549,
+    "top1": {
+      "matched": 287,
+      "pct": 52.28
+    },
+    "top3": {
+      "matched": 444,
+      "pct": 80.87
+    },
+    "top15": {
+      "matched": 545,
+      "pct": 99.27
+    }
+  },
+  "分书": {
+    "phb": {
+      "questions": 313,
+      "top1": {
+        "matched": 147,
+        "pct": 46.96
+      },
+      "top3": {
+        "matched": 243,
+        "pct": 77.64
+      },
+      "top15": {
+        "matched": 312,
+        "pct": 99.68
+      }
+    },
+    "dmg": {
+      "questions": 236,
+      "top1": {
+        "matched": 140,
+        "pct": 59.32
+      },
+      "top3": {
+        "matched": 201,
+        "pct": 85.17
+      },
+      "top15": {
+        "matched": 233,
+        "pct": 98.73
+      }
+    }
+  },
+  "明细文件": ".aidm\\recall-current-a3f19e51529741a2a86471d21abb7a42\\results.json",
+  "名次阈值": {
+    "1": {
+      "新增": [
+        {
+          "gold_book": "phb",
+          "gold_page": 13,
+          "question": "我用27点购点法把一项属性买到15要花几点？买完种族加值前最高能到多少？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 53,
+          "question": "我的5级吟游诗人有多少个1环法术位和2环法术位，诗人激励骰是多大？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 57,
+          "question": "我1级牧师有多少个已知戏法和1环法术位？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 65,
+          "question": "我1级德鲁伊有多少个已知戏法和1环法术位？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 83,
+          "question": "我5级圣武士的熟练加值是多少，有几个1环法术位和2环法术位？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 90,
+          "question": "我游侠升到5级时熟练加值是多少，已知法术几个，有几个2环法术位？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 113,
+          "question": "我1级法师有多少个已知戏法和1环法术位？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 216,
+          "question": "我在两次长休之间第二次施展卜筮术，法术给出随机结果的概率是多少？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 217,
+          "question": "我对一个原本就在这个位面的生物施放放逐术，它豁免失败后会在哪里、处于什么状态？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 218,
+          "question": "我用法术位施展降咒后，如果目标每回合开始感知豁免失败会怎样？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 219,
+          "question": "我施放祝福术时，受术者攻击检定或豁免检定可以额外掷什么并加在结果上？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 223,
+          "question": "我施放命令术让一个听得懂我语言的不死生物“趴下”，它会照做吗？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 225,
+          "question": "我施放召唤动物时能召唤几只挑战等级1/2或更低的野兽？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 226,
+          "question": "我用5环法术位施展万箭齐发，目标区域有多大，区域内生物豁免失败受多少伤害？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 228,
+          "question": "我施放法术反制去打断一个正在施展4环法术的敌人，需要做什么检定，DC是多少？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 230,
+          "question": "我用1环法术位施展疗伤术治疗一个构装生物，能恢复多少生命值？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 231,
+          "question": "我施放延迟爆裂火球后，如果珠子在回合结束时还没引爆，伤害会怎么变化？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 234,
+          "question": "我施展圣言术时，一个当前生命值为35的天界生物豁免失败了，它会受到什么效应？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 240,
+          "question": "我施放假死术后目标还能动吗？它对伤害有什么抗性？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 242,
+          "question": "我 5 级施放火焰箭命中后造成多少火焰伤害？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 243,
+          "question": "我用4环法术位施展飞行术，能额外指定几个生物作为目标？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 244,
+          "question": "我对一个自愿生物施放预警术，他在持续时间内被突袭会怎样，攻击和豁免有什么变化？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 246,
+          "question": "我施放守卫刻文并选择爆炸符文，触发时范围内生物敏捷豁免失败会受到多少伤害、成功呢？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 248,
+          "question": "我施放铜墙铁壁后，能在保护区域里额外布置哪些法术效应，各能布置几处？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 251,
+          "question": "我用 3 环法术位施展脆弱诅咒，专注最多能维持多久？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 252,
+          "question": "我施展冰风暴，范围内生物敏捷豁免失败会受到多少伤害？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 255,
+          "question": "我施放李欧蒙小屋后走出半球，法术会怎样？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 256,
+          "question": "我施展物件定位术找我的剑，如果中间隔着一片薄铅片还能定位到吗？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 257,
+          "question": "我用2环法术位施展魔法飞弹，能射出几枚飞镖？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 258,
+          "question": "我用 6 环法术位施放高等幻影，还需要专注吗？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 260,
+          "question": "我施放镜影术时有三个分身，敌人攻击我时掷出多少才能命中分身？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 262,
+          "question": "我用5环法术位施展摩登肯私人密室，能保护多大的立方区域？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 265,
+          "question": "我用5环法术位施展魅影杀手，目标每回合结束时豁免失败会受到多少心灵伤害？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 270,
+          "question": "我施放投影术创造的分身受到伤害会怎样？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 277,
+          "question": "我对一个生物施放缓慢术，它豁免失败后，在它的回合里能同时做一个动作和一个附赠动作吗？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 278,
+          "question": "我施放灵体卫士后，一个敌人在自己回合开始时第一次进入我周围15尺区域，它要做什么检定，失败受多少伤害？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 282,
+          "question": "我施放传送法阵时，传送门会持续到什么时候？进入传送门的生物会出现在目标法阵哪里？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 283,
+          "question": "我用1环法术位施展雷鸣波，范围内的生物豁免失败会受到多少伤害、被推多远？"
+        },
+        {
+          "gold_book": "dmg",
+          "gold_page": 34,
+          "question": "我想让我的武僧当忍者，该选哪个宗派？"
+        },
+        {
+          "gold_book": "dmg",
+          "gold_page": 179,
+          "question": "我骑乘速度100尺的魅影驹以快速步调旅行，1小时能走多少里？"
+        }
+      ],
+      "退出": [
+        {
+          "gold_book": "phb",
+          "gold_page": 212,
+          "question": "我施放变形术时选择天生武器，徒手打击造成多少伤害、攻击检定和伤害掷骰有什么加值？"
+        }
+      ]
+    },
+    "3": {
+      "新增": [
+        {
+          "gold_book": "phb",
+          "gold_page": 53,
+          "question": "我的5级吟游诗人有多少个1环法术位和2环法术位，诗人激励骰是多大？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 57,
+          "question": "我1级牧师有多少个已知戏法和1环法术位？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 65,
+          "question": "我1级德鲁伊有多少个已知戏法和1环法术位？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 83,
+          "question": "我5级圣武士的熟练加值是多少，有几个1环法术位和2环法术位？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 90,
+          "question": "我游侠升到5级时熟练加值是多少，已知法术几个，有几个2环法术位？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 113,
+          "question": "我1级法师有多少个已知戏法和1环法术位？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 217,
+          "question": "我对一个原本就在这个位面的生物施放放逐术，它豁免失败后会在哪里、处于什么状态？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 218,
+          "question": "我用法术位施展降咒后，如果目标每回合开始感知豁免失败会怎样？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 219,
+          "question": "我施放祝福术时，受术者攻击检定或豁免检定可以额外掷什么并加在结果上？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 225,
+          "question": "我施放召唤动物时能召唤几只挑战等级1/2或更低的野兽？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 226,
+          "question": "我用5环法术位施展万箭齐发，目标区域有多大，区域内生物豁免失败受多少伤害？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 228,
+          "question": "我施放法术反制去打断一个正在施展4环法术的敌人，需要做什么检定，DC是多少？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 230,
+          "question": "我用1环法术位施展疗伤术治疗一个构装生物，能恢复多少生命值？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 240,
+          "question": "我施放假死术后目标还能动吗？它对伤害有什么抗性？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 243,
+          "question": "我用4环法术位施展飞行术，能额外指定几个生物作为目标？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 244,
+          "question": "我对一个自愿生物施放预警术，他在持续时间内被突袭会怎样，攻击和豁免有什么变化？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 246,
+          "question": "我施放守卫刻文并选择爆炸符文，触发时范围内生物敏捷豁免失败会受到多少伤害、成功呢？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 251,
+          "question": "我用 3 环法术位施展脆弱诅咒，专注最多能维持多久？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 252,
+          "question": "我施展冰风暴，范围内生物敏捷豁免失败会受到多少伤害？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 256,
+          "question": "我施展物件定位术找我的剑，如果中间隔着一片薄铅片还能定位到吗？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 257,
+          "question": "我用2环法术位施展魔法飞弹，能射出几枚飞镖？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 258,
+          "question": "我用 6 环法术位施放高等幻影，还需要专注吗？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 260,
+          "question": "我施放镜影术时有三个分身，敌人攻击我时掷出多少才能命中分身？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 262,
+          "question": "我用5环法术位施展摩登肯私人密室，能保护多大的立方区域？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 265,
+          "question": "我用5环法术位施展魅影杀手，目标每回合结束时豁免失败会受到多少心灵伤害？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 282,
+          "question": "我施放传送法阵时，传送门会持续到什么时候？进入传送门的生物会出现在目标法阵哪里？"
+        },
+        {
+          "gold_book": "phb",
+          "gold_page": 283,
+          "question": "我用1环法术位施展雷鸣波，范围内的生物豁免失败会受到多少伤害、被推多远？"
+        },
+        {
+          "gold_book": "dmg",
+          "gold_page": 34,
+          "question": "我想让我的武僧当忍者，该选哪个宗派？"
+        },
+        {
+          "gold_book": "dmg",
+          "gold_page": 186,
+          "question": "我左臂持盾，敌人从我的左后方攻击我，盾牌的AC加值还算吗？"
+        }
+      ],
+      "退出": [
+        {
+          "gold_book": "phb",
+          "gold_page": 164,
+          "question": "我游侠4级兼法师3级，智力16，法术位和法师准备法术各是多少？"
+        },
+        {
+          "gold_book": "dmg",
+          "gold_page": 180,
+          "question": "我们想说服一个冷漠的守卫帮我们开门，他不用冒险，魅力检定DC是多少？"
+        },
+        {
+          "gold_book": "dmg",
+          "gold_page": 230,
+          "question": "在沼泽里遇到一只挑战等级1的妖鬼，它值多少XP？"
+        }
+      ]
+    },
+    "15": {
+      "新增": [
+        {
+          "gold_book": "dmg",
+          "gold_page": 34,
+          "question": "我想让我的武僧当忍者，该选哪个宗派？"
+        }
+      ],
+      "退出": []
+    }
+  },
+  "前十五仍未命中": [
+    {
+      "gold_book": "phb",
+      "gold_page": 275,
+      "question": "我施展变形术变成一只狼，我的智力、感知和魅力会变吗？我的装备可以继续穿着吗？"
+    },
+    {
+      "gold_book": "dmg",
+      "gold_page": 31,
+      "question": "我的法师在11级时能使用几环法术？"
+    },
+    {
+      "gold_book": "dmg",
+      "gold_page": 234,
+      "question": "挑战等级5的生物对应多少XP？"
+    },
+    {
+      "gold_book": "dmg",
+      "gold_page": 235,
+      "question": "成年红龙的挑战等级是多少，对应多少经验值？"
+    }
+  ]
+}

@@ -1,0 +1,602 @@
+{
+  "基线已通过": 686,
+  "基线凭据": "D:\\aidm\\.aidm\\continuity-release-20261202-01\\unittest.log",
+  "基线用例丢失": 0,
+  "本轮完整通过": 734,
+  "本轮新增通过": {
+    "test_ability_sources": 14,
+    "test_armor_equipment": 10,
+    "test_mending": 14,
+    "test_mine_route": 10
+  },
+  "逐页专项组": 57,
+  "逐页专项用例": 429,
+  "新增专项对应物理页": {
+    "test_ability_sources": [
+      "phb:p53",
+      "phb:p154",
+      "phb:p174",
+      "phb:p175",
+      "phb:p176",
+      "phb:p177",
+      "phb:p178",
+      "phb:p179",
+      "phb:p182",
+      "phb:p193"
+    ],
+    "test_armor_equipment": [
+      "phb:p144",
+      "phb:p145",
+      "phb:p146"
+    ],
+    "test_mending": [
+      "phb:p202",
+      "phb:p203",
+      "phb:p259"
+    ]
+  },
+  "物理页": {
+    "玩家手册": 313,
+    "城主指南": 236
+  },
+  "核对状态": {
+    "已渲染、文字与页引用已对照": 549
+  },
+  "生物原始数据块核对": {
+    "monster": 569,
+    "campaign": 52
+  },
+  "原文四文件SHA256": {
+    "phb": "0f6ce6167a9812d43a4942a4754ce6ae6b53e5f6b98f1e59c6491f3ca46d87b3",
+    "dmg": "ffbbc1ec5bfde9a082ed37549a712c5d4f2a7ddbcb9cc64d4d17461038f2ccd2",
+    "monster": "868d764d165602c884ed0157f17cec05013a7739489b1fc76d384058d4616a77",
+    "campaign": "cbf7e3ce32f724e9a18e8aeb7f582493ff898ec94dae17bf1edaf8b3f19117d5"
+  },
+  "两次运行": {
+    "unittest": {
+      "exit": 0,
+      "seconds": 576.422,
+      "changed": [],
+      "source_sha256": "d47bfc829b76c2c50d6e2246e14434892dca4f31dd4f79b9dade36e243208aec",
+      "save": "D:\\aidm\\.aidm\\equipment-release-20261202-01\\unittest.sqlite3",
+      "save_integrity": "ok",
+      "api_call_rows_in_outer_save": 0
+    },
+    "book": {
+      "exit": 0,
+      "seconds": 366.625,
+      "changed": [],
+      "source_sha256": "d47bfc829b76c2c50d6e2246e14434892dca4f31dd4f79b9dade36e243208aec",
+      "save": "D:\\aidm\\.aidm\\equipment-release-20261202-01\\book.sqlite3",
+      "save_integrity": "ok",
+      "api_call_rows_in_outer_save": 0
+    }
+  },
+  "隔离目录": "D:\\aidm\\.aidm\\equipment-release-20261202-01",
+  "来源及代码校验文件数": 243,
+  "输入清单SHA256": "d47bfc829b76c2c50d6e2246e14434892dca4f31dd4f79b9dade36e243208aec",
+  "正式存档起止SHA256相同": true,
+  "核验文件SHA256": {
+    "verify.py": "56f7e3b6718c190a776efc5bea3b0db7768c5e4459ef2386d275567e01b39b3f",
+    "inputs-before.json": "17ec6c964ce82bb557af26a3511c17fe654c70baa26ae584c87bceb1c8b72e28",
+    "setup.json": "0c1b9263adbb3a26cf74b54b24189b8db76fff68b91e680ef7c2fb1d33e58ae6",
+    "unittest.log": "32f85638c456f4cf4ce27bd91bf04663a310b6ff8d93cdf3ef7e2955dc055b9b",
+    "book.log": "52536a2667a2ac61e027094520b4437251d27c7a3fc0797eb8083616461f14e5",
+    "规则书逐页核查.csv": "8e0a3e5e47a0f2ff927833604ce6f59700cacf3144451c57a7fcf7abd2d0dac8",
+    "本地书库核查.json": "42267652dffefecc6f08b44f88c880e1902aa7d104453493e775c83745c26e3b"
+  },
+  "正式库只读完整性": "ok",
+  "正式库逻辑起止相同": true,
+  "上版发布报告SHA256": "36742d547f253a3ed42bd48d4e3c7da4352fde893baa5388e79ac87ea686cfe1",
+  "沿用上版逐页专项所属模块映射": {
+    "test_bardic": [
+      "phb:p53"
+    ],
+    "test_beasts": [
+      "phb:p93"
+    ],
+    "test_brief_wait": [
+      "phb:p59"
+    ],
+    "test_build_facts": [
+      "phb:p165",
+      "phb:p166",
+      "phb:p167",
+      "phb:p168",
+      "phb:p169",
+      "phb:p170"
+    ],
+    "test_cantrip_planning": [
+      "phb:p237",
+      "phb:p251"
+    ],
+    "test_check_request": [
+      "phb:p174"
+    ],
+    "test_class_features": [
+      "phb:p60",
+      "phb:p63",
+      "phb:p72",
+      "phb:p84",
+      "phb:p85"
+    ],
+    "test_custom_background": [
+      "phb:p125"
+    ],
+    "test_divination": [
+      "phb:p231",
+      "phb:p252",
+      "dmg:p107"
+    ],
+    "test_downtime": [
+      "phb:p132",
+      "phb:p187"
+    ],
+    "test_downtime_craft": [
+      "phb:p187"
+    ],
+    "test_downtime_parallel": [
+      "phb:p187"
+    ],
+    "test_dragonborn": [
+      "phb:p34",
+      "phb:p196",
+      "phb:p204",
+      "phb:p205"
+    ],
+    "test_exploration_magic": [
+      "phb:p224",
+      "phb:p230",
+      "phb:p255",
+      "phb:p277",
+      "phb:p283"
+    ],
+    "test_false_life": [
+      "phb:p198",
+      "phb:p239"
+    ],
+    "test_familiar": [
+      "phb:p107",
+      "phb:p111",
+      "phb:p189",
+      "phb:p192",
+      "phb:p240"
+    ],
+    "test_feature_case": [
+      "phb:p48",
+      "phb:p53",
+      "phb:p60"
+    ],
+    "test_forms": [
+      "phb:p266"
+    ],
+    "test_goodberry": [
+      "phb:p185",
+      "phb:p246"
+    ],
+    "test_hex": [
+      "phb:p205",
+      "phb:p251",
+      "phb:p271"
+    ],
+    "test_images": [
+      "phb:p118",
+      "phb:p258",
+      "phb:p260",
+      "phb:p276"
+    ],
+    "test_knowledge_domain": [
+      "phb:p58",
+      "phb:p59",
+      "phb:p154",
+      "phb:p157",
+      "phb:p173",
+      "phb:p174",
+      "phb:p197",
+      "dmg:p186"
+    ],
+    "test_level_preparation": [
+      "phb:p58",
+      "phb:p66",
+      "phb:p84",
+      "phb:p114"
+    ],
+    "test_library": [
+      "phb:p15",
+      "phb:p143",
+      "phb:p144",
+      "phb:p145",
+      "phb:p149",
+      "phb:p150",
+      "phb:p157"
+    ],
+    "test_personal_wards": [
+      "phb:p114",
+      "phb:p239",
+      "phb:p256"
+    ],
+    "test_quick_build": [
+      "phb:p11",
+      "phb:p12",
+      "phb:p13",
+      "phb:p14",
+      "phb:p15"
+    ],
+    "test_quick_selections": [
+      "phb:p13",
+      "phb:p14",
+      "phb:p123"
+    ],
+    "test_racial_selections": [
+      "phb:p20",
+      "phb:p24",
+      "phb:p31",
+      "phb:p34",
+      "phb:p39"
+    ],
+    "test_ram_ring": [
+      "dmg:p144"
+    ],
+    "test_ranger": [
+      "phb:p90",
+      "phb:p91",
+      "phb:p181",
+      "phb:p182",
+      "phb:p183",
+      "dmg:p84",
+      "dmg:p179"
+    ],
+    "test_recuperation": [
+      "phb:p187",
+      "dmg:p190"
+    ],
+    "test_research": [
+      "phb:p187"
+    ],
+    "test_restoration": [
+      "phb:p205",
+      "phb:p255",
+      "phb:p270"
+    ],
+    "test_roleplay_inspiration": [
+      "phb:p123",
+      "phb:p124",
+      "phb:p125"
+    ],
+    "test_rules": [
+      "phb:p47",
+      "phb:p53",
+      "phb:p57",
+      "phb:p65",
+      "phb:p71",
+      "phb:p77",
+      "phb:p83",
+      "phb:p90",
+      "phb:p95",
+      "phb:p100",
+      "phb:p106",
+      "phb:p113",
+      "phb:p186",
+      "phb:p197",
+      "phb:p256"
+    ],
+    "test_sleep": [
+      "phb:p23",
+      "phb:p39",
+      "phb:p86",
+      "phb:p276"
+    ],
+    "test_social": [
+      "dmg:p180",
+      "dmg:p181"
+    ],
+    "test_spell_clauses": [
+      "phb:p211",
+      "phb:p212",
+      "phb:p213",
+      "phb:p214",
+      "phb:p215",
+      "phb:p216",
+      "phb:p217",
+      "phb:p218",
+      "phb:p219",
+      "phb:p220",
+      "phb:p221",
+      "phb:p222",
+      "phb:p223",
+      "phb:p224",
+      "phb:p225",
+      "phb:p226",
+      "phb:p227",
+      "phb:p228",
+      "phb:p229",
+      "phb:p230",
+      "phb:p231",
+      "phb:p232",
+      "phb:p233",
+      "phb:p234",
+      "phb:p235",
+      "phb:p236",
+      "phb:p237",
+      "phb:p238",
+      "phb:p239",
+      "phb:p240",
+      "phb:p241",
+      "phb:p242",
+      "phb:p243",
+      "phb:p244",
+      "phb:p245",
+      "phb:p246",
+      "phb:p247",
+      "phb:p248",
+      "phb:p249",
+      "phb:p250",
+      "phb:p251",
+      "phb:p252",
+      "phb:p253",
+      "phb:p254",
+      "phb:p255",
+      "phb:p256",
+      "phb:p257",
+      "phb:p258",
+      "phb:p259",
+      "phb:p260",
+      "phb:p261",
+      "phb:p262",
+      "phb:p263",
+      "phb:p264",
+      "phb:p265",
+      "phb:p266",
+      "phb:p267",
+      "phb:p268",
+      "phb:p269",
+      "phb:p270",
+      "phb:p271",
+      "phb:p272",
+      "phb:p273",
+      "phb:p274",
+      "phb:p275",
+      "phb:p276",
+      "phb:p277",
+      "phb:p278",
+      "phb:p279",
+      "phb:p280",
+      "phb:p281",
+      "phb:p282",
+      "phb:p283",
+      "phb:p284",
+      "phb:p285",
+      "phb:p286",
+      "phb:p287",
+      "phb:p288",
+      "phb:p289"
+    ],
+    "test_spell_copy": [
+      "phb:p58",
+      "phb:p66",
+      "phb:p84",
+      "phb:p114",
+      "phb:p118",
+      "phb:p169",
+      "phb:p240",
+      "phb:p246",
+      "phb:p251",
+      "dmg:p148"
+    ],
+    "test_spell_interactions": [
+      "phb:p203",
+      "phb:p231",
+      "phb:p276",
+      "phb:p287",
+      "phb:p288"
+    ],
+    "test_stonecunning": [
+      "phb:p20",
+      "phb:p173",
+      "phb:p177"
+    ],
+    "test_stonework_scene": [
+      "phb:p20",
+      "phb:p174"
+    ],
+    "test_supplies": [
+      "phb:p185",
+      "dmg:p84"
+    ],
+    "test_thoughts": [
+      "phb:p231",
+      "phb:p233"
+    ],
+    "test_travel": [
+      "phb:p181",
+      "phb:p182",
+      "phb:p183",
+      "dmg:p84",
+      "dmg:p179"
+    ],
+    "test_vigor": [
+      "phb:p215",
+      "phb:p250"
+    ],
+    "test_weapon_grip": [
+      "phb:p147",
+      "phb:p149"
+    ],
+    "test_web": [
+      "phb:p287",
+      "phb:p288"
+    ],
+    "test_wild_shape": [
+      "phb:p66",
+      "phb:p67",
+      "phb:p69"
+    ]
+  },
+  "已冻结台账": {
+    "职业与子职等级组合": 800,
+    "法术条目": 361,
+    "进阶台账结果分布": {
+      "本行已测项目通过": 800
+    },
+    "法术结算方式分布": {
+      "按原文情境裁定": 275,
+      "含专用结算": 86
+    }
+  },
+  "本轮新增通过的完整测试ID": [
+    "test_ability_sources.CheckSourcesTests.test_actual_private_and_mixed_checks_keep_private_sources_out_of_public_receipts",
+    "test_ability_sources.CheckSourcesTests.test_all_eighteen_skills_have_their_exact_printed_section_before_rolling",
+    "test_ability_sources.CheckSourcesTests.test_inferred_unanticipated_skill_gets_a_second_ruling_before_the_first_die",
+    "test_ability_sources.CheckSourcesTests.test_player_can_get_the_jump_and_balance_text_without_naming_a_skill",
+    "test_ability_sources.CheckSourcesTests.test_repeated_passive_task_uses_ten_and_five_for_advantage_without_a_d20",
+    "test_ability_sources.CheckSourcesTests.test_variant_passive_tool_and_save_read_distinct_rules_and_hidden_rolls_stay_private",
+    "test_ability_sources.ContestTests.test_a_monsters_printed_skill_and_each_sides_advantage_are_applied",
+    "test_ability_sources.ContestTests.test_initiator_spends_the_action_in_combat_and_defender_keeps_theirs",
+    "test_ability_sources.ContestTests.test_no_public_rolls_in_a_hidden_contest_and_no_item_granted_for_winning",
+    "test_ability_sources.ContestTests.test_preview_opponents_die_then_resume_the_same_competition",
+    "test_ability_sources.ContestTests.test_recalled_contest_needs_both_public_rolls_and_the_current_heros_witness",
+    "test_ability_sources.ContestTests.test_remote_passive_self_or_forged_dc_rejected_atomically",
+    "test_ability_sources.ContestTests.test_totals_have_no_dc_and_exactly_one_conditional_branch_can_run",
+    "test_ability_sources.ContestTests.test_visible_scene_cannot_award_a_tied_prize_or_reverse_the_winner",
+    "test_armor_equipment.ArmorEquipment.test_all_armor_categories_swap_order_same_armor_idempotent",
+    "test_armor_equipment.ArmorEquipment.test_armor_requires_real_stock_and_normal_chat_preserves_creative_actions",
+    "test_armor_equipment.ArmorEquipment.test_assisted_doff_only_present_available_requested_party_member",
+    "test_armor_equipment.ArmorEquipment.test_body_bonuses_and_clock_expiry_apply_at_end",
+    "test_armor_equipment.ArmorEquipment.test_chat_specific_weapon_assignment_legacy_hands_and_additional_time",
+    "test_armor_equipment.ArmorEquipment.test_combat_partial_work_rounds_and_full_don_required_for_ac",
+    "test_armor_equipment.ArmorEquipment.test_explicit_slot_changes_and_duplicate_weapons_have_separate_hands",
+    "test_armor_equipment.ArmorEquipment.test_interrupted_dressing_never_grants_unearned_ac",
+    "test_armor_equipment.ArmorEquipment.test_sheet_matches_dice_speed_stealth_and_training_actual_armor",
+    "test_armor_equipment.ArmorEquipment.test_shield_uses_action_only_and_cannot_create_second_hand",
+    "test_mending.Mending.test_a_companions_property_requires_real_custody_presence_and_witness",
+    "test_mending.Mending.test_boundary_is_damage_not_object_compounds_subunits_and_wide_dimension",
+    "test_mending.Mending.test_concentration_damage_missed_turn_or_voluntary_release_restarts_from_zero",
+    "test_mending.Mending.test_exit_combat_only_explicit_continuation_finishes_other_activity_discards",
+    "test_mending.Mending.test_initiative_ten_actual_hero_actions_enemy_reacts_and_reload",
+    "test_mending.Mending.test_magic_items_recharge_neither_uses_nor_hp_and_creature_type_matters",
+    "test_mending.Mending.test_measurement_echo_does_not_admit_a_self_report",
+    "test_mending.Mending.test_newly_observed_dimensions_range_and_ring_break_supersede_prior_inspection",
+    "test_mending.Mending.test_normal_chat_creation_workshop_private_save_and_retry",
+    "test_mending.Mending.test_owned_repairs_one_part_never_copies_item_or_rounds_up_time",
+    "test_mending.Mending.test_speech_hands_knowledge_and_double_accounting_rollback_concentration",
+    "test_mending.Mending.test_target_or_material_lost_before_last_round_cannot_complete",
+    "test_mending.Mending.test_untrusted_sources_wrong_room_no_claimed_free_gear_or_split_invented",
+    "test_mending.Mending.test_workshop_parts_must_exist_and_touch_and_material_component_not_consumed",
+    "test_mine_route.MineRouteTests.test_a_generic_map_and_a_claim_grant_nothing",
+    "test_mine_route.MineRouteTests.test_actual_oral_route_is_not_the_same_as_a_promise_or_request",
+    "test_mine_route.MineRouteTests.test_dusk_is_a_new_encounter_period_and_interruption",
+    "test_mine_route.MineRouteTests.test_map_owner_can_read_an_actual_specific_map",
+    "test_mine_route.MineRouteTests.test_normal_dm_for_other_methods_and_guard_against_unpaid_arrival",
+    "test_mine_route.MineRouteTests.test_party_order_and_other_travel_methods_go_to_the_dm",
+    "test_mine_route.MineRouteTests.test_route_and_distance_persist_across_split_and_no_implicit_rewards",
+    "test_mine_route.MineRouteTests.test_source_actor_and_real_map",
+    "test_mine_route.MineRouteTests.test_unknown_stays_put_and_refusal_is_a_real_choice",
+    "test_mine_route.MineRouteTests.test_wilderness_encounter_stops_at_an_actual_position"
+  ],
+  "新增回归逐页登记的完整ID": [
+    "test_ability_sources.CheckSourcesTests.test_actual_private_and_mixed_checks_keep_private_sources_out_of_public_receipts",
+    "test_ability_sources.CheckSourcesTests.test_all_eighteen_skills_have_their_exact_printed_section_before_rolling",
+    "test_ability_sources.CheckSourcesTests.test_inferred_unanticipated_skill_gets_a_second_ruling_before_the_first_die",
+    "test_ability_sources.CheckSourcesTests.test_player_can_get_the_jump_and_balance_text_without_naming_a_skill",
+    "test_ability_sources.CheckSourcesTests.test_repeated_passive_task_uses_ten_and_five_for_advantage_without_a_d20",
+    "test_ability_sources.CheckSourcesTests.test_variant_passive_tool_and_save_read_distinct_rules_and_hidden_rolls_stay_private",
+    "test_ability_sources.ContestTests.test_a_monsters_printed_skill_and_each_sides_advantage_are_applied",
+    "test_ability_sources.ContestTests.test_initiator_spends_the_action_in_combat_and_defender_keeps_theirs",
+    "test_ability_sources.ContestTests.test_no_public_rolls_in_a_hidden_contest_and_no_item_granted_for_winning",
+    "test_ability_sources.ContestTests.test_preview_opponents_die_then_resume_the_same_competition",
+    "test_ability_sources.ContestTests.test_recalled_contest_needs_both_public_rolls_and_the_current_heros_witness",
+    "test_ability_sources.ContestTests.test_remote_passive_self_or_forged_dc_rejected_atomically",
+    "test_ability_sources.ContestTests.test_totals_have_no_dc_and_exactly_one_conditional_branch_can_run",
+    "test_ability_sources.ContestTests.test_visible_scene_cannot_award_a_tied_prize_or_reverse_the_winner",
+    "test_armor_equipment.ArmorEquipment.test_all_armor_categories_swap_order_same_armor_idempotent",
+    "test_armor_equipment.ArmorEquipment.test_armor_requires_real_stock_and_normal_chat_preserves_creative_actions",
+    "test_armor_equipment.ArmorEquipment.test_assisted_doff_only_present_available_requested_party_member",
+    "test_armor_equipment.ArmorEquipment.test_body_bonuses_and_clock_expiry_apply_at_end",
+    "test_armor_equipment.ArmorEquipment.test_chat_specific_weapon_assignment_legacy_hands_and_additional_time",
+    "test_armor_equipment.ArmorEquipment.test_combat_partial_work_rounds_and_full_don_required_for_ac",
+    "test_armor_equipment.ArmorEquipment.test_explicit_slot_changes_and_duplicate_weapons_have_separate_hands",
+    "test_armor_equipment.ArmorEquipment.test_interrupted_dressing_never_grants_unearned_ac",
+    "test_armor_equipment.ArmorEquipment.test_sheet_matches_dice_speed_stealth_and_training_actual_armor",
+    "test_armor_equipment.ArmorEquipment.test_shield_uses_action_only_and_cannot_create_second_hand",
+    "test_mending.Mending.test_a_companions_property_requires_real_custody_presence_and_witness",
+    "test_mending.Mending.test_boundary_is_damage_not_object_compounds_subunits_and_wide_dimension",
+    "test_mending.Mending.test_concentration_damage_missed_turn_or_voluntary_release_restarts_from_zero",
+    "test_mending.Mending.test_exit_combat_only_explicit_continuation_finishes_other_activity_discards",
+    "test_mending.Mending.test_initiative_ten_actual_hero_actions_enemy_reacts_and_reload",
+    "test_mending.Mending.test_magic_items_recharge_neither_uses_nor_hp_and_creature_type_matters",
+    "test_mending.Mending.test_measurement_echo_does_not_admit_a_self_report",
+    "test_mending.Mending.test_newly_observed_dimensions_range_and_ring_break_supersede_prior_inspection",
+    "test_mending.Mending.test_normal_chat_creation_workshop_private_save_and_retry",
+    "test_mending.Mending.test_owned_repairs_one_part_never_copies_item_or_rounds_up_time",
+    "test_mending.Mending.test_speech_hands_knowledge_and_double_accounting_rollback_concentration",
+    "test_mending.Mending.test_target_or_material_lost_before_last_round_cannot_complete",
+    "test_mending.Mending.test_untrusted_sources_wrong_room_no_claimed_free_gear_or_split_invented",
+    "test_mending.Mending.test_workshop_parts_must_exist_and_touch_and_material_component_not_consumed"
+  ],
+  "未单独映射书页的新增回归": {
+    "test_mine_route": 10
+  },
+  "未单独映射书页的完整新增ID": [
+    "test_mine_route.MineRouteTests.test_a_generic_map_and_a_claim_grant_nothing",
+    "test_mine_route.MineRouteTests.test_actual_oral_route_is_not_the_same_as_a_promise_or_request",
+    "test_mine_route.MineRouteTests.test_dusk_is_a_new_encounter_period_and_interruption",
+    "test_mine_route.MineRouteTests.test_map_owner_can_read_an_actual_specific_map",
+    "test_mine_route.MineRouteTests.test_normal_dm_for_other_methods_and_guard_against_unpaid_arrival",
+    "test_mine_route.MineRouteTests.test_party_order_and_other_travel_methods_go_to_the_dm",
+    "test_mine_route.MineRouteTests.test_route_and_distance_persist_across_split_and_no_implicit_rewards",
+    "test_mine_route.MineRouteTests.test_source_actor_and_real_map",
+    "test_mine_route.MineRouteTests.test_unknown_stays_put_and_refusal_is_a_real_choice",
+    "test_mine_route.MineRouteTests.test_wilderness_encounter_stops_at_an_actual_position"
+  ],
+  "页表与库证据": [
+    ".aidm\\equipment-release-20261202-01\\规则书逐页核查.csv",
+    ".aidm\\equipment-release-20261202-01\\本地书库核查.json"
+  ],
+  "上版及本轮逐页专项组数": {
+    "上版": 53,
+    "本轮": 57
+  },
+  "逐页运行方式": "调用冻结的 book_audit.main，将同一组四个输入的校验副本、两份逐页输出及全部549张渲染置于本次隔离目录。",
+  "正式存档起止SHA256": {
+    "起点": "38eeca9a9bab2f524c2b5d492060571ea9857bccefba0d5f9ad29d9240dd283e",
+    "终点": "38eeca9a9bab2f524c2b5d492060571ea9857bccefba0d5f9ad29d9240dd283e"
+  },
+  "正式存档起点和终点": {
+    "起点": {
+      "game": 1,
+      "turns": 0,
+      "api_calls": 0,
+      "quick_check": "ok",
+      "state_sha256": "74587850679628aa03903485ef7ff243c3f16f14c97ce7e64ebb35c71d77f612",
+      "world_sha256": "f6ba100a7a01214f13dc35471d202a3c22a39721ea8edbfa918f6e0906ee30c1",
+      "epoch": 0,
+      "formal_path": "D:\\aidm\\.aidm\\campaign.sqlite3",
+      "access": "mode=ro; PRAGMA query_only=ON"
+    },
+    "终点": {
+      "game": 1,
+      "turns": 0,
+      "api_calls": 0,
+      "quick_check": "ok",
+      "state_sha256": "74587850679628aa03903485ef7ff243c3f16f14c97ce7e64ebb35c71d77f612",
+      "world_sha256": "f6ba100a7a01214f13dc35471d202a3c22a39721ea8edbfa918f6e0906ee30c1",
+      "epoch": 0,
+      "formal_path": "D:\\aidm\\.aidm\\campaign.sqlite3",
+      "access": "mode=ro; PRAGMA query_only=ON"
+    }
+  },
+  "基线原始日志SHA256": "aad5134da3852fd5e656677acf22f3c9e88c65ffbdd0d516345eacab3caa5a20",
+  "逐页测试及全库测试的关系": "逐页审计独立重跑登记的测试组；其运行数含重复项，和全库不同用例数分别统计。每页核验原文、渲染和可引用性，机械专项的证据限各行列出的场景。",
+  "原始证据": {
+    "inputs-before.json": ".aidm\\equipment-release-20261202-01\\inputs-before.json",
+    "setup.json": ".aidm\\equipment-release-20261202-01\\setup.json",
+    "unittest.log": ".aidm\\equipment-release-20261202-01\\unittest.log",
+    "book.log": ".aidm\\equipment-release-20261202-01\\book.log",
+    "规则书逐页核查.csv": ".aidm\\equipment-release-20261202-01\\规则书逐页核查.csv",
+    "本地书库核查.json": ".aidm\\equipment-release-20261202-01\\本地书库核查.json"
+  },
+  "标准审计目录已发布的逐页报告": {
+    "审计\\规则书逐页核查.csv": "8e0a3e5e47a0f2ff927833604ce6f59700cacf3144451c57a7fcf7abd2d0dac8",
+    "审计\\本地书库核查.json": "42267652dffefecc6f08b44f88c880e1902aa7d104453493e775c83745c26e3b"
+  }
+}

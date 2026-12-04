@@ -1,0 +1,160 @@
+{
+  "基线已通过": 598,
+  "基线凭据": "D:\\aidm\\.aidm\\familiars-release-20261202-01\\unittest.log",
+  "基线用例丢失": 0,
+  "本轮完整通过": 610,
+  "本轮新增通过": {
+    "test_adventure_road": 4,
+    "test_local_return": 6,
+    "test_scene_memory": 2
+  },
+  "逐页专项组": 46,
+  "逐页专项用例": 331,
+  "物理页": {
+    "玩家手册": 313,
+    "城主指南": 236
+  },
+  "核对状态": {
+    "已渲染、文字与页引用已对照": 549
+  },
+  "生物原始数据块核对": {
+    "monster": 569,
+    "campaign": 52
+  },
+  "原文四文件SHA256": {
+    "phb": "0f6ce6167a9812d43a4942a4754ce6ae6b53e5f6b98f1e59c6491f3ca46d87b3",
+    "dmg": "ffbbc1ec5bfde9a082ed37549a712c5d4f2a7ddbcb9cc64d4d17461038f2ccd2",
+    "monster": "868d764d165602c884ed0157f17cec05013a7739489b1fc76d384058d4616a77",
+    "campaign": "cbf7e3ce32f724e9a18e8aeb7f582493ff898ec94dae17bf1edaf8b3f19117d5"
+  },
+  "两次运行": {
+    "unittest": {
+      "exit": 0,
+      "seconds": 304.687,
+      "changed": [],
+      "source_sha256": "4a9c8b41e87e4f0d08e1a16e290fec16b9deb94e83b25f33569af2d6cab2643a",
+      "save": "D:\\aidm\\.aidm\\journey-release-20261202-02\\unittest.sqlite3",
+      "save_integrity": "ok",
+      "api_call_rows_in_outer_save": 0
+    },
+    "book": {
+      "exit": 0,
+      "seconds": 254.453,
+      "changed": [],
+      "source_sha256": "4a9c8b41e87e4f0d08e1a16e290fec16b9deb94e83b25f33569af2d6cab2643a",
+      "save": "D:\\aidm\\.aidm\\journey-release-20261202-02\\book.sqlite3",
+      "save_integrity": "ok",
+      "api_call_rows_in_outer_save": 0
+    }
+  },
+  "隔离目录": "D:\\aidm\\.aidm\\journey-release-20261202-02",
+  "来源及代码校验文件数": 210,
+  "输入清单SHA256": "4a9c8b41e87e4f0d08e1a16e290fec16b9deb94e83b25f33569af2d6cab2643a",
+  "正式存档起止SHA256相同": true,
+  "核验文件SHA256": {
+    "inputs-before.json": "bcbf7b29bed79013b861c6fae45bab200bd9960ae190f79d1b2942f58527b05f",
+    "unittest.log": "fac088441d143241345edf0c7b7fc267cdbe4843c0b07a0bd812eb97f39074c0",
+    "book.log": "3e5ea0b39e617e3d0770e795bc5440d5a41843b011a75ef5b974d94d41e2f008",
+    "规则书逐页核查.csv": "916b7dd0cc1c51940339c730c17ab5d6e1750b48b5d20ed895f541bd2d9b5a16",
+    "本地书库核查.json": "e3aa839ca47ad592354fbfbf8d59f19145b6f707e272470bbf6e194f2c2fefa7"
+  },
+  "正式库只读完整性": "ok",
+  "正式库逻辑起止相同": true,
+  "上版发布报告SHA256": "3a5e324474bebc2f0c3872fc1d7482501e6430b5f886378933fc5df7d2a0e504",
+  "保留的五组法术专项映射": {
+    "test_cantrip_planning": [
+      "phb:p237",
+      "phb:p251"
+    ],
+    "test_familiar": [
+      "phb:p107",
+      "phb:p111",
+      "phb:p189",
+      "phb:p192",
+      "phb:p240"
+    ],
+    "test_goodberry": [
+      "phb:p185",
+      "phb:p246"
+    ],
+    "test_hex": [
+      "phb:p205",
+      "phb:p251",
+      "phb:p271"
+    ],
+    "test_spell_copy": [
+      "phb:p58",
+      "phb:p66",
+      "phb:p84",
+      "phb:p114",
+      "phb:p118",
+      "phb:p169",
+      "phb:p240",
+      "phb:p246",
+      "phb:p251",
+      "dmg:p148"
+    ]
+  },
+  "本轮新增通过的完整测试ID": [
+    "test_adventure_road.RoadEncounterTests.test_existing_nutrition_deadline_or_unassigned_companion_stops_at_depot",
+    "test_adventure_road.RoadEncounterTests.test_first_genuine_decision_can_precede_the_bend",
+    "test_adventure_road.RoadEncounterTests.test_variants_and_unobservable_or_changed_route",
+    "test_adventure_road.RoadEncounterTests.test_witnessed_side_trip_and_durable_departure",
+    "test_local_return.CompletedLocalReturn.test_established_shopkeeper_stays_at_shop_after_departure",
+    "test_local_return.CompletedLocalReturn.test_leaving_a_possession_is_not_a_limit_on_hero_movement",
+    "test_local_return.CompletedLocalReturn.test_mechanical_movement_and_third_destinations_take_priority",
+    "test_local_return.CompletedLocalReturn.test_narrated_street_outside_depot_stays_distinct_from_building_and_shop",
+    "test_local_return.CompletedLocalReturn.test_requires_completed_unquoted_narration_and_explicit_player_return",
+    "test_local_return.CompletedLocalReturn.test_requires_unique_visited_evidence_and_same_neighborhood",
+    "test_scene_memory.SceneMemoryTests.test_nearby_shop_planner_can_request_all_mechanics_at_the_same_turn",
+    "test_scene_memory.SceneMemoryTests.test_nearby_shop_protocol_keeps_the_npc_and_full_scene"
+  ],
+  "未单独映射书页的新增回归": {
+    "test_adventure_road": 4,
+    "test_local_return": 6,
+    "test_scene_memory": 2
+  },
+  "页表与库证据": [
+    ".aidm\\journey-release-20261202-02\\规则书逐页核查.csv",
+    ".aidm\\journey-release-20261202-02\\本地书库核查.json"
+  ],
+  "逐页运行方式": "调用冻结的 book_audit.main，将同一组四个输入的校验副本、两份逐页输出及全部549张渲染置于本次隔离目录。",
+  "正式存档起止SHA256": {
+    "起点": "38eeca9a9bab2f524c2b5d492060571ea9857bccefba0d5f9ad29d9240dd283e",
+    "终点": "38eeca9a9bab2f524c2b5d492060571ea9857bccefba0d5f9ad29d9240dd283e"
+  },
+  "正式存档起点和终点": {
+    "起点": {
+      "game": 1,
+      "turns": 0,
+      "api_calls": 0,
+      "quick_check": "ok",
+      "state_sha256": "74587850679628aa03903485ef7ff243c3f16f14c97ce7e64ebb35c71d77f612",
+      "world_sha256": "f6ba100a7a01214f13dc35471d202a3c22a39721ea8edbfa918f6e0906ee30c1",
+      "epoch": 0,
+      "formal_path": "D:\\aidm\\.aidm\\campaign.sqlite3",
+      "access": "mode=ro; PRAGMA query_only=ON"
+    },
+    "终点": {
+      "game": 1,
+      "turns": 0,
+      "api_calls": 0,
+      "quick_check": "ok",
+      "state_sha256": "74587850679628aa03903485ef7ff243c3f16f14c97ce7e64ebb35c71d77f612",
+      "world_sha256": "f6ba100a7a01214f13dc35471d202a3c22a39721ea8edbfa918f6e0906ee30c1",
+      "epoch": 0,
+      "formal_path": "D:\\aidm\\.aidm\\campaign.sqlite3",
+      "access": "mode=ro; PRAGMA query_only=ON"
+    }
+  },
+  "基线原始日志SHA256": "f5a67c40e026ccbed008322e4100b14df5b4bf5f62ac7897e0e1fa58736d5525",
+  "逐页测试及全库测试的关系": "逐页审计独立重跑登记的测试组；其运行数含重复项，和全库不同用例数分别统计。每页核验原文、渲染和可引用性，机械专项的证据限各行列出的场景。",
+  "原始证据": {
+    "inputs-before.json": ".aidm\\journey-release-20261202-02\\inputs-before.json",
+    "setup.json": ".aidm\\journey-release-20261202-02\\setup.json",
+    "unittest.log": ".aidm\\journey-release-20261202-02\\unittest.log",
+    "book.log": ".aidm\\journey-release-20261202-02\\book.log",
+    "规则书逐页核查.csv": ".aidm\\journey-release-20261202-02\\规则书逐页核查.csv",
+    "本地书库核查.json": ".aidm\\journey-release-20261202-02\\本地书库核查.json"
+  }
+}

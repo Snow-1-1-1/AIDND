@@ -1,0 +1,182 @@
+[
+  {
+    "input": "我想开个叫星禾的人类牧师当主角，背景智者，子职我选知识领域，其他按手册帮我建好。",
+    "saved": "知识领域",
+    "refs": [
+      "phb:r59-1283"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 765
+    }
+  },
+  {
+    "input": "我想开个叫星禾的人类牧师当主角，背景智者，子职我选生命领域，其他按手册帮我建好。",
+    "saved": "生命领域",
+    "refs": [
+      "phb:r60-815"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 762
+    }
+  },
+  {
+    "input": "我想开个叫星禾的人类牧师当主角，背景智者，子职我选光明领域，其他按手册帮我建好。",
+    "saved": "光明领域",
+    "refs": [
+      "phb:r60-2039"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 701
+    }
+  },
+  {
+    "input": "我想开个叫星禾的人类牧师当主角，背景智者，子职我选自然领域，其他按手册帮我建好。",
+    "saved": "自然领域",
+    "refs": [
+      "phb:r61-1113"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 712
+    }
+  },
+  {
+    "input": "我想开个叫星禾的人类牧师当主角，背景智者，子职我选风暴领域，其他按手册帮我建好。",
+    "saved": "风暴领域",
+    "refs": [
+      "phb:r62-590"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 723
+    }
+  },
+  {
+    "input": "我想开个叫星禾的人类牧师当主角，背景智者，子职我选诡术领域，其他按手册帮我建好。",
+    "saved": "诡术领域",
+    "refs": [
+      "phb:r62-1705"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 759
+    }
+  },
+  {
+    "input": "我想开个叫星禾的人类牧师当主角，背景智者，子职我选战争领域，其他按手册帮我建好。",
+    "saved": "战争领域",
+    "refs": [
+      "phb:r63-815"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 769
+    }
+  },
+  {
+    "input": "我想开个叫星禾的人类术士当主角，背景智者，子职我选龙族血脉，其他按手册帮我建好。",
+    "saved": "龙族血脉",
+    "refs": [
+      "phb:r102-1298"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 772
+    }
+  },
+  {
+    "input": "我想开个叫星禾的人类术士当主角，背景智者，子职我选狂野魔法，其他按手册帮我建好。",
+    "saved": "狂野魔法",
+    "refs": [
+      "phb:r103-506"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 764
+    }
+  },
+  {
+    "input": "我想开个叫星禾的人类邪术师当主角，背景智者，子职我选至高妖精，其他按手册帮我建好。",
+    "saved": "至高妖精",
+    "refs": [
+      "phb:r108-1701"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 754
+    }
+  },
+  {
+    "input": "我想开个叫星禾的人类邪术师当主角，背景智者，子职我选邪魔，其他按手册帮我建好。",
+    "saved": "邪魔",
+    "refs": [
+      "phb:r109-765"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 774
+    }
+  },
+  {
+    "input": "我想开个叫星禾的人类邪术师当主角，背景智者，子职我选旧日支配者，其他按手册帮我建好。",
+    "saved": "旧日支配者",
+    "refs": [
+      "phb:r109-1895"
+    ],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0,
+      "elapsed_ms": 784
+    }
+  }
+]

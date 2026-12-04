@@ -1,0 +1,43 @@
+﻿专长,原书页序,条文ID,核查状态,已验证的行为或登记项,仍需裁定或待验的范围,复查测试模块或方法
+警觉,165,phb:r165-857,自动结算,先攻+5；清醒时免于突袭；看不见攻击者时取消该来源的优势,遭遇中有哪些人受到突袭由DM根据场景传入,test_feats.FeatPlay.test_alert_surprise_unseen_and_mage_slayer
+运动员,165,phb:r165-946,部分自动,所选力量或敏捷+1；战斗内起立耗5尺；普通攀爬无额外消耗；助跑5尺可作助跑跳跃,攀爬表面和落点是否困难仍按现场判定,test_option_coverage；test_conditions；test_mobility
+演员,165,phb:r165-1077,部分自动,魅力+1；冒充他人的欺瞒/表演获得优势,须听过1分钟的声音模仿及对抗辨识按场景裁定,test_feats.FeatPlay.test_conditional_checks_and_passives
+冲锋手,165,phb:r165-1279,战斗内自动结算,疾走后可附赠近战攻击或推撞；直线移动至少10尺可使命中伤害+5或成功推开至多10尺,复杂地形的可用路径由DM根据现场确定,test_feats.FeatPlay.test_charger_savage_mobile_and_grappler；test_feats.FeatPlay.test_charger_bonus_shove
+强弩专家,165,phb:r165-1413,自动结算,熟练弩可忽略装填；5尺敌人不再导致远程劣势；单手武器攻击后可附赠手弩攻击；弹药和空手装弹仍需满足,装填物品的叙事位置由 DM 核实,test_feats.FeatPlay.test_crossbow_expert_and_polearm
+防御式决斗,165,phb:r165-1554,自动结算,敏捷13前置；预设反应后，持熟练灵巧武器可对可挡下的近战命中暂加熟练值至AC，反应只扣一次,预设默认保留无法挡下攻击时的反应,test_feats.FeatPlay.test_spell_sniper_and_defensive_duelist
+双持客,165,phb:r165-1681,部分自动,双持近战武器AC+1；双武器附赠攻击可使用非轻型单手近战武器,已核对同名与异名武器的成对拔出及收起、动作消耗和读档；复合创意行动仍由主持裁定,test_player_catalog；test_armor_equipment
+地城探索者,166,phb:r166-0,自动结算,密门察觉/调查优势；陷阱豁免优势与伤害抗性；快速旅行免被动察觉罚值,是否为陷阱、密门或快速步调由 DM 从场景传入,test_feats.FeatPlay.test_conditional_checks_and_passives
+耐性,166,phb:r166-165,自动结算,体质+1；短休时每粒生命骰回复下限为体质调整值两倍，至少2,已复核体质8与16的战士兼职法师短休各花一粒d6和d10,test_option_coverage；test_build.BuildTests.test_durable_short_rest_floor_applies_to_each_multiclass_die
+元素导师,166,phb:r166-261,自动结算所支持法术,检查施法前置及不同元素；原生攻击与豁免法术忽略所选抗性，伤害骰1视作2；免疫仍有效,非原生法术和交给 DM 的额外持续伤害须按同样条文裁定,test_feats.FeatPlay.test_damage_mitigation_and_elemental_adept
+擒抱者,167,phb:r167-0,部分自动,力量13前置；向正被自己擒抱的目标攻击时有优势,再次擒抱并使双方束缚及同步解除由 DM 裁定,test_feats.FeatPlay.test_charger_savage_mobile_and_grappler
+巨武器大师,167,phb:r167-152,自动结算,熟练重型武器近战强攻-5/+10；自己回合以近战武器重击或降敌至0才开放附赠近战攻击，消耗一次附赠动作,玩家可保留附赠动作；引擎只登记触发,test_feats.FeatPlay.test_bonus_after_melee_critical_or_kill
+医疗师,167,phb:r167-337,自动结算,医疗包按件和剩余次数扣用；相邻濒死生物可稳定并恢复1HP；治疗消耗动作，1d6+4+目标生命骰数量，目标短休/长休后再用,非玩家、非已索引生物须能从其数据块确定生命骰数量,test_feat_support.SupportFeats.test_healing_kit_uses_rests_and_stabilizing
+重甲运用,167,phb:r167-506,自动结算,中甲熟练前置；力量+1并获得重甲熟练，影响装备与施法检查,穿戴耗时仍按装备/场景规则处理,test_build；test_option_coverage
+重甲大师,167,phb:r167-590,自动结算已识别武器,重甲熟练前置、力量+1；穿重甲受非魔法武器的物理三类伤害减少3，减伤先于抗性,未解析的怪物天生武器伤害类型、特殊魔法属性需查数据块,test_feats.FeatPlay.test_damage_mitigation_and_elemental_adept
+领袖之证,167,phb:r167-707,自动结算,魅力13前置；10分钟、30尺内1至6名实际友方、语言和感官限制；临时HP为等级+魅力调整值，取较高且先吸收伤害；短休/长休重置受益资格,双方是否能通晓特殊语言、分散队伍的真实距离由DM根据场景传入,test_feat_support.SupportFeats.test_leader_range_time_temporary_hp_and_recovery
+敏锐心灵,167,phb:r167-914,部分自动,智力+1，上限20,定北、下一次日出日落及一个月内见闻复述由 DM 结合世界时间和记忆处理,test_option_coverage
+轻甲运用,167,phb:r167-1053,自动结算,所选力量或敏捷+1，获得轻甲熟练,实际穿戴后施法/属性检定沿用熟练检查,test_option_coverage；test_build
+语言学家,167,phb:r167-1128,部分自动,智力+1，验证并保存三项语言选择,自创密码、解密DC、魔法或教学的结果按原书裁定,test_feats.FeatPlay.test_training_and_first_level_choices；test_option_coverage
+幸运,167,phb:r167-1273,部分自动,创建3点幸运资源，长休恢复，使用时可以扣除资源,选定原骰或附加d20的时机、敌对骰替换与多方幸运抵消需查原书裁定,test_feats.FeatPlay.test_training_and_first_level_choices；test_option_coverage；test_rules
+巫师杀手,168,phb:r168-0,自动结算所支持法术,伤害使目标专注豁免劣势；抵抗相邻5尺施法者的原生法术豁免优势；紧接5尺内的实际施法可用反应近战攻击,以特殊裁定模拟的怪物施法和持续效应后续豁免仍需查原文确认,test_feats.FeatPlay.test_alert_surprise_unseen_and_mage_slayer；test_feats.FeatPlay.test_sentinel_and_mage_slayer_immediate_counter
+魔法学徒,168,phb:r168-172,自动结算,同一职业的两戏法与一项一环法术、施法属性、最低环施展、长休一次均保存与扣费,非原生效果仍按对应法术条文裁定,test_feats.FeatPlay.test_training_and_first_level_choices；test_option_coverage；test_build
+战技专家,168,phb:r168-386,自动结算,已学两项可从16种战技中选择。命中追加伤害、豁免、击倒、推离、缴械、盟友即时反应、精准与格挡看骰后决定等实际结算。双池分别扣除并按短长休恢复。,战场采用一维尺数。怪物缴械需要有据的当前武器。格挡按中译v1.72仅扣卓越骰。逐项条件见战斗大师十六项战技.md。,test_precision；test_maneuvers；test_parry；test_feats.FeatPlay.test_training_and_first_level_choices；test_option_coverage
+中甲大师,168,phb:r168-609,自动结算,中甲熟练前置；中甲AC敏捷上限+3；中甲不再给隐匿带来劣势,原文的两个收益分别按实际着甲与检定属性触发,test_feats.FeatPlay.test_conditional_checks_and_passives；test_build
+灵活移动,168,phb:r168-740,自动结算,速度+10；疾走时困难地形不额外耗移动；被自己近战攻击过的生物不能对自己本回合借机,脱离借机范围按战线位置判断,test_feats.FeatPlay.test_charger_savage_mobile_and_grappler
+中甲运用,168,phb:r168-872,自动结算,轻甲熟练前置；力量或敏捷+1，获中甲与盾牌熟练,法术材料和双手仍由施法/装备规则分别检查,test_option_coverage；test_build
+骑乘战斗,168,phb:r168-966,部分自动,核验坐骑来源、体型、骑乘/共位和移动；骑手对较小未骑乘目标的近战有优势；可预定接下一次针对坐骑的攻击；原生敏捷减半效应对坐骑成功免伤、失败半伤；受控坐骑可按骑手命令移动/疾走/撤离/闪避，按友方计入战局,借用坐骑的同意和身体构造由DM核实；独立智慧坐骑、自定义怪物与特殊伤害裁定请查原文,test_feat_support.SupportFeats.test_mounted_advantage_redirect_evasion_and_movement；test_feat_support.SupportFeats.test_mount_orders_public_projection_and_hostile_end
+观察力,168,phb:r168-1148,部分自动,智力或感知+1；被动感知（察觉）及智力（调查）+5,可见嘴形且理解语言时的读唇由 DM 对照场景裁定,test_feats.FeatPlay.test_conditional_checks_and_passives
+长柄武器大师,168,phb:r168-1289,自动结算,限定武器攻击动作后附赠柄端1d4钝击；持规定武器的已登记借机在敌方进入触及时触发,区分可迎击的长矛与可进行柄击的四类武器,test_feats.FeatPlay.test_crossbow_expert_and_polearm
+强健身心,168,phb:r168-1468,自动结算,所选属性+1，其豁免取得熟练；已具有熟练时不会叠加,不同属性的高等级角色实际豁免值待专项遍历,test_feats.FeatPlay.test_training_and_first_level_choices；test_option_coverage；test_rules
+仪式施法者,169,phb:r169-0,部分自动,智力或感知13前置；获得仪式书、两个职业一环仪式与施法属性；按职业列表、环阶、时间和金钱抄录,施法时实际手持仪式书的所有装备组合待专项复核,test_feats.FeatPlay.test_training_and_first_level_choices；test_option_coverage；test_build
+凶蛮打手,169,phb:r169-451,自动结算,每回合一次可重掷近战武器伤害骰并默认选择较高值；偷袭/至圣斩等独立附伤不重掷,需要玩家选择本次触发；保留较低值的主动玩法待补,test_feats.FeatPlay.test_charger_savage_mobile_and_grappler
+哨兵,169,phb:r169-518,自动结算,借机命中令该回合剩余速度为0；撤离仍可触发；5尺内生物攻击其他无哨兵专长的目标后可用反应立即反击,是否反击由玩家选择；仅紧接已经发生的攻击可用,test_feats.FeatPlay.test_sentinel_disengage_and_forced_movement；test_feats.FeatPlay.test_sentinel_and_mage_slayer_immediate_counter
+神射手,170,phb:r170-0,自动结算,远程武器攻击消除长射程劣势、忽略半身与四分之三掩护；熟练远程武器可预选-5/+10；全身掩护仍阻挡,实际遮蔽物类型由 DM 从场景传入,test_feats.FeatPlay.test_sharpshooter_cover_range_and_full_cover
+盾牌大师,170,phb:r170-191,自动结算所支持效应,实际持盾并已执行攻击动作可附赠推撞，5尺内且体型合法，运动对抗、倒地或推动5尺；独占目标之敏捷豁免加盾牌AC；可预定反应在敏捷减半豁免成功时免伤,自定义陷阱与特殊法术须核实是否以角色为唯一目标、成功是否减半；未纳入模板的效应由DM附原文裁定,test_feat_support.SupportFeats.test_shield_shove_single_target_save_and_reaction
+熟习,170,phb:r170-438,自动结算,从技能和工具中选择合计三项可用熟练项，回填角色卡,使用特殊工具的具体行动与 DC 需 DM 判定,test_feats.FeatPlay.test_training_and_first_level_choices；test_option_coverage
+隐伏者,170,phb:r170-472,部分自动,敏捷13前置；微光中的基于视觉的感知（察觉）检定免除微光劣势,轻度遮蔽时躲藏、隐匿射失时不暴露位置按场景裁定,test_feats.FeatPlay.test_conditional_checks_and_passives
+法术射手,170,phb:r170-619,自动结算所支持法术,施法前置、获得攻击戏法及施法属性；原生有数值射程的攻击法术射程翻倍，远程法术攻击忽略两档掩护,没有原生结算的攻击法术射程/类型按对应条文判断,test_feats.FeatPlay.test_spell_sniper_and_defensive_duelist
+斗殴高手,170,phb:r170-862,部分自动,力量或体质+1；徒手打击伤害骰变为1d4,临时武器熟练及徒手/临时武器命中后的附赠擒抱待原生处理,test_option_coverage；test_rules
+健壮,170,phb:r170-1026,自动结算,取得时上限按当前等级×2增加，后续每次升级额外+2,跨越濒死/力竭最大生命调整的组合待专项遍历,test_build.BuildTests.test_feat_prerequisites_and_source
+战地施法者,170,phb:r170-1089,自动结算所支持法术,伤害引起的专注豁免优势；双手持武器盾牌可做姿势；可预定敌人离开时以反应施放1动作且只以该敌为目标的法术；不拦截强制移动和正常撤离,预定借机法术限引擎可核验单目标的法术集合，其余按原文裁定；材料要求另算,test_feats.FeatPlay.test_war_caster_reaction_before_leaving；test_feats.FeatPlay.test_war_caster_concentration_and_somatic
+武器大师,170,phb:r170-1292,自动结算,力量或敏捷+1，选择四项简易/军用武器熟练，在持用命中加值中体现,已熟练全武器时重复选择不会叠加熟练加值,test_feats.FeatPlay.test_training_and_first_level_choices；test_option_coverage；test_build

@@ -1,0 +1,52 @@
+[
+  {
+    "turn": "a86dc4f0-1f4e-4ed7-9799-6775ec60191f",
+    "request": "我花一天在档案室向管理员申请借阅卷宗，考证旧桥铜楔的来历。我等他答复。",
+    "reply": "岑管理员接过你递来的申请笺，先没落笔，而是用指节敲了敲纸角。“铸造、验收、入库，三本册子，你只写‘铜楔来历’，报上去人家要打回来。”她把笺推回半寸，“写清楚要哪一本，或者哪几本，我按你写的报。三本一起调，批得慢；先调一本，快些。”\n\n她翻开桌角一本薄薄的登记簿，笔尖悬着等你开口。“还有，里间一次只许进一个人，我坐门口。你要查的东西若牵涉桥务所别的部门，我这儿只能给你看档案室存的这部分。”",
+    "evidence": [],
+    "status": null,
+    "days": null,
+    "fees_cp": null,
+    "minutes": 20,
+    "world_minutes": 20,
+    "wallet_cp": 1500,
+    "visible_clue": false,
+    "secret_exposed": false,
+    "stages": [
+      {
+        "stage": "分流与检索词",
+        "input": 689,
+        "output": 104,
+        "ms": 1529
+      },
+      {
+        "stage": "场景与记忆",
+        "input": 1964,
+        "output": 596,
+        "ms": 5475
+      },
+      {
+        "stage": "场景与记忆",
+        "input": 2648,
+        "output": 479,
+        "ms": 4903
+      },
+      {
+        "stage": "结算复核",
+        "input": 751,
+        "output": 9,
+        "ms": 932
+      }
+    ],
+    "stats": {
+      "calls": 4,
+      "input_tokens": 6052,
+      "output_tokens": 1188,
+      "api_ms": 12839,
+      "cached_tokens": 3328
+    },
+    "wall_ms": 13812,
+    "error": "",
+    "corrections": []
+  }
+]

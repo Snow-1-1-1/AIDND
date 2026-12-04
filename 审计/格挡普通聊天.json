@@ -1,0 +1,443 @@
+{
+  "save": "D:\\aidm\\.aidm\\maneuvers-field-20261202-01\\parry.sqlite3",
+  "fixture": "一级变体人类战士由普通聊天创建，正规怪物为地精，双方先攻固定。练习地精策略固定为对主角用弯刀，使用正式NPC先攻循环。攻击、伤害、格挡骰均真实随机。练习敌人失手时由主角让过下一回合。",
+  "messages": [
+    {
+      "action": "9f955cd4-048f-46ca-8bde-000a60b18562",
+      "request": "请为主角「石柳」建卡：种族为变体人类，职业为战士，背景为士兵。首级专长选战技专家。专长战技选格挡、灵巧步法。保留以上自选，其余按手册快速建卡。",
+      "reply": "主角石柳的角色卡已建好。变体人类，1 级战士，士兵背景。生命值 12/12，护甲等级 19。\n\n首级专长选了战技专家；专长战技选了格挡、灵巧步法。\n\n还可以创建一位同伴。准备好了就告诉我何时出发。",
+      "ms": 1685,
+      "sources": [
+        "phb:r31-2220",
+        "phb:r71-778",
+        "phb:r140-0",
+        "phb:p13",
+        "phb:p31",
+        "phb:r168-386"
+      ],
+      "hp": 12,
+      "temp_hp": 0,
+      "dice": 1,
+      "turn": null,
+      "decision": null,
+      "pending_rolls": null,
+      "rolls": [],
+      "calls": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      }
+    },
+    {
+      "action": "38636e58-ad6b-472a-aa2c-2dcac9e707cd",
+      "request": "下一次练习地精的近战攻击命中时，先告诉我伤害，再决定是否格挡。",
+      "reply": "下次符合条件的近战伤害掷出后将询问是否格挡。",
+      "ms": 248,
+      "sources": [
+        "phb:p74",
+        "phb:p73-s4:1",
+        "phb:p168-s2:1"
+      ],
+      "hp": 12,
+      "temp_hp": 0,
+      "dice": 1,
+      "turn": "hero",
+      "decision": null,
+      "pending_rolls": null,
+      "rolls": [
+        {
+          "text": "石柳 先攻：[1] +1 = 2",
+          "faces": [
+            1
+          ],
+          "hidden": false,
+          "total": 2,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精 先攻：[20] +2 = 22",
+          "faces": [
+            20
+          ],
+          "hidden": false,
+          "total": 22,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精以弯刀攻击石柳：d20 [4] +4 = 8，目标 19，失败",
+          "faces": [
+            4
+          ],
+          "hidden": false,
+          "total": 8,
+          "modifier": 4,
+          "extra": [],
+          "dc": 19,
+          "success": false,
+          "advantage": 0
+        }
+      ],
+      "calls": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      }
+    },
+    {
+      "action": "ba4d799e-fd4e-4ada-859c-a530264b79f6",
+      "request": "下一次练习地精的近战攻击命中时，先告诉我伤害，再决定是否格挡。",
+      "reply": "下次符合条件的近战伤害掷出后将询问是否格挡。",
+      "ms": 185,
+      "sources": [
+        "phb:p74",
+        "phb:p73-s4:1",
+        "phb:p168-s2:1"
+      ],
+      "hp": 12,
+      "temp_hp": 0,
+      "dice": 1,
+      "turn": "hero",
+      "decision": null,
+      "pending_rolls": null,
+      "rolls": [
+        {
+          "text": "石柳 先攻：[1] +1 = 2",
+          "faces": [
+            1
+          ],
+          "hidden": false,
+          "total": 2,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精 先攻：[20] +2 = 22",
+          "faces": [
+            20
+          ],
+          "hidden": false,
+          "total": 22,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精以弯刀攻击石柳：d20 [4] +4 = 8，目标 19，失败",
+          "faces": [
+            4
+          ],
+          "hidden": false,
+          "total": 8,
+          "modifier": 4,
+          "extra": [],
+          "dc": 19,
+          "success": false,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精以弯刀攻击石柳：d20 [3] +4 = 7，目标 19，失败",
+          "faces": [
+            3
+          ],
+          "hidden": false,
+          "total": 7,
+          "modifier": 4,
+          "extra": [],
+          "dc": 19,
+          "success": false,
+          "advantage": 0
+        }
+      ],
+      "calls": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      }
+    },
+    {
+      "action": "64bcea24-ffb3-49c6-bba3-41492f97d9ff",
+      "request": "下一次练习地精的近战攻击命中时，先告诉我伤害，再决定是否格挡。",
+      "reply": "下次符合条件的近战伤害掷出后将询问是否格挡。\n练习地精的近战攻击命中石柳。伤害掷出7点，按当前防护将承受7点。使用格挡，还是保留卓越骰？",
+      "ms": 243,
+      "sources": [
+        "phb:p74",
+        "phb:p73-s4:1",
+        "phb:p168-s2:1"
+      ],
+      "hp": 12,
+      "temp_hp": 0,
+      "dice": 1,
+      "turn": "foe",
+      "decision": {
+        "defender": "hero",
+        "attacker": "foe",
+        "raw": 7,
+        "expected": 7
+      },
+      "pending_rolls": [
+        [
+          20,
+          16
+        ],
+        [
+          6,
+          5
+        ]
+      ],
+      "rolls": [
+        {
+          "text": "石柳 先攻：[1] +1 = 2",
+          "faces": [
+            1
+          ],
+          "hidden": false,
+          "total": 2,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精 先攻：[20] +2 = 22",
+          "faces": [
+            20
+          ],
+          "hidden": false,
+          "total": 22,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精以弯刀攻击石柳：d20 [4] +4 = 8，目标 19，失败",
+          "faces": [
+            4
+          ],
+          "hidden": false,
+          "total": 8,
+          "modifier": 4,
+          "extra": [],
+          "dc": 19,
+          "success": false,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精以弯刀攻击石柳：d20 [3] +4 = 7，目标 19，失败",
+          "faces": [
+            3
+          ],
+          "hidden": false,
+          "total": 7,
+          "modifier": 4,
+          "extra": [],
+          "dc": 19,
+          "success": false,
+          "advantage": 0
+        }
+      ],
+      "calls": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      }
+    },
+    {
+      "action": "cd1fa4d1-26f4-4f6d-abe3-df2155e2e1e8",
+      "request": "使用格挡。",
+      "reply": "练习地精以弯刀攻击石柳：d20 [16] +4 = 20，目标 19，成功\n弯刀：1d6+2 [5] = 7\n格挡卓越骰：1d6 [3] = 3\n石柳格挡，使此次近战伤害减少4点。\n石柳 受到 3 点伤害，剩余 HP 9。\n第 3 轮，轮到石柳。",
+      "ms": 194,
+      "sources": [
+        "phb:p74",
+        "phb:p73-s4:1",
+        "phb:p168-s2:1"
+      ],
+      "hp": 9,
+      "temp_hp": 0,
+      "dice": 0,
+      "turn": "hero",
+      "decision": null,
+      "pending_rolls": null,
+      "rolls": [
+        {
+          "text": "石柳 先攻：[1] +1 = 2",
+          "faces": [
+            1
+          ],
+          "hidden": false,
+          "total": 2,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精 先攻：[20] +2 = 22",
+          "faces": [
+            20
+          ],
+          "hidden": false,
+          "total": 22,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精以弯刀攻击石柳：d20 [4] +4 = 8，目标 19，失败",
+          "faces": [
+            4
+          ],
+          "hidden": false,
+          "total": 8,
+          "modifier": 4,
+          "extra": [],
+          "dc": 19,
+          "success": false,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精以弯刀攻击石柳：d20 [3] +4 = 7，目标 19，失败",
+          "faces": [
+            3
+          ],
+          "hidden": false,
+          "total": 7,
+          "modifier": 4,
+          "extra": [],
+          "dc": 19,
+          "success": false,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精以弯刀攻击石柳：d20 [16] +4 = 20，目标 19，成功",
+          "faces": [
+            16
+          ],
+          "hidden": false,
+          "total": 20,
+          "modifier": 4,
+          "extra": [],
+          "dc": 19,
+          "success": true,
+          "advantage": 0
+        },
+        {
+          "text": "弯刀：1d6+2 [5] = 7",
+          "faces": [
+            5
+          ],
+          "hidden": false,
+          "total": 7
+        },
+        {
+          "text": "格挡卓越骰：1d6 [3] = 3",
+          "faces": [
+            3
+          ],
+          "hidden": false,
+          "total": 3
+        }
+      ],
+      "calls": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      }
+    },
+    {
+      "action": "cd1fa4d1-26f4-4f6d-abe3-df2155e2e1e8",
+      "request": "使用格挡。",
+      "reply": "练习地精以弯刀攻击石柳：d20 [16] +4 = 20，目标 19，成功\n弯刀：1d6+2 [5] = 7\n格挡卓越骰：1d6 [3] = 3\n石柳格挡，使此次近战伤害减少4点。\n石柳 受到 3 点伤害，剩余 HP 9。\n第 3 轮，轮到石柳。",
+      "ms": 42,
+      "sources": [
+        "phb:p74",
+        "phb:p73-s4:1",
+        "phb:p168-s2:1"
+      ],
+      "hp": 9,
+      "temp_hp": 0,
+      "dice": 0,
+      "turn": "hero",
+      "decision": null,
+      "pending_rolls": null,
+      "rolls": [
+        {
+          "text": "石柳 先攻：[1] +1 = 2",
+          "faces": [
+            1
+          ],
+          "hidden": false,
+          "total": 2,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精 先攻：[20] +2 = 22",
+          "faces": [
+            20
+          ],
+          "hidden": false,
+          "total": 22,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精以弯刀攻击石柳：d20 [4] +4 = 8，目标 19，失败",
+          "faces": [
+            4
+          ],
+          "hidden": false,
+          "total": 8,
+          "modifier": 4,
+          "extra": [],
+          "dc": 19,
+          "success": false,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精以弯刀攻击石柳：d20 [3] +4 = 7，目标 19，失败",
+          "faces": [
+            3
+          ],
+          "hidden": false,
+          "total": 7,
+          "modifier": 4,
+          "extra": [],
+          "dc": 19,
+          "success": false,
+          "advantage": 0
+        },
+        {
+          "text": "练习地精以弯刀攻击石柳：d20 [16] +4 = 20，目标 19，成功",
+          "faces": [
+            16
+          ],
+          "hidden": false,
+          "total": 20,
+          "modifier": 4,
+          "extra": [],
+          "dc": 19,
+          "success": true,
+          "advantage": 0
+        },
+        {
+          "text": "弯刀：1d6+2 [5] = 7",
+          "faces": [
+            5
+          ],
+          "hidden": false,
+          "total": 7
+        },
+        {
+          "text": "格挡卓越骰：1d6 [3] = 3",
+          "faces": [
+            3
+          ],
+          "hidden": false,
+          "total": 3
+        }
+      ],
+      "calls": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      }
+    }
+  ]
+}

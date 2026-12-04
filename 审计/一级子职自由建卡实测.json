@@ -1,0 +1,194 @@
+[
+  {
+    "job": "牧师",
+    "requested": "知识领域",
+    "saved": "知识领域",
+    "refs": [
+      "玩家手册 · PDF 第 59 页 · 知识领域Knowledge Domain"
+    ],
+    "stats": {
+      "calls": 1,
+      "input_tokens": 255,
+      "output_tokens": 38,
+      "api_ms": 778,
+      "cached_tokens": 0,
+      "elapsed_ms": 1475
+    }
+  },
+  {
+    "job": "牧师",
+    "requested": "生命领域",
+    "saved": "生命领域",
+    "refs": [
+      "玩家手册 · PDF 第 60 页 · 生命领域Life Domain"
+    ],
+    "stats": {
+      "calls": 1,
+      "input_tokens": 255,
+      "output_tokens": 38,
+      "api_ms": 1651,
+      "cached_tokens": 0,
+      "elapsed_ms": 2458
+    }
+  },
+  {
+    "job": "牧师",
+    "requested": "光明领域",
+    "saved": "光明领域",
+    "refs": [
+      "玩家手册 · PDF 第 60–61 页 · 光明领域LIght Domain"
+    ],
+    "stats": {
+      "calls": 1,
+      "input_tokens": 255,
+      "output_tokens": 38,
+      "api_ms": 692,
+      "cached_tokens": 0,
+      "elapsed_ms": 1426
+    }
+  },
+  {
+    "job": "牧师",
+    "requested": "自然领域",
+    "saved": "自然领域",
+    "refs": [
+      "玩家手册 · PDF 第 61 页 · 自然领域Nature Domains"
+    ],
+    "stats": {
+      "calls": 1,
+      "input_tokens": 255,
+      "output_tokens": 38,
+      "api_ms": 1015,
+      "cached_tokens": 0,
+      "elapsed_ms": 1742
+    }
+  },
+  {
+    "job": "牧师",
+    "requested": "风暴领域",
+    "saved": "风暴领域",
+    "refs": [
+      "玩家手册 · PDF 第 62 页 · 风暴领域Tempest Domai"
+    ],
+    "stats": {
+      "calls": 1,
+      "input_tokens": 255,
+      "output_tokens": 38,
+      "api_ms": 999,
+      "cached_tokens": 0,
+      "elapsed_ms": 1698
+    }
+  },
+  {
+    "job": "牧师",
+    "requested": "诡术领域",
+    "saved": "诡术领域",
+    "refs": [
+      "玩家手册 · PDF 第 62 页 · 诡术领域Trickery Domains"
+    ],
+    "stats": {
+      "calls": 1,
+      "input_tokens": 257,
+      "output_tokens": 39,
+      "api_ms": 1117,
+      "cached_tokens": 0,
+      "elapsed_ms": 1825
+    }
+  },
+  {
+    "job": "牧师",
+    "requested": "战争领域",
+    "saved": "战争领域",
+    "refs": [
+      "玩家手册 · PDF 第 63 页 · 战争领域War Domains"
+    ],
+    "stats": {
+      "calls": 1,
+      "input_tokens": 255,
+      "output_tokens": 38,
+      "api_ms": 775,
+      "cached_tokens": 0,
+      "elapsed_ms": 1487
+    }
+  },
+  {
+    "job": "术士",
+    "requested": "龙族血脉",
+    "saved": "龙族血脉",
+    "refs": [
+      "玩家手册 · PDF 第 102 页 · 龙族血脉Draconic Bloodline"
+    ],
+    "stats": {
+      "calls": 3,
+      "input_tokens": 16430,
+      "output_tokens": 397,
+      "api_ms": 4272,
+      "cached_tokens": 5120,
+      "elapsed_ms": 5696
+    }
+  },
+  {
+    "job": "术士",
+    "requested": "狂野魔法",
+    "saved": "狂野魔法",
+    "refs": [
+      "玩家手册 · PDF 第 103 页 · 狂野魔法Wild Magic"
+    ],
+    "stats": {
+      "calls": 1,
+      "input_tokens": 259,
+      "output_tokens": 39,
+      "api_ms": 1144,
+      "cached_tokens": 0,
+      "elapsed_ms": 1851
+    }
+  },
+  {
+    "job": "邪术师",
+    "requested": "至高妖精",
+    "saved": "至高妖精",
+    "refs": [
+      "玩家手册 · PDF 第 108 页 · 至高妖精The Archfey"
+    ],
+    "stats": {
+      "calls": 1,
+      "input_tokens": 259,
+      "output_tokens": 38,
+      "api_ms": 702,
+      "cached_tokens": 0,
+      "elapsed_ms": 1404
+    }
+  },
+  {
+    "job": "邪术师",
+    "requested": "邪魔",
+    "saved": "邪魔",
+    "refs": [
+      "玩家手册 · PDF 第 109 页 · 邪魔The Fiend"
+    ],
+    "stats": {
+      "calls": 1,
+      "input_tokens": 259,
+      "output_tokens": 38,
+      "api_ms": 870,
+      "cached_tokens": 0,
+      "elapsed_ms": 1583
+    }
+  },
+  {
+    "job": "邪术师",
+    "requested": "旧日支配者",
+    "saved": "旧日支配者",
+    "refs": [
+      "玩家手册 · PDF 第 109 页 · 旧日支配者The Great Old One"
+    ],
+    "stats": {
+      "calls": 1,
+      "input_tokens": 263,
+      "output_tokens": 40,
+      "api_ms": 852,
+      "cached_tokens": 128,
+      "elapsed_ms": 1555
+    }
+  }
+]

@@ -1,0 +1,241 @@
+"""DM-private module anchors and persistent NPC dossiers."""
+from functools import lru_cache
+import re
+
+import library
+import adventure_index
+import npc_identity
+
+
+@lru_cache(maxsize=3)
+def _outline(path, stamp):
+    result=[]
+    chapter=""
+    appendix=False
+    for n,line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(),1):
+        match=re.match(r"^(#{1,4})\s+(.{1,100})$",line)
+        if not match: continue
+        depth=len(match[1]); title=match[2].strip()
+        if depth==1:
+            chapter=title
+            appendix=appendix or title.startswith("附录")
+        if not appendix:
+            result.append((title,chapter,f"campaign:L{n}:1",depth))
+    return result
+
+
+def anchors(query, world, route=None):
+    path=library._files()["campaign"]
+    rows=adventure_index.catalog(path,path.stat().st_mtime_ns)
+    trail=world.get("story",[])
+    follow_module=(route or route_for(query,world,"沿用"))!="支线"
+    refs=[]
+    if world["location"]=="冒险启程前" and follow_module:
+        refs.extend(r.ref for r in rows if r.title=="在凡达林见我")
+    if follow_module and recalling_terms(query,trail):
+        refs.append(prior_anchor(query,trail)["id"])
+    refs.extend(r.ref for r in adventure_index.sections_for(query,world["location"],trail,world.get("people",{}),rows,follow_module))
+    result={}
+    for ref in refs:
+        hit=library.read(ref)
+        if hit:result[hit["id"]]=hit
+    return list(result.values())[:4]
+
+
+def matches_scene(hit, anchors):
+    """Scope optional global-search room matches to the DM's actual scene."""
+    path=library._files()["campaign"]
+    rows=adventure_index.catalog(path,path.stat().st_mtime_ns)
+    def section(ref):
+        normal=ref.split(":",2)
+        return next((r for r in rows if r.ref==":".join(normal[:2])),None)
+    row=section(hit["id"])
+    if not row:return True
+    duplicate=sum(other.title==row.title for other in rows)>1
+    nearby=[r for h in anchors if (r:=section(h["id"]))]
+    if row.title in {r.site for r in rows if r.room}:
+        return any(r.site==row.title for r in nearby)
+    if not row.room and not duplicate:return True
+    return any(r.site==row.site and r.scene==row.scene and r.room==row.room for r in nearby)
+
+
+def route_for(text, world, proposal):
+    current=world.get("route","主线")
+    if re.search(r"(?:搁下|放下|暂缓|暂且不接|暂不推进).{0,10}(?:主线|委托|护送)|(?:主线|委托|护送).{0,10}(?:搁下|放一放)|另走支线",text):
+        return "支线"
+    if re.search(r"(?:重返|回到|接回|回归|返回|继续推进|重新接起|重拾|重回).{0,12}(?:主线|护送委托|模组委托|旧路)",text):
+        return "主线"
+    if current=="支线" and re.search(r"回访|赴约|同一家|按.{0,10}约定|上次.{0,10}(?:答应|约好)",text):
+        return "支线"
+    return proposal if proposal in ("主线","支线") else current
+
+
+def recalling_terms(text,story):
+    if not story or len(text)>170:return False
+    text=re.sub(r"(?:先不|暂不|不要|别替我|还不)(?:动身|出发|领取|收钱|交货|接任务)","",text)
+    if not re.search("核实|重述|复述|重温|回忆|确认|提醒我|再说一遍",text):return False
+    if not re.search("报酬|委托人|交货地点|雇主|委托.{0,4}内容|约定的条件",text):return False
+    if not re.search("当初|最早|原先|之前|先前|原本|原来|早先|已谈妥|已约定",text):return False
+    return not re.search(r"然后|随后|接着|并且|接下|交给|我要去|领钱|领赏|支付|成交|讨价|说服|威吓|试探|看穿|调查|查证真伪|跟踪|潜入|攻击|战斗|施[放法]|休息|动身|出发|伪造|索取|骗|掷骰|查验.{0,4}身份",text)
+
+
+def prior_anchor(text,trail):
+    if not trail:return None
+    if re.search(r"最早|开场时|开局时|第一份|第一个委托",text):return trail[0]
+    if not re.search(r"委托|约定|旧事|当初|那次|重返|回归|回到",text):return trail[-1]
+    tokens={w for w in library._terms(text) if len(w)>1 and w not in {"当初","委托","地点","回到","之前","约定"}}
+    def matching(pair):
+        i,row=pair
+        saved=row.get("cause","")+" "+row.get("location","")
+        return sum(min(len(w),5) for w in tokens if w in saved),i
+    return max(enumerate(trail),key=matching)[1]
+
+
+def apply_route(draft,ctx):
+    current=ctx.get("主线与人物",{}).get("当前路线","主线")
+    story=draft.get("storyline") or {}
+    hint=ctx.get("玩家选择的路线","沿用")
+    route=route_for(ctx.get("输入",""),{"route":current},hint)
+    trail=ctx.get("主线与人物",{}).get("最近主线锚点",[])
+    # Looking up the already agreed terms does not advance the adventure twice.
+    candidates=trail+([ctx["对照的旧委托"]] if ctx.get("对照的旧委托") else [])
+    revisit=bool(any((story.get("id") or "").removesuffix(":1")==r["id"].removesuffix(":1") for r in candidates) and
+                 re.search(r"核实|复述|回忆|重温|再问.{0,5}(?:报酬|约定)|确认.{0,10}(?:当初|报酬)",ctx.get("输入","")) and
+                 not re.search(r"(?:然后|随后|接着|并且|同时).{0,8}(?:动身|出发|接下|交付|交货)",ctx.get("输入","")))
+    draft["storyline"]={"route":route} if route=="支线" or revisit else {**story,"route":route}
+
+
+def recall(world, query):
+    npcs=npc_identity.recall_people(world,query)
+    tokens=set(library._terms(query))
+    earliest=re.search(r"最早|最初|一开始",query)
+    previous=re.search(r"上一?次",query)
+    departure=re.search(r"(?:上一?次|最早|最初)离开(?:了)?([^，,。？！?]{1,30}?)(?:时|后|，|,|去了哪|去的哪)",query)
+    past_location=(earliest or previous or re.search(r"以前|之前|当时|那时|曾经|先前|原先",query)) and re.search(r"在哪|去过|去向|位置|离开|站在|待在|到过|哪里|哪儿",query)
+    def relevance(row):
+        value=" ".join(row.get(k,"") for k in ("subject","fact","cause"))
+        return sum(t in value for t in tokens)
+    latest=sorted(npcs,key=lambda n:(n in query or any(a in query for a in npcs[n].get("aliases",[])),
+        max((relevance(row) for row in npcs[n].get("facts",{}).values()),default=0),
+        npcs[n]["history"][-1]["place"]==world["location"],npcs[n]["history"][-1]["time"]),reverse=True)[:7]
+    result={}
+    for name in latest:
+        p=npcs[name]
+        location=next((row for row in reversed(p["history"]) if row.get("field")=="所在"),None)
+        current=(row for row in p.get("facts",{}).values()
+                 if row.get("field")!="所在" or location is None or row==location)
+        facts=sorted(current,key=lambda row:(relevance(row),row.get("field")=="承诺",row.get("time",0)),reverse=True)
+        def project(row):
+            return {k:v for k,v in row.items() if k!="turn" and v!=""}
+        known=facts[:12]
+        recent=[row for row in p["history"][-3:] if row not in known and row!=p["history"][0]]
+        result[name]={"初见地点":p["history"][0]["place"],"当前事实":[project(r) for r in known],"别名":p.get("aliases",[])}
+        if location:result[name]["最近位置记录"]=project(location)
+        if p["history"][0] not in known:result[name]["首次相遇"]=project(p["history"][0])
+        if recent:result[name]["最近经历"]=[project(r) for r in recent]
+        if past_location and (name in query or any(alias in query for alias in p.get("aliases",[]))):
+            positions=[row for row in p["history"] if row.get("field")=="所在"]
+            if departure:
+                place=departure[1]
+                exits=[row for row in positions if re.search(r"离开了?"+re.escape(place),row["fact"])
+                       and not re.search(r"没有|并未|尚未|还没|打算|准备|计划|即将|可能|据说|是否",row["fact"])]
+                matches=exits[:1] if earliest else exits[-1:]
+                if not matches:result[name]["过往位置记录"]=[]
+            elif earliest:matches=positions[:1]
+            elif previous:matches=positions[-2:-1]
+            else:matches=sorted(reversed(positions[:-1]),key=relevance,reverse=True)[:3]
+            if matches:result[name]["过往位置记录"]=[project(row) for row in matches]
+    return {"最近主线锚点":[{k:v for k,v in row.items() if k!="turn"} for row in world.get("story",[])[-3:]],"当前路线":world.get("route","主线"),
+            "相关人物档案":result}
+
+
+SCHEMA = """
+若起始地点是“冒险启程前”，建卡时先留在建卡阶段。角色备妥并同意出发时，从本轮冒险引子原文给出的起点、委托人、委托目标和初始状况开场；
+玩家尚未旅行时不能跳转到目的地或事后。若玩家明确另选开场，则记下实际选择，并保留原模组势力动机。
+另返回 npc_updates 与 storyline。只记录此次场景真正新增或改变的事，保留未出场NPC的立场和知识。
+npc_updates 为数组，每项 {"name":"唯一人物名","aliases":[],"field":"身份|性格|目标|所在|关系|知识|承诺|变化","subject":"例如具体约定、与谁的关系、知道的对象","fact":"带主体的事实","cause":"原文给出的初始信息，或世界中导致变化的具体事件","source":"资料id或现场"}。
+已具名人物首次实质互动时至少记下一项。性格/身份已确定后，改变必须有具体事件。NPC只有获知途径才能拥有新知识。承诺应当可回访；秘密不进玩家界面。
+现场已认识的人亲口报出称呼时，在身份更新中记下原称呼和实际说话者；初见者、学徒及后来到场的同名者按各自身份登记。
+storyline={"route":"主线或支线","id":"真正据以推进的本轮campaign资料id，支线或主线未变填空","cause":"哪项已发生事件使模组局势改变"}。
+主线沿战役书的初始事实、因果、地点及人物动机推进。玩家可跳过遭遇、解散势力或离开主线；只在行为改变局势后登记新的主线锚点。支线保留上个锚点。NPC给线索、机会或有期限的邀请，让玩家决定是否行动。"""
+
+
+def validate(draft,ctx):
+    updates=draft.get("npc_updates",[])
+    if not isinstance(updates,list) or len(updates)>18:
+        raise ValueError("人物变更须少于19项")
+    ids={h["id"] for h in ctx["资料摘录"]}
+    for row in updates:
+        if not isinstance(row,dict) or any(not isinstance(row.get(k),str) or not row[k].strip() for k in ("name","field","fact","cause")):
+            raise ValueError("人物变更缺少人物名、事实或原因")
+        if row["field"] not in ("身份","性格","目标","所在","关系","知识","承诺","变化"):
+            raise ValueError("人物变更类别无效")
+        if row.get("source","现场") not in ids|{"现场"}: raise ValueError("人物来源须为现场或本轮资料id")
+    story=draft.get("storyline") or {}
+    if not isinstance(story,dict) or story.get("route","主线") not in ("主线","支线"):
+        raise ValueError("路线无效")
+    if story.get("id") and (story["id"] not in ids or not story["id"].startswith("campaign:") or not story.get("cause")):
+        raise ValueError("主线变化须关联本轮实查的战役书和已发生的原因")
+
+
+def canonical_people(people,updates,*,place="",scene=""):
+    if not updates:return []
+    names=set(people)
+    aliases={}
+    for name,person in people.items():
+        for alias in person.get("aliases",[]):aliases.setdefault(alias,set()).add(name)
+    resolved=[]
+    for row in updates:
+        label=row["name"][:80]
+        matches=aliases.get(label,set())
+        row_aliases=row.get("aliases",[])
+        row_aliases=[a for a in row_aliases if isinstance(a,str) and 1<len(a)<60] if isinstance(row_aliases,list) else []
+        choice=npc_identity.disambiguate(people,label,row_aliases,place,scene) if place else None
+        if choice:
+            name=choice
+            if name!=label and label not in row_aliases:row_aliases.append(label)
+        elif label in names or not matches:
+            name=label
+        elif len(matches)==1:
+            name=next(iter(matches))
+        else:
+            hints=set(row_aliases)&matches
+            for a in row_aliases:hints.update(matches & aliases.get(a,set()) if a!=label else ())
+            if len(hints)!=1:
+                raise ValueError(f"多名人物被称作「{label}」，请用可核对的身份或姓名登记这条变更：{'、'.join(sorted(matches))}。")
+            name=next(iter(hints))
+        names.add(name)
+        for a in row_aliases:aliases.setdefault(a,set()).add(name)
+        resolved.append({**row,"name":name,"aliases":row_aliases})
+    return resolved
+
+
+def record(world,draft,action_id):
+    people=world.setdefault("people",{})
+    scene=draft.get("observations","")
+    updates=draft.get("npc_updates",[])
+    people=npc_identity.reconcile(people,world.get("memories",[]),world["location"],scene,updates,scene,action_id)
+    world["people"]=people
+    for row in canonical_people(people,updates,place=world["location"],scene=scene):
+        name=row["name"]
+        p=people.setdefault(name,{"aliases":[],"facts":{},"history":[]})
+        for alias in row.get("aliases",[]) if isinstance(row.get("aliases",[]),list) else []:
+            if isinstance(alias,str) and 1<len(alias)<60 and alias not in p["aliases"]:
+                p["aliases"].append(alias)
+        f={k:str(row.get(k,""))[:500] for k in ("field","subject","fact","cause","source")}
+        f.update(turn=action_id,time=world["elapsed"],place=world["location"])
+        key=f["field"]+" "+f["subject"]
+        previous=p["facts"].get(key) or {}
+        if f["field"]=="所在":
+            previous=next((entry for entry in reversed(p["history"]) if entry.get("field")=="所在"),{})
+        if previous.get("fact")!=f["fact"] or f["field"]=="所在" and (previous.get("time"),previous.get("place"),previous.get("subject"))!=(f["time"],f["place"],f["subject"]):
+            p["history"].append(f);p["facts"][key]=f
+    if updates and scene:
+        world["people"]=npc_identity.reconcile(people,world.get("memories",[]),world["location"],scene)
+    story=draft.get("storyline") or {}
+    world["route"]=story.get("route",world.get("route","主线"))
+    if world["route"]=="主线" and story.get("id"):
+        trail=world.setdefault("story",[])
+        trail.append({"id":story["id"],"cause":str(story["cause"])[:450],"time":world["elapsed"],
+                      "location":world["location"],"turn":action_id})
+

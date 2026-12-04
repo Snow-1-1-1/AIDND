@@ -1,0 +1,152 @@
+{
+  "基线已通过": 534,
+  "基线凭据": "D:\\aidm\\.aidm\\spell-release-20261202-frozen-01\\unittest.log",
+  "基线用例丢失": 0,
+  "本轮完整通过": 598,
+  "本轮新增通过": {
+    "test_cantrip_planning": 3,
+    "test_familiar": 15,
+    "test_goodberry": 12,
+    "test_goodberry_chat": 5,
+    "test_hex": 13,
+    "test_spell_copy": 16
+  },
+  "逐页专项组": 46,
+  "逐页专项用例": 331,
+  "新增专项对应物理页": {
+    "test_cantrip_planning": [
+      "phb:p237",
+      "phb:p251"
+    ],
+    "test_familiar": [
+      "phb:p107",
+      "phb:p111",
+      "phb:p189",
+      "phb:p192",
+      "phb:p240"
+    ],
+    "test_goodberry": [
+      "phb:p185",
+      "phb:p246"
+    ],
+    "test_hex": [
+      "phb:p205",
+      "phb:p251",
+      "phb:p271"
+    ],
+    "test_spell_copy": [
+      "phb:p58",
+      "phb:p66",
+      "phb:p84",
+      "phb:p114",
+      "phb:p118",
+      "phb:p169",
+      "phb:p240",
+      "phb:p246",
+      "phb:p251",
+      "dmg:p148"
+    ]
+  },
+  "物理页": {
+    "玩家手册": 313,
+    "城主指南": 236
+  },
+  "核对状态": {
+    "已渲染、文字与页引用已对照": 549
+  },
+  "生物原始数据块核对": {
+    "monster": 569,
+    "campaign": 52
+  },
+  "原文四文件SHA256": {
+    "phb": "0f6ce6167a9812d43a4942a4754ce6ae6b53e5f6b98f1e59c6491f3ca46d87b3",
+    "dmg": "ffbbc1ec5bfde9a082ed37549a712c5d4f2a7ddbcb9cc64d4d17461038f2ccd2",
+    "monster": "868d764d165602c884ed0157f17cec05013a7739489b1fc76d384058d4616a77",
+    "campaign": "cbf7e3ce32f724e9a18e8aeb7f582493ff898ec94dae17bf1edaf8b3f19117d5"
+  },
+  "两次运行": {
+    "unittest": {
+      "exit": 0,
+      "seconds": 298.547,
+      "changed": [],
+      "source_sha256": "33e85596d028ad76f24eae3284237693fd626293e35c4e61b8cb5b793daa47c6",
+      "save": "D:\\aidm\\.aidm\\familiars-release-20261202-01\\unittest.sqlite3",
+      "save_integrity": "ok",
+      "api_call_rows_in_outer_save": 0
+    },
+    "book": {
+      "exit": 0,
+      "seconds": 249.047,
+      "changed": [],
+      "source_sha256": "33e85596d028ad76f24eae3284237693fd626293e35c4e61b8cb5b793daa47c6",
+      "save": "D:\\aidm\\.aidm\\familiars-release-20261202-01\\book.sqlite3",
+      "save_integrity": "ok",
+      "api_call_rows_in_outer_save": 0
+    }
+  },
+  "隔离目录": "D:\\aidm\\.aidm\\familiars-release-20261202-01",
+  "来源及代码校验文件数": 207,
+  "输入清单SHA256": "33e85596d028ad76f24eae3284237693fd626293e35c4e61b8cb5b793daa47c6",
+  "正式存档起止SHA256相同": true,
+  "核验文件SHA256": {
+    "inputs-before.json": "c7d139cf8c2d16eb7994b0d341ca45004e3c8e5bb7f6a35b0756b57cfe377c3d",
+    "unittest.log": "f5a67c40e026ccbed008322e4100b14df5b4bf5f62ac7897e0e1fa58736d5525",
+    "book.log": "3e5ea0b39e617e3d0770e795bc5440d5a41843b011a75ef5b974d94d41e2f008",
+    "规则书逐页核查.csv": "dcd56e9b974461955324257f82186d84e5d17352d528ec70ba0a8b4d4d88f3f4",
+    "本地书库核查.json": "e3aa839ca47ad592354fbfbf8d59f19145b6f707e272470bbf6e194f2c2fefa7"
+  },
+  "正式库只读完整性": "ok",
+  "正式库逻辑起止相同": true,
+  "本次新增专项映射": [
+    "test_cantrip_planning",
+    "test_familiar",
+    "test_goodberry",
+    "test_hex",
+    "test_spell_copy"
+  ],
+  "未单独映射书页的新增回归": {
+    "test_goodberry_chat": 5
+  },
+  "页表与库证据副本": [
+    "规则书逐页核查.csv",
+    "本地书库核查.json"
+  ],
+  "正式存档起止SHA256": {
+    "起点": "38eeca9a9bab2f524c2b5d492060571ea9857bccefba0d5f9ad29d9240dd283e",
+    "终点": "38eeca9a9bab2f524c2b5d492060571ea9857bccefba0d5f9ad29d9240dd283e"
+  },
+  "正式存档起点和终点": {
+    "起点": {
+      "game": 1,
+      "turns": 0,
+      "api_calls": 0,
+      "quick_check": "ok",
+      "state_sha256": "74587850679628aa03903485ef7ff243c3f16f14c97ce7e64ebb35c71d77f612",
+      "world_sha256": "f6ba100a7a01214f13dc35471d202a3c22a39721ea8edbfa918f6e0906ee30c1",
+      "epoch": 0,
+      "formal_path": "D:\\aidm\\.aidm\\campaign.sqlite3",
+      "access": "mode=ro; PRAGMA query_only=ON"
+    },
+    "终点": {
+      "game": 1,
+      "turns": 0,
+      "api_calls": 0,
+      "quick_check": "ok",
+      "state_sha256": "74587850679628aa03903485ef7ff243c3f16f14c97ce7e64ebb35c71d77f612",
+      "world_sha256": "f6ba100a7a01214f13dc35471d202a3c22a39721ea8edbfa918f6e0906ee30c1",
+      "epoch": 0,
+      "formal_path": "D:\\aidm\\.aidm\\campaign.sqlite3",
+      "access": "mode=ro; PRAGMA query_only=ON"
+    }
+  },
+  "基线原始日志SHA256": "77ad8f71d0205c3a7e680a40c608f85425a3f47282fc8390da7d1c0d1837fc62",
+  "逐页测试及全库测试的关系": "逐页审计独立重跑登记的测试组；其运行数含重复项，和全库不同用例数分别统计。每页核验原文、渲染和可引用性，机械专项的证据限各行列出的场景。",
+  "原始证据": {
+    "inputs-before.json": ".aidm\\familiars-release-20261202-01\\inputs-before.json",
+    "setup.json": ".aidm\\familiars-release-20261202-01\\setup.json",
+    "unittest.log": ".aidm\\familiars-release-20261202-01\\unittest.log",
+    "book.log": ".aidm\\familiars-release-20261202-01\\book.log",
+    "规则书逐页核查.csv": ".aidm\\familiars-release-20261202-01\\规则书逐页核查.csv",
+    "本地书库核查.json": ".aidm\\familiars-release-20261202-01\\本地书库核查.json"
+  }
+}

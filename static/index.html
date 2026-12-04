@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#192c29">
+  <title>旅人手记 · AI 地下城主</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/sheet.css">
+  <link rel="stylesheet" href="/static/journal.css">
+  <script defer src="/static/background.js"></script>
+  <script defer src="/static/sheet.js"></script>
+  <script defer src="/static/spells.js"></script>
+  <script defer src="/static/journal.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" data-icon="die"></span><span>旅人手记</span></div>
+  <span class="top-divider"></span><span class="product-name">AI 地下城主</span>
+  <span class="save-status" role="status"><i></i><span id="status-label">正在读取</span></span>
+</header>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="nav-label">冒险桌</div>
+    <nav aria-label="冒险桌">
+      <button type="button" data-panel="chat" aria-current="page"><i data-icon="chat"></i>跑团对话</button>
+      <button type="button" data-panel="party"><i data-icon="party"></i>角色与建卡</button>
+      <button type="button" data-panel="inventory"><i data-icon="pack"></i>背包</button>
+      <button type="button" data-panel="spells"><i data-icon="feather"></i>法术目录</button>
+      <button type="button" data-panel="journal"><i data-icon="book"></i>冒险日志</button>
+      <button type="button" data-panel="rolls"><i data-icon="die"></i>掷骰记录</button>
+    </nav>
+    <div class="edition"><span class="edition-rule"></span><span>D&amp;D</span> 第五版 · 2014</div>
+  </aside>
+  <main>
+    <section class="campaign" aria-label="当前战役">
+      <div class="campaign-content"><div class="campaign-label"><i data-icon="book"></i>当前战役</div>
+        <h1>凡戴尔的失落矿坑</h1>
+        <div class="scene-meta"><span><i data-icon="pin"></i><b id="location">读取中</b></span><span><i data-icon="clock"></i><b id="game-time">—</b></span><button type="button" id="place-notes" hidden>此地手记</button></div>
+      </div>
+    </section>
+    <div class="desk">
+      <section class="conversation" aria-labelledby="chat-title">
+        <div class="section-head"><h2 id="chat-title">跑团对话</h2><span id="combat-badge" hidden></span><span class="thin-rule"></span><i class="head-icon" data-icon="feather"></i></div>
+        <div id="transcript" role="log" aria-label="跑团对话记录" tabindex="0"></div>
+        <div id="notice" role="status" hidden></div>
+        <form id="compose">
+          <label class="sr-only" for="input">对地下城主说</label>
+          <textarea id="input" rows="2" maxlength="6000" placeholder="描述你的行动，或直接和 DM 聊聊……" disabled></textarea>
+          <div class="composer-footer"><span class="shortcut">Enter 发送 · Shift + Enter 换行</span>
+            <button id="send" type="submit" disabled>发送<i data-icon="arrow"></i></button>
+          </div>
+        </form>
+      </section>
+      <aside class="overview" aria-label="冒险概览">
+        <section><div class="section-head"><h2>冒险队伍</h2><button class="inline-button" data-panel="party" aria-label="查看角色卡"><i data-icon="chevron"></i></button></div><div id="summary-party"></div></section>
+        <section><div class="section-head"><h2>冒险日志</h2><button class="inline-button" data-panel="journal" aria-label="查看完整冒险日志"><i data-icon="chevron"></i></button></div><div id="summary-journal"></div></section>
+      </aside>
+    </div>
+  </main>
+</div>
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <header class="dialog-head"><h2 id="sheet-title"></h2><button id="close-sheet" class="inline-button" aria-label="关闭面板"><i data-icon="close"></i></button></header>
+  <div id="sheet-body"></div>
+</dialog>
+<dialog id="reference-panel" aria-labelledby="reference-title">
+  <header class="dialog-head"><h2 id="reference-title">规则原文</h2><button type="button" id="close-reference" class="inline-button" aria-label="关闭原文">关闭</button></header>
+  <div id="reference-links"></div><div id="reference-body" aria-live="polite"></div>
+</dialog>
+
+</body>
+</html>

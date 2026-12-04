@@ -1,0 +1,253 @@
+{
+  "冻结清单": "D:\\aidm\\.aidm\\gear-growth-release-20261203-01\\inputs-before.json",
+  "样本库": "D:\\aidm\\.aidm\\feat-freeze-live-20261203-01\\场景-xm_h03xh\\game.sqlite3",
+  "夹具": "规则建卡的主角榆枝（战士3、勇士、2700 XP）及一级法师同伴荷叶。",
+  "聊天记录": [
+    {
+      "玩家": "战士升到4级，我用这次属性值提升选魔法学徒专长。",
+      "DM": "榆枝拟提升战士至 4 级，已指定「魔法学徒」。还需选择：专长选项 · 魔法学徒、该专长附带的选择。请告诉我你的选择。角色仍为原等级。",
+      "规则回执": [],
+      "来源": [
+        {
+          "id": "phb:r168-172",
+          "title": "玩家手册 · PDF 第 168 页 · 魔法学徒Magic Initiate",
+          "quote": "魔法学徒 Magic Initiate\n指定一个职业：吟游诗人、\n牧师、德鲁伊、\n术士、邪术师、\n法师。你从指定职业法术列表里习得两个戏法。\n此外，你从相同列表里选择习得一个 1 环法术。以该方式\n习得的法术只可以用其最低环法术位来施展，而以该方式施展\n后的该 1 环法术必须完成一次长休后，\n才能再次以该方式施展。\n这些法术的施法关键属性取决于你指定的职业：\n吟游诗人、\n术士、邪术师用魅力；牧师、德鲁伊用感知；法师用智力。"
+        }
+      ],
+      "用量": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "角色与场地": {
+        "职业等级": {
+          "战士": 3
+        },
+        "子职": {
+          "战士": "勇士"
+        },
+        "专长": [],
+        "专长选项": null,
+        "角色准备清单": [],
+        "分钟": 0,
+        "地点": "冒险启程前"
+      }
+    },
+    {
+      "玩家": "魔法学徒我选法师。两个戏法选光亮术和火焰箭，一环法术选魔法飞弹。",
+      "DM": "榆枝现在是角色 4 级，战士 4 级。已登记「魔法学徒」及选择：法师、光亮术、火焰箭、魔法飞弹。",
+      "规则回执": [
+        "榆枝达到角色4级，其中战士4级，生命上限36。"
+      ],
+      "来源": [
+        {
+          "id": "phb:r168-172",
+          "title": "玩家手册 · PDF 第 168 页 · 魔法学徒Magic Initiate",
+          "quote": "魔法学徒 Magic Initiate\n指定一个职业：吟游诗人、\n牧师、德鲁伊、\n术士、邪术师、\n法师。你从指定职业法术列表里习得两个戏法。\n此外，你从相同列表里选择习得一个 1 环法术。以该方式\n习得的法术只可以用其最低环法术位来施展，而以该方式施展\n后的该 1 环法术必须完成一次长休后，\n才能再次以该方式施展。\n这些法术的施法关键属性取决于你指定的职业：\n吟游诗人、\n术士、邪术师用魅力；牧师、德鲁伊用感知；法师用智力。"
+        }
+      ],
+      "用量": {
+        "calls": 1,
+        "input_tokens": 338,
+        "output_tokens": 33,
+        "api_ms": 798,
+        "cached_tokens": 128
+      },
+      "角色与场地": {
+        "职业等级": {
+          "战士": 4
+        },
+        "子职": {
+          "战士": "勇士"
+        },
+        "专长": [
+          "魔法学徒"
+        ],
+        "专长选项": {
+          "spell_class": "法师",
+          "spells": [
+            "光亮术",
+            "火焰箭",
+            "魔法飞弹"
+          ]
+        },
+        "角色准备清单": [],
+        "分钟": 0,
+        "地点": "冒险启程前"
+      }
+    }
+  ],
+  "首次进程": {
+    "PID": 15148,
+    "源码目录": "D:\\aidm",
+    "模块路径": [
+      "D:\\aidm\\app.py",
+      "D:\\aidm\\campaign.py",
+      "D:\\aidm\\rules.py",
+      "D:\\aidm\\rules_build.py",
+      "D:\\aidm\\growth_options.py",
+      "D:\\aidm\\growth_drafts.py",
+      "D:\\aidm\\growth_pending.py",
+      "D:\\aidm\\player_catalog.py",
+      "D:\\aidm\\deepseek.py",
+      "D:\\aidm\\static\\sheet.js",
+      "D:\\aidm\\static\\app.js",
+      "D:\\aidm\\static\\index.html"
+    ],
+    "SHA256": {
+      "app.py": "5e78e29b8ab9a64e13c2bf1c0ed3aed139c830087e62af55b586e5413827f341",
+      "campaign.py": "ea8768eb9b2be5b557402f41ca9e0ac836be2b10cd65b60418ea3e39aa7806c3",
+      "rules.py": "c4d1fd6b40f470ae230c9e984cbed3e5ed0b4688fd8ee5555d94e518dedc04b0",
+      "rules_build.py": "e0dbc0ae7c7f29be08b2dc4275a15206387e6ac71c28bf266e16597102f1bc04",
+      "growth_options.py": "3f1f2e8627e83b139a62f281df3de38de80d3060259d374967b633a20fbf97bc",
+      "growth_drafts.py": "ecabc6f92e9dcd275817ab48c45be1f6b22fafa0b865924ffed388eb562d4891",
+      "growth_pending.py": "f7dc4a7c769b6fc6337a3bd6f7912f9f257f51f27897f8c3a633331050c4f8a6",
+      "player_catalog.py": "ce73cdd3195f223b0b2ae706fce99277d49e87a92cb0f92c6b35557a5e3420aa",
+      "deepseek.py": "e11ec032226fe1429cb8890e48b0ee280ea237f7531e621b33f7ce6b2e34579d",
+      "static/sheet.js": "4f3ed67de2236d7d9aad0da61fcfa4b3ee7262bbee8ed25d813fddb0aecfff11",
+      "static/app.js": "6ff0d00621b598bcb15e65166725182b83e685b78c9417b506f1ae9da23e3714",
+      "static/index.html": "e04dec58a347c3abf7e8a38ea2c036ddac5c0f06b3fa0251e46bf73756e12021"
+    }
+  },
+  "基线": {
+    "职业等级": {
+      "战士": 3
+    },
+    "子职": {
+      "战士": "勇士"
+    },
+    "专长": [],
+    "专长选项": null,
+    "角色准备清单": [],
+    "分钟": 0,
+    "地点": "冒险启程前"
+  },
+  "经验": 2700,
+  "浏览器": "Chrome/158.0.8127.91",
+  "重启进程": {
+    "PID": 728,
+    "源码目录": "D:\\aidm",
+    "模块路径": [
+      "D:\\aidm\\app.py",
+      "D:\\aidm\\campaign.py",
+      "D:\\aidm\\rules.py",
+      "D:\\aidm\\rules_build.py",
+      "D:\\aidm\\growth_options.py",
+      "D:\\aidm\\growth_drafts.py",
+      "D:\\aidm\\growth_pending.py",
+      "D:\\aidm\\player_catalog.py",
+      "D:\\aidm\\deepseek.py",
+      "D:\\aidm\\static\\sheet.js",
+      "D:\\aidm\\static\\app.js",
+      "D:\\aidm\\static\\index.html"
+    ],
+    "SHA256": {
+      "app.py": "5e78e29b8ab9a64e13c2bf1c0ed3aed139c830087e62af55b586e5413827f341",
+      "campaign.py": "ea8768eb9b2be5b557402f41ca9e0ac836be2b10cd65b60418ea3e39aa7806c3",
+      "rules.py": "c4d1fd6b40f470ae230c9e984cbed3e5ed0b4688fd8ee5555d94e518dedc04b0",
+      "rules_build.py": "e0dbc0ae7c7f29be08b2dc4275a15206387e6ac71c28bf266e16597102f1bc04",
+      "growth_options.py": "3f1f2e8627e83b139a62f281df3de38de80d3060259d374967b633a20fbf97bc",
+      "growth_drafts.py": "ecabc6f92e9dcd275817ab48c45be1f6b22fafa0b865924ffed388eb562d4891",
+      "growth_pending.py": "f7dc4a7c769b6fc6337a3bd6f7912f9f257f51f27897f8c3a633331050c4f8a6",
+      "player_catalog.py": "ce73cdd3195f223b0b2ae706fce99277d49e87a92cb0f92c6b35557a5e3420aa",
+      "deepseek.py": "e11ec032226fe1429cb8890e48b0ee280ea237f7531e621b33f7ce6b2e34579d",
+      "static/sheet.js": "4f3ed67de2236d7d9aad0da61fcfa4b3ee7262bbee8ed25d813fddb0aecfff11",
+      "static/app.js": "6ff0d00621b598bcb15e65166725182b83e685b78c9417b506f1ae9da23e3714",
+      "static/index.html": "e04dec58a347c3abf7e8a38ea2c036ddac5c0f06b3fa0251e46bf73756e12021"
+    }
+  },
+  "重启保留已选目标": true,
+  "持久待选": {
+    "kind": "feat",
+    "class": "战士",
+    "level": 3,
+    "class_level": 3,
+    "choice": "魔法学徒",
+    "needs": [
+      "专长选项 · 魔法学徒",
+      "该专长附带的选择"
+    ]
+  },
+  "同伴未被改动": true,
+  "法师职业等级": 0,
+  "各职业存储的法术书": {
+    "战士": {
+      "spells": [],
+      "prepared": [],
+      "domain_spells": {}
+    }
+  },
+  "专长的法术来源记录": {
+    "光亮术": {
+      "rank": 0,
+      "ability": "int",
+      "source": "魔法学徒",
+      "resource": null,
+      "cast_rank": 0
+    },
+    "火焰箭": {
+      "rank": 0,
+      "ability": "int",
+      "source": "魔法学徒",
+      "resource": null,
+      "cast_rank": 0
+    },
+    "魔法飞弹": {
+      "rank": 1,
+      "ability": "int",
+      "source": "魔法学徒",
+      "resource": "魔法学徒·魔法飞弹",
+      "cast_rank": 1
+    }
+  },
+  "角色页": [
+    {
+      "视口": 1440,
+      "角色": "榆枝",
+      "法术面板3行": [
+        "光亮术\n戏法 · 魔法学徒 · 特性赋予\n随意施放",
+        "火焰箭\n戏法 · 魔法学徒 · 特性赋予\n手上没有空位完成法术姿势；先收起武器",
+        "魔法飞弹\n1 环 · 魔法学徒 · 特性赋予\n手上没有空位完成法术姿势；先收起武器"
+      ],
+      "成长面板可见摘要": "专长·魔法学徒\n专长施法职业\n法师\n习得法术\n光亮术、火焰箭、魔法飞弹"
+    },
+    {
+      "视口": 390,
+      "角色": "榆枝",
+      "法术面板3行": [
+        "光亮术\n戏法 · 魔法学徒 · 特性赋予\n随意施放",
+        "火焰箭\n戏法 · 魔法学徒 · 特性赋予\n手上没有空位完成法术姿势；先收起武器",
+        "魔法飞弹\n1 环 · 魔法学徒 · 特性赋予\n手上没有空位完成法术姿势；先收起武器"
+      ],
+      "成长面板可见摘要": "专长·魔法学徒\n专长施法职业\n法师\n习得法术\n光亮术、火焰箭、魔法飞弹"
+    }
+  ],
+  "打开面板前后数据相同": true,
+  "最终": {
+    "职业等级": {
+      "战士": 4
+    },
+    "子职": {
+      "战士": "勇士"
+    },
+    "专长": [
+      "魔法学徒"
+    ],
+    "专长选项": {
+      "spell_class": "法师",
+      "spells": [
+        "光亮术",
+        "火焰箭",
+        "魔法飞弹"
+      ]
+    },
+    "角色准备清单": [],
+    "分钟": 0,
+    "地点": "冒险启程前"
+  },
+  "总模型调用": 1,
+  "结论": "通过",
+  "法术归属说明": "战士并未取得法师职业等级；魔法学徒所选职业为法师。两种戏法及一环魔法飞弹由该专长授予，角色的职业法术书与职业准备清单均没有这三项。施法条件另列在每项旁。"
+}

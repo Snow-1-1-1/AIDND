@@ -1,0 +1,102 @@
+{
+  "来源档": ".aidm\\lookout-play-645cff5752\\campaign.sqlite3",
+  "独立存档": ".aidm\\still-final-d8a643184\\campaign.sqlite3",
+  "旧回复记录": "审计/原地观察真实复核.json",
+  "回合": [
+    {
+      "action": "fc0167a7-6cff-4a2f-b5c7-79e3d8902dc4",
+      "text": "我捡一片落下的枯叶，轻轻放到溪面，看看它是往洞外漂，还是往洞里漂。我站在原处，不涉水。",
+      "reply": {
+        "role": "assistant",
+        "text": "你仍站在洞口溪边，没有挪动位置。枯叶已经漂向下游，溪水确实是从洞里流出来的。东侧灌木里那个持弓的轮廓还在原处，枝叶遮着，看不出有没有在动。\n\n洞口黑沉沉的，只有靠近门口的一小段溪面映着外面的天光。往里去，水声和暗影混在一起，看不清深处。",
+        "rolls": [],
+        "sources": [],
+        "evidence": [],
+        "action_id": "fc0167a7-6cff-4a2f-b5c7-79e3d8902dc4",
+        "witnessed_for": {
+          "hero": "3db024b81d15427186f0a9b7f2947c20"
+        },
+        "stats": {
+          "calls": 4,
+          "input_tokens": 18693,
+          "output_tokens": 690,
+          "api_ms": 7379,
+          "cached_tokens": 8320
+        }
+      },
+      "before": {
+        "location": "克拉摩窝点 · 洞口",
+        "minutes": 4912.3,
+        "hp": 11,
+        "xp": 225
+      },
+      "after": {
+        "location": "克拉摩窝点 · 洞口",
+        "minutes": 4912.3,
+        "hp": 11,
+        "xp": 225
+      },
+      "stats": {
+        "calls": 4,
+        "input_tokens": 18693,
+        "output_tokens": 690,
+        "api_ms": 7379,
+        "cached_tokens": 8320
+      },
+      "stages": [
+        {
+          "stage": "分流与检索词",
+          "ms": 1082,
+          "input": 741,
+          "output": 43,
+          "cached": 512,
+          "ok": 1
+        },
+        {
+          "stage": "规则裁定",
+          "ms": 2015,
+          "input": 6342,
+          "output": 163,
+          "cached": 896,
+          "ok": 1
+        },
+        {
+          "stage": "场景与记忆",
+          "ms": 2481,
+          "input": 5637,
+          "output": 252,
+          "cached": 1280,
+          "ok": 1
+        },
+        {
+          "stage": "场景与记忆",
+          "ms": 1801,
+          "input": 5973,
+          "output": 232,
+          "cached": 5632,
+          "ok": 1
+        }
+      ],
+      "requests": [
+        {
+          "stage": "分流与检索词",
+          "correction": ""
+        },
+        {
+          "stage": "规则裁定",
+          "correction": ""
+        },
+        {
+          "stage": "场景与记忆",
+          "correction": ""
+        },
+        {
+          "stage": "场景与记忆",
+          "correction": "玩家指定了观察位置，本轮没有实际位移。请删除代主角“退回洞外”的动作。只写从原位能做、能察觉的事；若手够不到，说明距离或请玩家选择是否投掷。"
+        }
+      ],
+      "wall_ms": 8390,
+      "error": ""
+    }
+  ]
+}

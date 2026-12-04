@@ -1,0 +1,139 @@
+{
+  "独立存档": ".aidm\\explicit-live-b9e5b88d6\\game.sqlite3",
+  "状态来源": "新建独立角色蓝砾、乐师林柯与免费练习。首次练习和准许重试通过本地引擎的真实检定与 social_request 结算；最后一轮通过正常聊天及真实 DeepSeek。",
+  "原掷骰": [
+    {
+      "text": "蓝砾 听音复述三段音节：d20 [3] -1 = 2，目标 12，失败",
+      "faces": [
+        3
+      ],
+      "hidden": false,
+      "total": 2,
+      "modifier": -1,
+      "extra": [],
+      "dc": 12,
+      "success": false,
+      "advantage": 0,
+      "check_actor": "hero",
+      "check_reason": "听音复述三段音节"
+    }
+  ],
+  "原请求": {
+    "actor": "587ebbb75be345f09c6d95fad64be3fe",
+    "request": "让我现在再试一遍听音复述",
+    "risk": "无",
+    "approach": "我想调整记忆节奏，请老师准我再听一次练习曲",
+    "skill": "游说",
+    "attitude": "友善",
+    "total": null,
+    "dc": 0,
+    "reaction": 0,
+    "accepted": true,
+    "minute": 0,
+    "source": "dmg:r180-1702"
+  },
+  "本轮输入": "我接受林柯刚刚同意的机会，现在再试一遍听音复述。我先在心里按节奏把短音分组，听完一组再复述。让骰子决定是否过关，然后让林柯评这次练习；今天只练习，不收费、不上课。",
+  "本轮id": "eff21977-1646-4abb-8ed0-7b4e471aef78",
+  "stage": "done",
+  "本轮掷骰": [
+    {
+      "text": "蓝砾 按节奏分组后复述林柯弹奏的三段音节：d20 [7] +1 = 8，目标 12，失败",
+      "faces": [
+        7
+      ],
+      "hidden": false,
+      "total": 8,
+      "modifier": 1,
+      "extra": [],
+      "dc": 12,
+      "success": false,
+      "advantage": 0,
+      "check_actor": "hero",
+      "check_reason": "按节奏分组后复述林柯弹奏的三段音节"
+    }
+  ],
+  "本轮回复": {
+    "role": "assistant",
+    "text": "听错音节会在老师面前出丑，但无实际伤害\n\n林柯把三根弦依次拨响，短音、长音、短音，像在木桌上敲出一句短短的暗号。蓝砾在心里把音节切成两两一组，跟着默念，可复述到第二段时，中间那个长音被拉成了两个短音，第三段又漏掉一个尾音。林柯没有立刻说话，只把拨片在指间转了半圈。\n\n“分组这个法子是对的，”他终于开口，语气不重，“但你分得太细，耳朵忙着数拍子，反而把音本身丢了。今天只练到这里，不收钱，也不算上课。”他把琴弦按住，示意蓝砾可以再听一遍，也可以先说说自己刚才听到的是什么。",
+    "rolls": [
+      "蓝砾 按节奏分组后复述林柯弹奏的三段音节：d20 [7] +1 = 8，目标 12，失败"
+    ],
+    "sources": [
+      "玩家手册 · PDF 第 174 页 · 第 7 章：属性值应用 Using Ability Scores · 属性检定 Ability Checks",
+      "玩家手册 · PDF 第 174 页 · 属性检定Ability Checks"
+    ],
+    "evidence": [
+      {
+        "id": "phb:p174-s1:1",
+        "title": "玩家手册 · PDF 第 174 页 · 第 7 章：属性值应用 Using Ability Scores · 属性检定 Ability Checks",
+        "quote": "当角色或怪物试图执行一个动作（非攻击动作）时，如果 DM 认为其结果有可能失败，则需要进行属性检定。即让未知的未来交由掷骰决定。"
+      },
+      {
+        "id": "phb:r174-218",
+        "title": "玩家手册 · PDF 第 174 页 · 属性检定Ability Checks",
+        "quote": "每当需要进行属性检定时，DM 会先选定一项适合当前状况的属性，再确定该事件的难度，即事件的难度等级（DC）。"
+      }
+    ],
+    "action_id": "eff21977-1646-4abb-8ed0-7b4e471aef78",
+    "witnessed_for": {
+      "hero": "587ebbb75be345f09c6d95fad64be3fe"
+    },
+    "stats": {
+      "calls": 4,
+      "input_tokens": 9354,
+      "output_tokens": 691,
+      "api_ms": 7686,
+      "cached_tokens": 2688
+    }
+  },
+  "耗时毫秒": 8656,
+  "统计": {
+    "calls": 4,
+    "input_tokens": 9354,
+    "output_tokens": 691,
+    "api_ms": 7686,
+    "cached_tokens": 2688
+  },
+  "阶段": [
+    {
+      "stage": "分流与检索词",
+      "input": 804,
+      "output": 65,
+      "ms": 978,
+      "cached": 128,
+      "ok": 1
+    },
+    {
+      "stage": "规则裁定",
+      "input": 4231,
+      "output": 202,
+      "ms": 2577,
+      "cached": 1024,
+      "ok": 1
+    },
+    {
+      "stage": "场景与记忆",
+      "input": 3398,
+      "output": 415,
+      "ms": 3277,
+      "cached": 1408,
+      "ok": 1
+    },
+    {
+      "stage": "结算复核",
+      "input": 921,
+      "output": 9,
+      "ms": 854,
+      "cached": 128,
+      "ok": 1
+    }
+  ],
+  "error": "",
+  "训练报价": [],
+  "语言": [
+    "通用语",
+    "矮人语",
+    "精灵语",
+    "巨人语"
+  ]
+}

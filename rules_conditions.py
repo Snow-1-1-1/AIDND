@@ -1,0 +1,441 @@
+"""Player's Handbook Appendix A (local pages 290–292), plus prone movement on p.190."""
+import re
+from functools import lru_cache
+from collections import Counter
+
+import rules as r
+
+
+PAGES = {**dict.fromkeys("目盲 魅惑 耳聋 恐慌 擒抱 失能".split(),290),
+         **dict.fromkeys("隐形 麻痹 石化 力竭".split(),291),
+         **dict.fromkeys("中毒 倒地 束缚 震慑 昏迷".split(),292)}
+INCAPACITATED = {"失能","麻痹","震慑","石化","昏迷"}
+NO_MOVE = {"麻痹","震慑","石化","昏迷","擒抱","束缚","加速倦怠"}
+EXHAUSTION = ["属性检定劣势","速度减半","攻击与豁免劣势","生命值上限减半","速度降为 0","死亡"]
+SCHEMA = """PHB附录A状态通过有出处的 ruling.kind:condition/clear 或定时 effect 施加；name 用书名，力竭可传 levels（增减量），恐慌/魅惑/擒抱传 origin（实际来源生物id），同源清除传 origin，擒抱可传 reach。中毒或疾病的特殊持续效果用 ailment:poison/disease。基于视觉/听觉的检定传 sense:sight/hearing；与特定目标社交传 target 和 social:true；确实看不见的恐慌源才列入 unseen_origins。cast 如条文明示要看见目标传 requires_sight:true，特殊敌对效果传 harmful:true。倒地的角色 stand 起立，move.difficult 表示困难地形；有依据的强制位移用 ruling.kind:displacement,target,feet。pickup.item 拾取当地的掉落物，quantity 是要拾取的实际件数，默认一件。长休只有确实进食且饮水才用 meals:{hero:{food:'口粮',water:'确已装水的容器',food_lb:1,water_gal:1,hot:false}}。
+已从现场确认战线上的狭窄空间时，在move附 passage:{start,end,size}，起止为战线坐标，size为能正常通过的最大体型名；登记后沿用，两端视为通道外。不要把玩家猜测当成现场尺寸。
+"""
+
+
+def rest_meal(state,key,op,out):
+    r.rules_supplies.rest_recovery(state,key,out)
+
+
+@lru_cache(maxsize=512)
+def printed_blindsight(source):
+    import library
+    ref=library.statblock_id(source)
+    body=(library.read(ref) or {}).get("text","") if ref else ""
+    match=re.search(r"\*\*感官\*\*[^\n]*?盲视\s*(\d+)\s*尺",body)
+    return (int(match[1]) if match else 0, "***回声定位." in body)
+
+
+def blindsight(card,conditions):
+    reach=card.get("blindsight")
+    echo="回声定位" in card.get("traits",[])
+    if reach is None and card.get("species"):
+        reach,printed_echo=printed_blindsight(card.get("source",""))
+        echo=echo or printed_echo
+    return 0 if echo and "耳聋" in conditions else (reach or 0)
+
+
+def sees_unit(state,observer,target,distance):
+    import rules as r
+    viewer=r.actor(state,observer)
+    unit=r.actor(state,target)
+    vision=all_names(viewer)
+    hidden=all_names(unit)
+    blind=blindsight(viewer,vision)
+    by_sense=any(n and distance<=n for n in (blind,r.images.truesight(viewer)))
+    unseen=hidden&{"隐形","隐形术","高等隐形术"} and not (by_sense or "妖火" in hidden or vision&{"识破隐形","识破隐形术","真实目光"})
+    return bool(not unit.get("concealed") and not unseen and ("目盲" not in vision or blind and distance<=blind)
+                and not r.exploration_magic.dark_line(state,observer,target))
+
+
+def all_names(c):
+    result = set(c.get("conditions",[]))
+    if c.get("familiar_senses"):result.update(("目盲","耳聋"))
+    result.update(e["name"] for e in c.get("effects",[]) if "suspended_left" not in e)
+    result.update(e["name"] for e in c.get("condition_sources",[]))
+    if c.get("status") in {"dying","stable"}:result.add("昏迷")
+    if "石化" in result: result.discard("中毒")
+    if any(fx.get("heroism") for fx in c.get("effects",[])):result.discard("恐慌")
+    if result & INCAPACITATED:result.add("失能")
+    return result
+
+
+def fatigue(c):
+    explicit=c.get("exhaustion")
+    if explicit is not None:return explicit
+    for name in c.get("conditions",[]):
+        m=re.fullmatch(r"力竭(?:[（( ]?(\d)[级层]?[）) ]?)?",name)
+        if m:return min(6,int(m[1] or 1))
+    return 0
+
+
+def change_fatigue(state,key,change,out,killer=None):
+    c=r.actor(state,key);old=fatigue(c)
+    if change<0:change=max(change,min(0,c.get("nutrition",{}).get("locked",0)-old))
+    old_speed=r.effects.speed(c)
+    c["exhaustion"]=new=max(0,min(6,old+change))
+    c["conditions"]=[n for n in c.get("conditions",[]) if not n.startswith("力竭")]
+    if new>=4 and old<4:
+        c["unexhausted_max_hp"]=c["max_hp"]
+        c["max_hp"]//=2;c["hp"]=min(c["hp"],c["max_hp"])
+    elif old>=4 and new<4:
+        c["max_hp"]=c.pop("unexhausted_max_hp",c["max_hp"]*2)
+    if new==6 and c["status"]!="dead":
+        c.update(hp=0,status="dead",died_at=state["minutes"])
+        drop_held(state,key,out)
+        r.effects.stop_concentration(state,key,out)
+        if key in state["enemies"] and killer in state["party"]:r.award_xp(state,c,out,killer)
+    budget=state["combat"].get("budgets",{}).get(key)
+    if budget:budget["feet"]=max(0,budget["feet"]+r.effects.speed(c)-old_speed)
+    out.append(f"{c['name']}力竭 {old} → {new} 级。"+("角色死亡。" if new==6 else ""))
+
+
+def drop_held(state,key,out):
+    c=r.actor(state,key)
+    if "倒地" not in c.setdefault("conditions",[]):c["conditions"].append("倒地")
+    if "hands" not in c:return
+    linked=r.weapon_bond.grips(state,c) if state.get("bond_weapons") else {}
+    bonded={}
+    dropped=Counter()
+    for slot,name in c["hands"].items():
+        if not name or c.get("shield") and r.enchanted(name,{"盾牌","木盾"})[0]:continue
+        if c["inventory"].get(name,0)>0:
+            c["inventory"][name]-=1
+            if not c["inventory"][name]: del c["inventory"][name]
+            dropped[name]+=1
+            if slot in linked:bonded.setdefault(name,[]).append(linked[slot])
+        c["hands"][slot]=""
+    loc=state.get("scene_location","")
+    if c.get("travel_separated") and c.get("travel_location"):loc=c["travel_location"]
+    elif c.get("location"):loc=c["location"]
+    pos=(r.sleep_magic.position(state,key) if loc==state.get("scene_location","")
+         else state.get("scene_positions",{}).get(loc,{}).get(key))
+    r.shillelagh.sync(c)
+    for item,n in dropped.items():
+        ids=bonded.get(item,[])
+        portions=[(1,[i]) for i in ids]+([(n-len(ids),[])] if n>len(ids) else [])
+        for count,tag in portions:
+            packed=c.get("hand_packs",{}).pop(item,{}) if n==1 and not c["inventory"].get(item) else {}
+            row={**packed,"item":item,"quantity":count,"location":loc,"position":pos,"owner":c["name"]}
+            state.setdefault("ground_items",[]).append(row);r.exploration_magic.dropped(state,key,item,row)
+            if tag:r.weapon_bond.dropped(state,c,row,tag)
+        r.divination.transfer(state,c["id"],loc,item)
+        c.setdefault("inventory_history",[]).append({"item":item,"quantity":-n,"source":"失手掉落"+(" · "+loc if loc else "")})
+        out.append(f"{c['name']}失手，{item} × {n} 落在脚边。")
+    r.recalc_ac(c)
+
+
+class PickupShortfall(ValueError):
+    def __init__(self,item,available):
+        self.available=available
+        super().__init__(f"没有足够的{item}。当前地点伸手可及的数量为 {available}。")
+
+
+def pickup(state,key,op,out):
+    c=r.actor(state,key);item=op.get("item");loc=state.get("scene_location","")
+    r.require(c["status"]=="alive" and not all_names(c)&INCAPACITATED,"失能时不能拾取")
+    r.require(r.sleep_magic.present(state,c),"拾取者需要在物品所在的当前地点")
+    combat=state["combat"];pos=r.sleep_magic.position(state,key)
+    wanted=op.get("quantity",1)
+    reachable=[]
+    for row in state.get("ground_items",[]):
+        if row["item"]!=item or row["location"]!=loc or not row["quantity"]:continue
+        if op.get("light_object") and op["light_object"]!=row.get("light_object"):continue
+        if row.get("position") is not None or item==r.goodberry.ITEM:
+            distance=r.exploration_magic.known_distance(pos,row.get("position"))
+            if distance is None or distance>5:continue
+        reachable.append(row)
+    available=sum(row["quantity"] for row in reachable)
+    if wanted=="all":
+        if not available:raise PickupShortfall(item,0)
+        wanted=available
+    r.require(type(wanted) is int and wanted>0,"拾取数量须为正整数。")
+    if wanted>available:raise PickupShortfall(item,available)
+    remaining=wanted
+    for row in reachable:
+        count=min(row["quantity"],remaining)
+        if combat.get("active"):
+            r.require(combat["order"][combat["index"]]==key,"只能在本人回合拾取")
+            budget=r.turn_budget(state,key)
+            for _ in range(count):
+                if budget.get("drawn"):r.spend(state,key,"action")
+                budget["drawn"]=True
+        if item==r.goodberry.ITEM:r.goodberry.put(c,r.goodberry.take(row,count))
+        row["quantity"]-=count
+        c["inventory"][item]=c["inventory"].get(item,0)+count
+        if any(field in row for field in ("container","contents","liquid","locked","opened","armed","lock_dc","trap_dc")):
+            r.mage_hand.collected(c,row)
+        if row.get("bond_ids"):r.weapon_bond.picked(state,c,row)
+        r.exploration_magic.collected(state,key,row)
+        r.divination.transfer(state,loc,c["id"],item)
+        remaining-=count
+        if not remaining:break
+    c.setdefault("inventory_history",[]).append({"item":item,"quantity":wanted,"source":"从地面拾回"+(" · "+loc if loc else "")})
+    state["ground_items"]=[d for d in state["ground_items"] if d["quantity"]]
+    amount=f" × {wanted}" if wanted>1 else ""
+    out.append(f"{c['name']}从地面拾回{item}{amount}。")
+
+
+def origins(c,name):
+    if name=="恐慌" and r.vigor.empowered(c):return []
+    return [e for e in [*c.get("condition_sources",[]),*c.get("effects",[])] if e.get("name")==name and e.get("caster_id")]
+
+
+def ward_against(state,target,origin):
+    wards={fx["ward_type"] for fx in r.actor(state,target).get("effects",[])
+           if fx.get("name")=="防护善恶" and fx.get("ward_type")}
+    if not wards or not origin:return False
+    attacker=r.actor(state,origin)
+    creature=r.spell_hits.current_creature_type(attacker)
+    canonical={"亡灵":"不死生物","异形":"异怪","天界":"天界生物","元素":"元素生物","精类":"精类生物","妖精":"精类生物"}
+    return canonical.get(creature,creature) in wards
+
+
+def apply_condition(state,t,name,op,out):
+    c=r.actor(state,t)
+    ailment=op.get("ailment")
+    category={"poison":"中毒","disease":"疾病"}.get(ailment)
+    if r.spell_hits.immunity(c,name) or category and r.spell_hits.immunity(c,category):
+        reason="因百病不侵（玩家手册第79页）" if r.spell_hits.purity_of_body(c,category or name) else ""
+        out.append(f"{c['name']}{reason}免疫{name}。");return
+    if name=="力竭":
+        change_fatigue(state,t,r.integer(op.get("levels",1),1,6,"力竭等级"),out,op.get("actor","hero"));return
+    if "石化" in all_names(c) and (name in {"中毒","疾病"} or op.get("ailment") in {"poison","disease"}):
+        out.append(f"{c['name']}处于石化，对新施加的毒素和疾病免疫。");return
+    prior=all_names(c)
+    origin=op.get("origin") or (op.get("actor","hero") if name in {"擒抱","恐慌","魅惑","附身"} else None)
+    if name in {"魅惑","恐慌","附身"} and ward_against(state,t,origin):
+        out.append(f"{c['name']}受到防护善恶保护，免受这次{name}。");return
+    if "minutes" in op:
+        fx={"name":name,"source":op.get("source",""),"until":state["minutes"]+r.integer(op["minutes"],1,525600,"持续分钟")}
+        if origin:r.actor(state,origin);fx["caster_id"]=origin
+        if name=="擒抱":fx["reach"]=r.integer(op.get("reach",5),0,1000,"擒抱触及")
+        if op.get("ailment") in {"poison","disease"}:fx["ailment"]=op["ailment"]
+        c.setdefault("effects",[]).append(fx)
+    elif origin:
+        r.actor(state,origin)
+        entry={"name":name,"caster_id":origin,"source":op.get("source",""),"reach":r.integer(op.get("reach",5),0,1000,"接触范围")}
+        if category:entry["ailment"]=ailment
+        if entry not in c.setdefault("condition_sources",[]):c["condition_sources"].append(entry)
+    elif category and (op.get("source") or name not in {"中毒","疾病"}):
+        entry={"name":name,"source":op.get("source",""),"ailment":ailment}
+        if entry not in c.setdefault("condition_sources",[]):c["condition_sources"].append(entry)
+    elif name not in c["conditions"]:c["conditions"].append(name)
+    if name=="昏迷" and "昏迷" not in prior:drop_held(state,t,out)
+    if name in INCAPACITATED:r.effects.stop_concentration(state,t,out)
+    sync_ailments(c,state["minutes"])
+    release_grapples(state)
+
+
+def clear(state,t,name,op,out):
+    if name=="力竭":
+        change_fatigue(state,t,-r.integer(op.get("levels",1),1,6,"力竭等级"),out);return
+    c=r.actor(state,t);origin=op.get("origin")
+    if not origin:c["conditions"]=[n for n in c.get("conditions",[]) if n!=name]
+    match=lambda fx:fx["name"]==name and (not origin or fx.get("caster_id")==origin)
+    c["condition_sources"]=[fx for fx in c.get("condition_sources",[]) if not match(fx)]
+    if any(match(fx) for fx in c.get("effects",[])):r.effects.remove(state,t,match)
+    sync_ailments(c,state["minutes"])
+
+
+def remove_ailments(state,target,selections):
+    """Remove the specific diseases or poisons paid for by Lay on Hands."""
+    c=r.actor(state,target)
+    selected=set()
+    for choice in selections:
+        choice={"name":choice} if isinstance(choice,str) else choice
+        r.require(isinstance(choice,dict) and isinstance(choice.get("name"),str),"请指明要治愈的毒素或疾病。")
+        found=[]
+        for field in ("conditions","condition_sources","effects"):
+            for i,value in enumerate(c.get(field,[])):
+                row={"name":value} if isinstance(value,str) else value
+                if row["name"]!=choice["name"]:continue
+                if row["name"] not in {"中毒","疾病"} and row.get("ailment") not in {"poison","disease"}:continue
+                if any(choice.get(k) and choice[k]!=row.get(mapped) for k,mapped in (("source","source"),("origin","caster_id"))):continue
+                found.append((field,i))
+        r.require(len(found)==1,"该病症未登记或有多个来源，请用当前病症名称和来源指定其中一种。")
+        r.require(found[0] not in selected,"一次圣疗不能为同一病症重复付费。")
+        selected.add(found[0])
+    for field in ("conditions","condition_sources","effects"):
+        if field in c:c[field]=[v for i,v in enumerate(c[field]) if (field,i) not in selected]
+    sync_ailments(c,state["minutes"])
+
+
+def sync_ailments(c,now):
+    petrified="石化" in all_names(c)
+    for fx in c.get("effects",[]):
+        if fx["name"] not in {"疾病","中毒"} and fx.get("ailment") not in {"poison","disease"}:continue
+        if petrified:fx.setdefault("suspended_left",max(0,fx["until"]-now))
+        elif "suspended_left" in fx:fx["until"]=now+fx.pop("suspended_left")
+
+
+def release_grapples(state):
+    units=r.effects.all_units(state)
+    positions=state["combat"].get("positions",{}) if state["combat"].get("active") else {}
+    for target,c in units.items():
+        for e in origins(c,"擒抱"):
+            key=e["caster_id"];owner=units.get(key)
+            outside=key in positions and target in positions and r.distance(state,key,target)>e.get("reach",5)
+            if outside or not owner or owner.get("status")!="alive" or all_names(owner)&INCAPACITATED:
+                clear(state,target,"擒抱",{"origin":key},[])
+
+
+def fears(state,key,hidden):
+    c=r.actor(state,key)
+    for fx in origins(c,"恐慌"):
+        source=fx["caster_id"]
+        if source in hidden or (all_names(c)&{"目盲","石化","昏迷"}):continue
+        owner=r.effects.all_units(state).get(source)
+        if owner and not ({"隐形","隐形术","高等隐形术"}&all_names(owner) and "妖火" not in all_names(owner)) and owner.get("status")!="escaped":yield source
+
+
+def check_context(state,key,target,req):
+    if req.get("via_familiar"):key=r.familiars.sensory_actor(state,key,req)
+    c=r.actor(state,key);ns=all_names(c)
+    sense=req.get("sense")
+    if sense in {"sight","视觉"} and "目盲" in ns:return "检定必须视物，角色目盲"
+    if sense in {"sight","视觉"} and r.exploration_magic.dark_line(state,key,target,point=None if target else req.get("point")):return "魔法黑暗阻隔了所需视线"
+    if sense in {"sight","视觉"} and r.exploration_magic.dancing._cave_light(state,key,target,req.get("point"))=="黑暗":
+        return "所观察的位置没有光照，超出角色能在黑暗中视物的范围"
+    if sense in {"hearing","听觉"} and "耳聋" in ns:return "检定必须听音，角色耳聋"
+    if sense in {"hearing","听觉"} and not r.silence.sound_reaches(state,target,key,point=req.get("point")):
+        return "听觉检定所需的声音受沉默术阻断"
+    if sense and ns&{"石化","昏迷"}:return "角色无法感知周围"
+    return ""
+
+
+def check_hostility(state,key,targets):
+    prohibited={e["caster_id"] for e in origins(r.actor(state,key),"魅惑")}
+    r.require(not prohibited.intersection(targets),"被魅惑者不能攻击魅惑者或将其作为伤害效果的目标")
+
+
+def critical_near(state,a,b):
+    return r.distance(state,a,b)<=5 and bool(all_names(r.actor(state,b))&{"昏迷","麻痹"})
+
+
+def stand(state,key,out):
+    c=r.actor(state,key)
+    r.require("倒地" in all_names(c),"当前没有倒地")
+    speed=r.effects.speed(c);r.require(speed>0,"速度为零时不能起立")
+    if state["combat"].get("active"):
+        b=r.turn_budget(state,key)
+        r.require(r.beasts.on_turn(state,key),"只可在本人回合起立")
+        cost=5 if "运动员" in c.get("feats",[]) else speed//2
+        r.require(b["feet"]>=cost,"剩余移动不足以起立");b["feet"]-=cost
+    clear(state,key,"倒地",{},out)
+    out.append(f"{c['name']}起立。")
+
+
+def passage_cost(state,key,start,end):
+    cost=0
+    for passage in state["combat"].get("passages",[]):
+        length=min(max(start,end),passage["end"])-max(min(start,end),passage["start"])
+        if length<=0:continue
+        difference=r.feat_support.size(r.actor(state,key))-r.feat_support.SIZE.index(passage["size"])
+        r.require(difference<=1,"通道比该生物可挤过的空间还小")
+        if difference==1:cost+=length
+    return cost
+
+
+def squeezing(state,key):
+    combat=state["combat"]
+    position=combat.get("positions",{}).get(key)
+    return combat.get("active") and position is not None and any(
+        p["start"]<position<p["end"] and r.feat_support.size(r.actor(state,key))==r.feat_support.SIZE.index(p["size"])+1
+        for p in combat.get("passages",[]))
+
+
+def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
+    combat=state["combat"];c=r.actor(state,key)
+    r.require(combat.get("active") and key in combat["positions"],"位移需要有效战场位置")
+    budget=r.turn_budget(state,key);current=combat["positions"][key]
+    feet=r.integer(op.get("feet"),-10000,10000,"位移尺数")
+    if "passage" in op:
+        p=op["passage"]
+        r.require(isinstance(p,dict) and p.get("size") in r.feat_support.SIZE,"请指定通道可容纳的体型")
+        start=r.integer(p.get("start"),-10000,10000,"通道起点")
+        end=r.integer(p.get("end"),start+1,10000,"通道终点")
+        passage={"start":start,"end":end,"size":p["size"]}
+        known=combat.setdefault("passages",[])
+        if passage not in known:
+            r.require(all(start>=other["end"] or end<=other["start"] for other in known),"通道范围和已有记录重叠")
+            known.append(passage)
+    if combat.get("kennel"):
+        import adventure_kennel
+        feet=adventure_kennel.combat_move(state,key,current+feet,forced or up_to)-current
+    if not forced:
+        if r.familiars.own(state,key):c["moving_by"]=op.get("mode","walk")
+        r.require(not r.feat_support.active_mount(state,c),"骑乘时须移动坐骑或先下马")
+        r.require(c["status"]=="alive" and (reaction or r.beasts.on_turn(state,key)) and r.effects.speed(c)>0,"当前不能自主移动")
+        r.require(all((combat["positions"][s]-current)*feet<=0 for s in
+                      (fx["caster_id"] for fx in origins(c,"恐慌")) if s in combat["positions"]),"不能主动靠近恐慌的源头")
+        r.require(not budget.get("sentinel_stop"),"哨兵命中使本回合速度为零")
+        extra_terrain=bool(op.get("difficult")) and not ("灵活移动" in c.get("feats",[]) and budget.get("dashed"))
+        step_cost=1+int("倒地" in all_names(c))+int(extra_terrain)
+        if op.get("mode") in ("climb","攀爬") and key in state["party"] and not r.forms.active(c):
+            free_climb=r.mobility.second_story(c) or "运动员" in c.get("feats",[]) or "蛛行术" in all_names(c)
+            step_cost+=int(not free_climb)
+        if op.get("mode") in ("swim","游泳") and key in state["party"] and not r.forms.active(c):
+            step_cost+=int("水生适应" not in all_names(c))
+        def cost(end,start=current):
+            extra=0
+            if combat.get("lookout") and not extra_terrain and not ("灵活移动" in c.get("feats",[]) and budget.get("dashed")):
+                import adventure_lookout
+                extra=adventure_lookout.extra_feet(state,key,start,end,op.get("mode"))
+            if not extra_terrain and not ("灵活移动" in c.get("feats",[]) and budget.get("dashed")):
+                if extra:
+                    bounds=combat["lookout"]
+                    other=[(max(min(start,end),bounds["near"]),min(max(start,end),bounds["far"]))]
+                else:other=[]
+                other.extend(r.blade_wall_terrain(state,key,start,end))
+                extra=r.web.difficult(state,key,start,end,other)
+            return abs(end-start)*step_cost+extra+passage_cost(state,key,start,end)
+        if up_to:
+            direction=1 if feet>0 else -1
+            for step in range(1,abs(feet)+1):
+                try:affordable=cost(current+direction*step)<=budget["feet"]
+                except ValueError:affordable=False
+                if not affordable:
+                    feet=direction*(step-1)
+                    break
+        r.require(cost(current+feet)<=budget["feet"],"剩余移动距离不足")
+        endpoint,spent=r.walk_past_blades(state,key,current,current+feet,out,cost)
+        feet=endpoint-current
+        budget=r.turn_budget(state,key)
+        own_turn=combat["order"][combat["index"]]==key
+        if own_turn and budget.get("supreme_sneak"):
+            r.require(budget["distance_moved"]+abs(feet)<=r.effects.speed(c)//2,"本回合已使用极效潜行，总移动距离不能超过速度的一半。")
+        if own_turn and "distance_moved" in budget:budget["distance_moved"]+=abs(feet)
+        budget["feet"]=max(0,budget["feet"]-spent)
+        previous=budget.get("last_move",0)
+        budget["last_move"]=previous+feet if previous*feet>0 else feet
+        if feet and op.get("mode","walk")=="walk" and "倒地" not in all_names(c):
+            prior=budget.get("jump_approach",0)
+            budget["jump_approach"]=prior+feet if prior*feet>0 else feet
+        else:
+            budget.pop("jump_approach",None)
+    elif budget:
+        budget.pop("last_move",None)
+        budget.pop("jump_approach",None)
+    if forced:
+        passage_cost(state,key,current,current+feet)
+        r.web.walk(state,key,current,current+feet,out,True)
+    state["combat"]["positions"][key]=current+feet
+    if forced:r.blade_wall_trigger(state,key,out,travel=(current,current+feet))
+    rider=r.feat_support.rider_of(state,key)
+    if rider:
+        rider_key=next(k for k,v in state["party"].items() if v is rider)
+        if forced:
+            ok,_=r.d20(state,out,"受迫移动坐骑上的骑手",r.save_bonus(state,rider_key,"dex"),10,actor_key=rider_key,save_ability="dex")
+            if not ok:
+                rider.pop("mounted_on",None);r.actor(state,key).pop("mount_rider",None)
+                apply_condition(state,rider_key,"倒地",{},out)
+        r.web.walk(state,rider_key,current,current+feet,out,True)
+        state["combat"]["positions"][rider_key]=current+feet
+        r.blade_wall_trigger(state,rider_key,out,travel=(current,current+feet))
+    release_grapples(state)
+    out.append(f"{c['name']}{'被移动' if forced else '移动'}{abs(feet)}尺。")

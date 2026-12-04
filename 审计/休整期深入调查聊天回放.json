@@ -1,0 +1,137 @@
+[
+  {
+    "turn": "5589a79a-6290-4b97-9a09-13e02e2ef323",
+    "request": "我今天花四小时查阅旧桥维修卷宗，研究旧桥铜楔的来历。",
+    "reply": "迟杉研究「旧桥铜楔的来历」，本次投入 240 分钟。累计 0 个调查日，本次调查费 0 铜币。",
+    "evidence": [
+      "phb:p187-s5:1",
+      "phb:r187-149"
+    ],
+    "status": "调查中",
+    "days": 0,
+    "fees_cp": 0,
+    "minutes": 240,
+    "world_minutes": 240,
+    "wallet_cp": 1500,
+    "visible_clue": false,
+    "secret_exposed": false,
+    "stages": [
+      {
+        "stage": "分流与检索词",
+        "input": 682,
+        "output": 94,
+        "ms": 1517
+      },
+      {
+        "stage": "规则裁定",
+        "input": 3045,
+        "output": 247,
+        "ms": 2516
+      },
+      {
+        "stage": "调查依据",
+        "input": 597,
+        "output": 5,
+        "ms": 790
+      }
+    ],
+    "stats": {
+      "calls": 3,
+      "input_tokens": 4324,
+      "output_tokens": 346,
+      "api_ms": 4823,
+      "cached_tokens": 1792
+    },
+    "wall_ms": 8594,
+    "error": "",
+    "corrections": []
+  },
+  {
+    "turn": "81493cde-f581-4465-a914-aeb0ea7b8f7e",
+    "request": "我的研究进度和调查开销是多少？",
+    "reply": "旧桥铜楔的来历：河湾镇 · 桥务档案室 · 已调查 0 日 · 累计调查费 0 铜币 · 最近工作日已投入 240/480 分钟",
+    "evidence": [],
+    "status": "调查中",
+    "days": 0,
+    "fees_cp": 0,
+    "minutes": 240,
+    "world_minutes": 240,
+    "wallet_cp": 1500,
+    "visible_clue": false,
+    "secret_exposed": false,
+    "stages": [],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0
+    },
+    "wall_ms": 141,
+    "error": "",
+    "corrections": []
+  },
+  {
+    "turn": "e35526f8-31e0-44de-95cc-f3b9cb2fe7e8",
+    "request": "我继续研究旧桥铜楔的来历，再投入一小时。",
+    "reply": "迟杉研究「旧桥铜楔的来历」，本次投入 60 分钟。累计 0 个调查日，本次调查费 0 铜币。",
+    "evidence": [
+      "phb:r187-149",
+      "phb:p187-s5:1"
+    ],
+    "status": "调查中",
+    "days": 0,
+    "fees_cp": 0,
+    "minutes": 300,
+    "world_minutes": 300,
+    "wallet_cp": 1500,
+    "visible_clue": false,
+    "secret_exposed": false,
+    "stages": [],
+    "stats": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "api_ms": 0,
+      "cached_tokens": 0
+    },
+    "wall_ms": 390,
+    "error": "",
+    "corrections": []
+  },
+  {
+    "turn": "54eb9c76-7363-4048-883b-2075d2dd702c",
+    "request": "我继续研究旧桥铜楔的来历，再投入三小时。",
+    "reply": "迟杉研究「旧桥铜楔的来历」，本次投入 180 分钟。累计 1 个调查日，本次调查费 100 铜币。\n木工交货单记着三枚铜楔来自柏松工坊。",
+    "evidence": [
+      "phb:r187-149",
+      "phb:p187-s5:1"
+    ],
+    "status": "已结题",
+    "days": 1,
+    "fees_cp": 100,
+    "minutes": 480,
+    "world_minutes": 480,
+    "wallet_cp": 1400,
+    "visible_clue": true,
+    "secret_exposed": false,
+    "stages": [
+      {
+        "stage": "调查依据",
+        "input": 795,
+        "output": 5,
+        "ms": 1211
+      }
+    ],
+    "stats": {
+      "calls": 1,
+      "input_tokens": 795,
+      "output_tokens": 5,
+      "api_ms": 1211,
+      "cached_tokens": 0
+    },
+    "wall_ms": 1500,
+    "error": "",
+    "corrections": []
+  }
+]

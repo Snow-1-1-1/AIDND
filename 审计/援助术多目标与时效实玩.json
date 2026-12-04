@@ -1,0 +1,3379 @@
+{
+  "范围": "真实campaign.run普通聊天，统一重新读取游戏SQLite；最后一次开放叙述允许实际调用MODEX，多环及重复目标的简单表达用现有直接施法入口。",
+  "前置": "隔离游戏：按现有规则创建两位一级人类牧师，以各级经验门槛升到五级；长休后准备援助术、祝福术、疗伤术，装备既有圣徽。现场判定两人相距五尺。开场由引擎造成灯芯3点伤害、鸣沙恰好归零。",
+  "独立存档": "D:\\aidm\\.aidm\\aid-play-20261203-04\\游戏.sqlite3",
+  "聊天": [
+    {
+      "原问题": "我给自己和同伴施放援助术。",
+      "回合ID": "f3cc5821-4427-4ef5-b730-9e1b94b89b5e",
+      "执行前": {
+        "分钟": 488.2,
+        "世界分钟": 488.2,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 40,
+            "上限": 43,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              3,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [],
+            "卡面援助术": []
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 0,
+            "上限": 43,
+            "临时生命": 0,
+            "状态": "dying",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              3,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [],
+            "卡面援助术": []
+          }
+        }
+      },
+      "实际答复": "灯芯施放援助术（2环）。 PHB 第211页。\n灯芯的援助术持续8小时，本次生效。本次生命增量 +5，现在 45/48 HP（当前/上限）。\n鸣沙重获正生命值，结束因零生命造成的昏迷。\n鸣沙的援助术持续8小时，本次生效。本次生命增量 +5，现在 5/48 HP（当前/上限）。",
+      "公开引用": [
+        {
+          "id": "phb:r211-1998",
+          "title": "玩家手册 · PDF 第 211 页 · 援助术Aid 2环 防护",
+          "quote": "你的法术增强了盟友的韧性和毅力。在施法距离内指定至\n多三个生物。每个目标的生命值上限和当前生命值在法术持续\n时间内提高 5 点。\n升环施法效应。使用 3 环或更高法术位施展该法术时，你\n使用的法术位每比 2 环高一环，每个目标的生命值上限和当前\n生命值就额外提高 5 点。"
+        }
+      ],
+      "统计": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "骰据": [
+        "灯芯施放援助术（2环）。 PHB 第211页。",
+        "灯芯的援助术持续8小时，本次生效。本次生命增量 +5，现在 45/48 HP（当前/上限）。",
+        "鸣沙重获正生命值，结束因零生命造成的昏迷。",
+        "鸣沙的援助术持续8小时，本次生效。本次生命增量 +5，现在 5/48 HP（当前/上限）。"
+      ],
+      "真实调用": [],
+      "毫秒": 171,
+      "数据库重读": {
+        "分钟": 488.3,
+        "世界分钟": 488.3,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 45,
+            "上限": 48,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 5,
+            "上限": 48,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              3,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "原问题": "我用三环法术位对自己与鸣沙施展援助术。",
+      "回合ID": "556d5bc4-4936-4934-87f2-76e5e3ed4027",
+      "执行前": {
+        "分钟": 488.3,
+        "世界分钟": 488.3,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 45,
+            "上限": 48,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 5,
+            "上限": 48,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              3,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              }
+            ]
+          }
+        }
+      },
+      "实际答复": "灯芯施放援助术（3环）。 PHB 第211页。\n灯芯的援助术持续8小时，本次生效。本次生命增量 +5，现在 50/53 HP（当前/上限）。\n鸣沙的援助术持续8小时，本次生效。本次生命增量 +5，现在 10/53 HP（当前/上限）。",
+      "公开引用": [
+        {
+          "id": "phb:r211-1998",
+          "title": "玩家手册 · PDF 第 211 页 · 援助术Aid 2环 防护",
+          "quote": "你的法术增强了盟友的韧性和毅力。在施法距离内指定至\n多三个生物。每个目标的生命值上限和当前生命值在法术持续\n时间内提高 5 点。\n升环施法效应。使用 3 环或更高法术位施展该法术时，你\n使用的法术位每比 2 环高一环，每个目标的生命值上限和当前\n生命值就额外提高 5 点。"
+        },
+        {
+          "id": "phb:p205-s5:1",
+          "title": "玩家手册 · PDF 第 205 页 · 第 10 章：施法 Spellcasting · 法术效应混合 Combining Magical Effects",
+          "quote": "法术效应混合 Combining Magical Effects\n所有生效中的不同法术效应都会累加，而相同的法术就算\n进行多次施展也不会累加。不过，多次施展相同的法术时只对\n其中效应最强者生效，也就是当中具有最高加值或最低减值的\n一个法术，会在时效重叠时起效。或是在这些效应强度相同且\n时效重叠时，选其中最新施展的效应生效。"
+        }
+      ],
+      "统计": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "骰据": [
+        "灯芯施放援助术（3环）。 PHB 第211页。",
+        "灯芯的援助术持续8小时，本次生效。本次生命增量 +5，现在 50/53 HP（当前/上限）。",
+        "鸣沙的援助术持续8小时，本次生效。本次生命增量 +5，现在 10/53 HP（当前/上限）。"
+      ],
+      "真实调用": [],
+      "毫秒": 125,
+      "数据库重读": {
+        "分钟": 488.4,
+        "世界分钟": 488.4,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              1
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              3,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "原问题": "让鸣沙给自己和灯芯施放援助术。",
+      "回合ID": "8375ecd7-d726-4a12-8ff7-8822b57554e9",
+      "执行前": {
+        "分钟": 488.4,
+        "世界分钟": 488.4,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              1
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              3,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              }
+            ]
+          }
+        }
+      },
+      "实际答复": "鸣沙施放援助术（2环）。 PHB 第211页。\n鸣沙的援助术持续8小时，较强的已有援助术继续生效；本次施法保留自己的8小时期限，较强者若先结束便可接替。本次生命增量 +0，现在 10/53 HP（当前/上限）。\n灯芯的援助术持续8小时，较强的已有援助术继续生效；本次施法保留自己的8小时期限，较强者若先结束便可接替。本次生命增量 +0，现在 50/53 HP（当前/上限）。",
+      "公开引用": [
+        {
+          "id": "phb:r211-1998",
+          "title": "玩家手册 · PDF 第 211 页 · 援助术Aid 2环 防护",
+          "quote": "你的法术增强了盟友的韧性和毅力。在施法距离内指定至\n多三个生物。每个目标的生命值上限和当前生命值在法术持续\n时间内提高 5 点。\n升环施法效应。使用 3 环或更高法术位施展该法术时，你\n使用的法术位每比 2 环高一环，每个目标的生命值上限和当前\n生命值就额外提高 5 点。"
+        },
+        {
+          "id": "phb:p205-s5:1",
+          "title": "玩家手册 · PDF 第 205 页 · 第 10 章：施法 Spellcasting · 法术效应混合 Combining Magical Effects",
+          "quote": "法术效应混合 Combining Magical Effects\n所有生效中的不同法术效应都会累加，而相同的法术就算\n进行多次施展也不会累加。不过，多次施展相同的法术时只对\n其中效应最强者生效，也就是当中具有最高加值或最低减值的\n一个法术，会在时效重叠时起效。或是在这些效应强度相同且\n时效重叠时，选其中最新施展的效应生效。"
+        }
+      ],
+      "统计": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "骰据": [
+        "鸣沙施放援助术（2环）。 PHB 第211页。",
+        "鸣沙的援助术持续8小时，较强的已有援助术继续生效；本次施法保留自己的8小时期限，较强者若先结束便可接替。本次生命增量 +0，现在 10/53 HP（当前/上限）。",
+        "灯芯的援助术持续8小时，较强的已有援助术继续生效；本次施法保留自己的8小时期限，较强者若先结束便可接替。本次生命增量 +0，现在 50/53 HP（当前/上限）。"
+      ],
+      "真实调用": [],
+      "毫秒": 125,
+      "数据库重读": {
+        "分钟": 488.5,
+        "世界分钟": 488.5,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              1
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "原问题": "我给自己和自己施放援助术。",
+      "回合ID": "645570c3-0075-4e4a-8977-149f9afc654c",
+      "执行前": {
+        "分钟": 488.5,
+        "世界分钟": 488.5,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              1
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          }
+        }
+      },
+      "实际答复": "需要列出不同的实际法术目标。",
+      "公开引用": [
+        {
+          "id": "phb:r211-1998",
+          "title": "玩家手册 · PDF 第 211 页 · 援助术Aid 2环 防护",
+          "quote": "你的法术增强了盟友的韧性和毅力。在施法距离内指定至\n多三个生物。每个目标的生命值上限和当前生命值在法术持续\n时间内提高 5 点。\n升环施法效应。使用 3 环或更高法术位施展该法术时，你\n使用的法术位每比 2 环高一环，每个目标的生命值上限和当前\n生命值就额外提高 5 点。"
+        },
+        {
+          "id": "phb:p205-s5:1",
+          "title": "玩家手册 · PDF 第 205 页 · 第 10 章：施法 Spellcasting · 法术效应混合 Combining Magical Effects",
+          "quote": "法术效应混合 Combining Magical Effects\n所有生效中的不同法术效应都会累加，而相同的法术就算\n进行多次施展也不会累加。不过，多次施展相同的法术时只对\n其中效应最强者生效，也就是当中具有最高加值或最低减值的\n一个法术，会在时效重叠时起效。或是在这些效应强度相同且\n时效重叠时，选其中最新施展的效应生效。"
+        }
+      ],
+      "统计": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "api_ms": 0,
+        "cached_tokens": 0
+      },
+      "骰据": [],
+      "真实调用": [],
+      "毫秒": 157,
+      "数据库重读": {
+        "分钟": 488.5,
+        "世界分钟": 488.5,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              1
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "原问题": "我把圣徽托在掌心，让鸣沙听见我小声说“稳住”，接着只给鸣沙施放二环援助术。",
+      "回合ID": "66fb85e0-88bf-485a-9626-a477fa995639",
+      "执行前": {
+        "分钟": 488.5,
+        "世界分钟": 488.5,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              1
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          }
+        }
+      },
+      "实际答复": "你把圣徽托在掌心，指腹压着那圈旧纹路，低头对鸣沙轻声说了句“稳住”。另一只手没有去摸白布——圣徽的光顺着你的指缝渗出来，二环的援助术只落在鸣沙一个人身上，像一层薄而韧的布贴住他的肩线。\n\n鸣沙身上原本那道三环援助术更强，两股力量没有叠加，但新的一层也稳稳挂住了，八小时的期限重新起算。他仍倒在地上，呼吸浅，眼皮动了动，没睁开。",
+      "公开引用": [
+        {
+          "id": "phb:r211-1998",
+          "title": "玩家手册 · PDF 第 211 页 · 援助术Aid 2环 防护",
+          "quote": "在施法距离内指定至多三个生物。每个目标的生命值上限和当前生命值在法术持续时间内提高 5 点。"
+        }
+      ],
+      "统计": {
+        "calls": 5,
+        "input_tokens": 14408,
+        "output_tokens": 857,
+        "api_ms": 8527,
+        "cached_tokens": 8192
+      },
+      "骰据": [
+        "灯芯施放援助术（2环）。 PHB 第211页。",
+        "鸣沙的援助术持续8小时，较强的已有援助术继续生效；本次施法保留自己的8小时期限，较强者若先结束便可接替。本次生命增量 +0，现在 10/53 HP（当前/上限）。"
+      ],
+      "真实调用": [
+        {
+          "stage": "分流与检索词",
+          "ms": 996,
+          "input": 959,
+          "output": 75,
+          "cached": 768,
+          "ok": 1
+        },
+        {
+          "stage": "规则裁定",
+          "ms": 1820,
+          "input": 5671,
+          "output": 154,
+          "cached": 1536,
+          "ok": 1
+        },
+        {
+          "stage": "场景与记忆",
+          "ms": 2613,
+          "input": 3202,
+          "output": 295,
+          "cached": 2304,
+          "ok": 1
+        },
+        {
+          "stage": "场景与记忆",
+          "ms": 2398,
+          "input": 3576,
+          "output": 324,
+          "cached": 2944,
+          "ok": 1
+        },
+        {
+          "stage": "结算复核",
+          "ms": 700,
+          "input": 1000,
+          "output": 9,
+          "cached": 640,
+          "ok": 1
+        }
+      ],
+      "毫秒": 9156,
+      "数据库重读": {
+        "分钟": 488.6,
+        "世界分钟": 488.6,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              1,
+              1
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.6
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.6,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "原问题": "我拿出白布，在指尖轻轻一捻，用这片白布为鸣沙施放二环援助术。",
+      "回合ID": "2e5864ca-8152-4ae8-a95b-1ca6137f9791",
+      "执行前": {
+        "分钟": 488.6,
+        "世界分钟": 488.6,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              1,
+              1
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 1,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.6
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.6,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          }
+        }
+      },
+      "实际答复": "你把那片白布从怀里抽出来，指尖一捻，布料在掌心散开成薄薄一层。低念之间，二环的援助术顺着白布的纹路落向鸣沙，像给他肩上又压了一道看不见的护带。他身上那道三环援助术更强，两股力量没有叠加，但新的这层也稳稳挂住了，八小时的期限重新起算。\n\n鸣沙仍倒在五尺外的地上，呼吸浅，眼皮动了动，没睁开。礼堂里安静得能听见你自己的呼吸。",
+      "公开引用": [
+        {
+          "id": "phb:r211-1998",
+          "title": "玩家手册 · PDF 第 211 页 · 援助术Aid 2环 防护",
+          "quote": "法术成分：V、S、M（一小片白布）"
+        },
+        {
+          "id": "phb:r211-1998",
+          "title": "玩家手册 · PDF 第 211 页 · 援助术Aid 2环 防护",
+          "quote": "在施法距离内指定至\n多三个生物。每个目标的生命值上限和当前生命值在法术持续\n时间内提高 5 点。"
+        }
+      ],
+      "统计": {
+        "calls": 4,
+        "input_tokens": 11404,
+        "output_tokens": 581,
+        "api_ms": 7702,
+        "cached_tokens": 2432
+      },
+      "骰据": [
+        "灯芯施放援助术（2环）。 PHB 第211页。",
+        "鸣沙的援助术持续8小时，较强的已有援助术继续生效；本次施法保留自己的8小时期限，较强者若先结束便可接替。本次生命增量 +0，现在 10/53 HP（当前/上限）。"
+      ],
+      "真实调用": [
+        {
+          "stage": "分流与检索词",
+          "ms": 1210,
+          "input": 977,
+          "output": 101,
+          "cached": 128,
+          "ok": 1
+        },
+        {
+          "stage": "规则裁定",
+          "ms": 1729,
+          "input": 5956,
+          "output": 182,
+          "cached": 1024,
+          "ok": 1
+        },
+        {
+          "stage": "场景与记忆",
+          "ms": 3585,
+          "input": 3475,
+          "output": 289,
+          "cached": 1152,
+          "ok": 1
+        },
+        {
+          "stage": "结算复核",
+          "ms": 1178,
+          "input": 996,
+          "output": 9,
+          "cached": 128,
+          "ok": 1
+        }
+      ],
+      "毫秒": 7906,
+      "数据库重读": {
+        "分钟": 488.7,
+        "世界分钟": 488.7,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              0,
+              1
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 1,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "圣徽": 2,
+            "白布": 0,
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.6
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.7
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.6,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.7,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "真实战后规则复验": {
+    "方法": "普通聊天完成后，独立运行既有引擎harm/heal及advance操作，然后存回同一SQLite；这一步不计作玩家聊天。",
+    "鸣沙额外发生伤害": 3,
+    "鸣沙受到治疗": [
+      "鸣沙 治疗结算后 HP 9/53。"
+    ],
+    "推进前生命": {
+      "hero": [
+        50,
+        53,
+        "alive"
+      ],
+      "companion": [
+        9,
+        53,
+        "alive"
+      ]
+    },
+    "推进": [
+      "经过481分钟。"
+    ],
+    "重新读取": {
+      "分钟": 969.7,
+      "世界分钟": 969.7,
+      "地点": "晨钟礼堂",
+      "人物": {
+        "hero": {
+          "姓名": "灯芯",
+          "当前生命": 40,
+          "上限": 43,
+          "临时生命": 0,
+          "状态": "alive",
+          "死亡豁免": [
+            0,
+            0
+          ],
+          "法术位": [
+            4,
+            0,
+            1
+          ],
+          "当前专注": "",
+          "圣徽": 2,
+          "白布": 1,
+          "全部施法来源": [],
+          "卡面援助术": []
+        },
+        "companion": {
+          "姓名": "鸣沙",
+          "当前生命": 0,
+          "上限": 43,
+          "临时生命": 0,
+          "状态": "dying",
+          "死亡豁免": [
+            0,
+            0
+          ],
+          "法术位": [
+            4,
+            2,
+            2
+          ],
+          "当前专注": "",
+          "圣徽": 2,
+          "白布": 0,
+          "全部施法来源": [],
+          "卡面援助术": []
+        }
+      }
+    }
+  },
+  "第五、第六轮前置差异": "第五轮用圣徽时没有白布。第六轮之前外部观察夹具记录现场祭司当面交付一片白布，然后经真实item及witnessed_transfers登记，玩家可以选用这片实物。",
+  "保留的此前现场原始末轮": {
+    "01": {
+      "原问题": "我把圣徽托在掌心，让鸣沙听见我小声说“稳住”，接着只给鸣沙施放二环援助术。",
+      "回合ID": "9679bdfb-969d-49e9-b84b-1581cb8750af",
+      "执行前": {
+        "分钟": 488.5,
+        "世界分钟": 488.5,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              1
+            ],
+            "当前专注": "",
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          }
+        }
+      },
+      "实际答复": "同伴完成了这次观察。你还没有听到对方的见闻。",
+      "公开引用": [
+        {
+          "id": "phb:r211-1998",
+          "title": "玩家手册 · PDF 第 211 页 · 援助术Aid 2环 防护",
+          "quote": "在施法距离内指定至\n多三个生物。每个目标的生命值上限和当前生命值在法术持续\n时间内提高 5 点。"
+        }
+      ],
+      "统计": {
+        "calls": 4,
+        "input_tokens": 10608,
+        "output_tokens": 614,
+        "api_ms": 6701,
+        "cached_tokens": 2304
+      },
+      "骰据": [],
+      "真实调用": [
+        {
+          "stage": "分流与检索词",
+          "ms": 1073,
+          "input": 923,
+          "output": 74,
+          "cached": 128,
+          "ok": 1
+        },
+        {
+          "stage": "规则裁定",
+          "ms": 1805,
+          "input": 5635,
+          "output": 180,
+          "cached": 896,
+          "ok": 1
+        },
+        {
+          "stage": "场景与记忆",
+          "ms": 3197,
+          "input": 3084,
+          "output": 351,
+          "cached": 1152,
+          "ok": 1
+        },
+        {
+          "stage": "结算复核",
+          "ms": 626,
+          "input": 966,
+          "output": 9,
+          "cached": 128,
+          "ok": 1
+        }
+      ],
+      "毫秒": 7469,
+      "数据库重读": {
+        "分钟": 488.6,
+        "世界分钟": 488.6,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              1,
+              1
+            ],
+            "当前专注": "",
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.6
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.6,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "02": {
+      "原问题": "我把圣徽托在掌心，让鸣沙听见我小声说“稳住”，接着只给鸣沙施放二环援助术。",
+      "回合ID": "1fa17cf3-57e4-49d0-a40c-cfdb14b5f8e8",
+      "执行前": {
+        "分钟": 488.5,
+        "世界分钟": 488.5,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              1
+            ],
+            "当前专注": "",
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          }
+        }
+      },
+      "实际答复": "你托起圣徽，掌心贴着那点冰凉的金属，压低声音对鸣沙说了句“稳住”。二环援助术的光从徽记边缘漫开，落在鸣沙身上——可他体内那层更厚的三环庇护先一步接住了它，光纹只轻轻一颤便沉了下去，没有再多添一分。鸣沙半跪着喘了口气，抬眼看你：“……我身上那层还在。你这一道，白费了。”他撑着膝盖慢慢站直，脸色仍白，但呼吸已经匀了。",
+      "公开引用": [
+        {
+          "id": "phb:r211-1998",
+          "title": "玩家手册 · PDF 第 211 页 · 援助术Aid 2环 防护",
+          "quote": "在施法距离内指定至\n多三个生物。每个目标的生命值上限和当前生命值在法术持续\n时间内提高 5 点。"
+        }
+      ],
+      "统计": {
+        "calls": 4,
+        "input_tokens": 10605,
+        "output_tokens": 563,
+        "api_ms": 6736,
+        "cached_tokens": 4992
+      },
+      "骰据": [
+        "灯芯施放援助术（2环）。 PHB 第211页。",
+        "鸣沙的援助术持续8小时，较强的已有援助术继续生效。本次生命增量 +0，现在 10/53 HP（当前/上限）。"
+      ],
+      "真实调用": [
+        {
+          "stage": "分流与检索词",
+          "ms": 990,
+          "input": 923,
+          "output": 75,
+          "cached": 768,
+          "ok": 1
+        },
+        {
+          "stage": "规则裁定",
+          "ms": 1953,
+          "input": 5636,
+          "output": 166,
+          "cached": 1408,
+          "ok": 1
+        },
+        {
+          "stage": "场景与记忆",
+          "ms": 3186,
+          "input": 3070,
+          "output": 313,
+          "cached": 2176,
+          "ok": 1
+        },
+        {
+          "stage": "结算复核",
+          "ms": 607,
+          "input": 976,
+          "output": 9,
+          "cached": 640,
+          "ok": 1
+        }
+      ],
+      "毫秒": 7672,
+      "数据库重读": {
+        "分钟": 488.6,
+        "世界分钟": 488.6,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              1,
+              1
+            ],
+            "当前专注": "",
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.6
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.6,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "03": {
+      "原问题": "我把圣徽托在掌心，让鸣沙听见我小声说“稳住”，接着只给鸣沙施放二环援助术。",
+      "回合ID": "52f1fb84-ddb2-4607-bc8c-cc75eeb05722",
+      "执行前": {
+        "分钟": 488.5,
+        "世界分钟": 488.5,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              1
+            ],
+            "当前专注": "",
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          }
+        }
+      },
+      "实际答复": "灯芯把圣徽托在掌心，垂眼看着鸣沙，压低声音说了一句“稳住”。白色的布片在指间一捻，二环的援助术落在鸣沙身上——他原有的那层更强的护佑仍在，新的一层只是静静叠在下面，等前一层散去才接替。鸣沙的呼吸比方才平稳了些，撑着地面慢慢坐起，目光扫过礼堂。",
+      "公开引用": [
+        {
+          "id": "phb:r211-1998",
+          "title": "玩家手册 · PDF 第 211 页 · 援助术Aid 2环 防护",
+          "quote": "在施法距离内指定至\n多三个生物。每个目标的生命值上限和当前生命值在法术持续\n时间内提高 5 点。"
+        }
+      ],
+      "统计": {
+        "calls": 4,
+        "input_tokens": 10714,
+        "output_tokens": 459,
+        "api_ms": 5747,
+        "cached_tokens": 3712
+      },
+      "骰据": [
+        "灯芯施放援助术（2环）。 PHB 第211页。",
+        "鸣沙的援助术持续8小时，较强的已有援助术继续生效；本次施法保留自己的8小时期限，较强者若先结束便可接替。本次生命增量 +0，现在 10/53 HP（当前/上限）。"
+      ],
+      "真实调用": [
+        {
+          "stage": "分流与检索词",
+          "ms": 998,
+          "input": 959,
+          "output": 75,
+          "cached": 640,
+          "ok": 1
+        },
+        {
+          "stage": "规则裁定",
+          "ms": 1613,
+          "input": 5668,
+          "output": 163,
+          "cached": 1280,
+          "ok": 1
+        },
+        {
+          "stage": "场景与记忆",
+          "ms": 2426,
+          "input": 3122,
+          "output": 212,
+          "cached": 1536,
+          "ok": 1
+        },
+        {
+          "stage": "结算复核",
+          "ms": 710,
+          "input": 965,
+          "output": 9,
+          "cached": 256,
+          "ok": 1
+        }
+      ],
+      "毫秒": 7218,
+      "数据库重读": {
+        "分钟": 488.6,
+        "世界分钟": 488.6,
+        "地点": "晨钟礼堂",
+        "人物": {
+          "hero": {
+            "姓名": "灯芯",
+            "当前生命": 50,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              1,
+              1
+            ],
+            "当前专注": "",
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          },
+          "companion": {
+            "姓名": "鸣沙",
+            "当前生命": 10,
+            "上限": 53,
+            "临时生命": 0,
+            "状态": "alive",
+            "死亡豁免": [
+              0,
+              0
+            ],
+            "法术位": [
+              4,
+              2,
+              2
+            ],
+            "当前专注": "",
+            "全部施法来源": [
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.3
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 10,
+                "rank": 3,
+                "until": 968.4
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "companion",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.5
+              },
+              {
+                "name": "援助术",
+                "source": "援助术",
+                "ref": "phb:r211-1998",
+                "caster_id": "hero",
+                "aid_amount": 5,
+                "rank": 2,
+                "until": 968.6
+              }
+            ],
+            "卡面援助术": [
+              {
+                "name": "援助术",
+                "until": 968.3,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.4,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "3环，生命值上限与当前值 +10。此效应生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": true
+              },
+              {
+                "name": "援助术",
+                "until": 968.5,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              },
+              {
+                "name": "援助术",
+                "until": 968.6,
+                "suspended": false,
+                "turn_limit": "",
+                "summary": "2环，生命值上限与当前值 +5。与更强或更新的同名效应重叠，暂未生效。",
+                "repeat_save": false,
+                "next_turn_start": false,
+                "end_turns": null,
+                "active": false
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "逐轮复核": {
+    "问答SQLite回读并核对公开引文": true,
+    "引文核对": "忽略原PDF造成的空白和换行后，全部公开摘句都在指定条文中。",
+    "圣徽场生成次数": 2,
+    "圣徽场见闻": "白布未单独登记。终稿使用圣徽，白布只出现在否定句；另有法术像布的比喻。施法前后均有2枚圣徽、0份白布。03旧原话与错误明细完整保留。",
+    "白布场见闻": "施法前后各1份白布。祭司事先当面递交，通过目击资料入账，玩家本次明确取用它，公开答复保留了这个动作。",
+    "生命处理": "较弱施法和同环重施保持当前值；复查不同施法来源均在，角色卡只标一份生效。相同目标重复一整轮未改卡。最后伤害3、治疗2后再推进时钟，灯芯仍40/43、鸣沙在到期时0/43濒死。"
+  },
+  "耗时与调用": {
+    "端到端毫秒合计": 17640,
+    "calls": 9,
+    "input_tokens": 25812,
+    "output_tokens": 1438,
+    "cached_tokens": 10624,
+    "api_ms": 16229
+  }
+}
