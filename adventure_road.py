@@ -298,10 +298,23 @@ def entrusted_wagon(item,text,state,world):
     return _at_departure(origin,(_departure(world) or {}).get("location")) and wagon_offered(world)
 
 
+def changed_ambush(entry):
+    # Old saves also logged replies about marching order as site changes.
+    formation=r"(?:队形|阵型|走在|在前|在后|跟在|殿后|领头|并排|紧随)"
+    changed=r"(?:马尸|死马|地精|敌人|灌木|陷阱|攻击|战斗|离开|搬开|移开)"
+    return any(not re.search(formation,line) or re.search(changed,line)
+               for line in entry.get("changed_scene",[]))
+
+
 def local_intent(text,state,world):
     if not state.get("party",{}).get("hero") or state.get("combat",{}).get("active"):return None
     if any(c["status"]!="alive" or c.get("travel_separated") for c in state["party"].values()):return None
     if _other_cart_or_question(text):return None
+    entry=record(state)
+    if (world["location"]==SITE and entry and entry.get("active_ambush") and not changed_ambush(entry)
+            and re.fullmatch(r"(?:我|我们|我和同伴|我带着同伴|我与同伴)?(?:一起)?(?:走近|靠近|上前查看|走向)(?:那|这)?(?:两匹)?(?:死马|马尸)[，,。\s]*(?:然后|并|再|随后)?(?:对(?:出现的)?地精出手|(?:攻击|射击)(?:出现的)?地精)[。！!]*",text.strip())):
+        # Approach triggers initiative; surprise and turn order precede the requested attack.
+        return "approach"
     if len(text)<=200 and _return_to_wagon(text,state,world):return "resume"
     if len(text)>200 or re.search(r"[？?]|假如|假设|如果我|要是|能不能|规则|是不是|吗$|施法|施放|法术|交涉|攻击|射击|伏击他们|摸过去|悄悄|潜行|隐身|下令|同伴先|让.{0,5}同伴|引开|搜刮|拍卖|追踪|绕到|搜寻踪迹|不想|没打算|不打算|不观察|别.{0,2}(?:走近|观察|后撤)|一边|与此同时|顺便",text):return None
     # Compound or unconventional tactics belong to the ordinary DM planner.
@@ -331,7 +344,7 @@ def local_intent(text,state,world):
         if not wagon_offered(world) and not (here=="冒险启程前" and re.search(r"战役书|模组",text)):return None
         return "journey"
     if not entry or not sources():return None
-    if entry.get("changed_scene") and here==SITE and not re.search(r"沿原路退|退回|后撤",text):return None
+    if changed_ambush(entry) and here==SITE and not re.search(r"沿原路退|退回|后撤",text):return None
     if re.search("然后|随后|接下来|先.{1,16}再|接着|之后.{1,12}(?:找|拿|问|看|走|喊)|[？?]",text):return None
     if here==BACK and re.search(r"回到|折返|走回|返回|再去|转回",text) and re.search(r"弯道|死马|那两匹马|路障",text):
         if all(re.search(r"回到|折返|走回|返回|再去|转回|弯道|停车|停步|远处停|不靠近|保持距离",s) for s in clauses):return "return"
@@ -651,6 +664,9 @@ def track_scene(state,ctx,plan,draft):
     combat=state.get("combat",{})
     if set(combat.get("actors",[]))&set(site["roster"]) or any(state["enemies"][k]["status"]!="alive" for k in site["roster"]):
         site["active_ambush"]=False
+    if (not plan.get("ops") and re.search(r"阵型|队形|行军顺序|谁走前面|谁在前面",ctx.get("输入",""))
+            and draft.get("location") in (None,"",ctx.get("当前地点"))):
+        return
     updates=site.setdefault("changed_scene",[])
     line=draft.get("observations","").strip()
     if line and (not updates or updates[-1]!=line):
@@ -669,7 +685,7 @@ def last_raider_turn(state,key):
 def opening_tactics(state,key,ctx):
     combat=state["combat"]
     if (key not in record(state).get("roster",[]) or state.get("scene_location")!=SITE
-            or record(state).get("changed_scene") or not ctx.get("road_scene")):return None
+            or changed_ambush(record(state)) or not ctx.get("road_scene")):return None
     targets=[k for k in combat["actors"] if k in state["party"] and state["party"][k]["status"]=="alive"]
     if not targets:return []
     positions=combat["positions"]

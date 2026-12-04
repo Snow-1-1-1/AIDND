@@ -1376,6 +1376,9 @@ def resolve(ctx, plan, public, rolls, state, *, people=None):
         elapsed=max(0,state.get("minutes",0)-ctx.get("权威角色与战局",{}).get("minutes",0))
         return {"observations":f"你们在{ctx['当前地点']}完成了这次休息。"+" ".join(public),
                 "minutes":elapsed,"location":ctx["当前地点"],"memories":[],"canonical_scene":True}
+    if ctx.get("_engine_settled") or (ops and (public or rolls)):
+        return {"observations":"本轮行动已结算。你接下来怎么做？","minutes":0,
+                "location":ctx["当前地点"],"memories":[],"canonical_scene":True}
     raise deepseek.ModelError("场景与记录未能对齐，已保留本轮结算，可继续此回合。")
 
 

@@ -1505,6 +1505,24 @@ def _run(action_id, text):
                     reply={"state":state,"world":world,"sources":[],"evidence":evidence,"plan":{},"outcomes":[],"fixed_reply":answer}
                 if reply is None:
                     reply=known_answer(text,state,world,recent)
+            if reply is None and stage=="new" and not departure_before_creation(text,recent):
+                explicit_action=handbook.explicit_action(text) or re.search(r"我(?:在货车|钻进|攻击|拔剑|驾车|拔出|跳下)",text)
+                if not explicit_action:
+                    # Only the creation engine may mutate this pre-adventure turn.
+                    advice=deepseek.ask("你是建卡主持。区分角色设定讨论、明确授权创建主角、游戏内行动。返回JSON："
+                        "mode为讨论、创建或行动；reply为建卡建议或一个必要问题。不要代替玩家出发。"
+                        "仅当玩家明确授权补齐其余选项且姓名、种族、职业、背景已明确时，返回创建及request。"
+                        "request按此格式转写并保留玩家指定选项：请为主角「姓名」建卡：种族为种族，职业为职业，背景为背景。"
+                        "法术书一环法术选法术名。其余按手册快速建卡。未指定法术时省略该句。不得代填未确认的身份。",
+                        {"玩家":text,"近期建卡讨论":[m["text"] for m in recent[-6:]]},stage="建卡讨论",max_tokens=500)
+                    if advice.get("mode")=="创建" and isinstance(advice.get("request"),str):
+                        request=advice["request"]
+                        op=quick_build.parse(request)
+                        words="".join(m["text"] for m in recent if m["role"]=="user")+text
+                        if op and op["actor"]=="hero" and all(op[k] in words for k in ("name","race","class","background")):
+                            reply=quick_build.checkpoint(request,state,world)
+                    if reply is None and advice.get("mode")=="讨论" and isinstance(advice.get("reply"),str) and advice["reply"].strip():
+                        reply={**waiting_for_hero(state,world),"fixed_reply":advice["reply"],"creation_discussion":True}
             reply=reply or waiting_for_hero(state,world)
             reply["before_adventure"]=True
             advance(action_id,stage,"resolved",reply)
@@ -1971,6 +1989,7 @@ def _run(action_id, text):
             ctx["_prior_secrets"]={m["topic"]:m for m in world["memories"] if m["kind"]=="secret"}
             if ck["plan"].get("risk"):
                 ck["plan"]["risk"]=adventure_bridge.public_risk(ctx,after,ck["plan"]["risk"])
+            ctx["_engine_settled"]=after!=state
             draft = director.resolve(ctx,ck["plan"],ck["outcomes"],ck["rolls"],after,people=world.get("people",{}))
             if "_whispers" in draft:
                 # Words whispered in character are not a world event, a witnessed
@@ -2054,6 +2073,7 @@ def _run(action_id, text):
                 sources=[h["title"] for h in ck["sources"] if h["id"] in allowed and h["id"] in cited]
             sources.extend(e["title"] for e in evidence)
             message = {"role":"assistant","text":reply,"rolls":ck["outcomes"],"sources":list(dict.fromkeys(sources)),"evidence":evidence,"action_id":action_id}
+            if ck.get("creation_discussion"):message["creation_discussion"]=True
             if ck.get("open_hero_builder"):
                 message["open_hero_builder"] = True
             rolls_by_text = defaultdict(deque)

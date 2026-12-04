@@ -26,11 +26,34 @@ $Port = $openPort
 $url = "http://127.0.0.1:$Port"
 $runtime = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
 if (!(Test-Path $runtime)) {
-    py -3.11 -m venv .venv
-    if ($LASTEXITCODE) { throw '请安装 Python 3.11 后重新启动。' }
+    $candidates = @()
+    if (Get-Command py -ErrorAction SilentlyContinue) {
+        $candidates += (& py -0p 2>$null | ForEach-Object {
+            if ($_ -match '([A-Za-z]:\\.+?python(?:3(?:\.\d+)?)?\.exe)\s*$') { $Matches[1] }
+        })
+    }
+    $candidates += @(Get-Command python,python3 -CommandType Application -All -ErrorAction SilentlyContinue |
+        Where-Object Source -NotLike '*\WindowsApps\*' | Select-Object -ExpandProperty Source)
+    $chosen = $null
+    foreach ($candidate in $candidates) {
+        & $candidate -c "import sys;sys.exit(sys.version_info < (3,11))"
+        if ($LASTEXITCODE -eq 0) { $chosen = $candidate; break }
+    }
+    if (!$chosen) { throw '请安装 Python 3.11 或更新版本。' }
+    & $chosen -m venv .venv
+    if ($LASTEXITCODE) { throw '创建 Python 虚拟环境失败。' }
 }
-if (!(Get-Command pdftotext -ErrorAction SilentlyContinue)) { throw '读取本地规则书需要 Poppler 的 pdftotext。' }
-& $runtime -c "import importlib.util as u,sys;sys.exit(0 if all(u.find_spec(x) for x in ('fastapi','uvicorn','pymupdf')) else 1)"
+& $runtime -c "import sys;sys.exit(sys.version_info < (3,11))"
+if ($LASTEXITCODE) { throw '项目虚拟环境需要 Python 3.11 或更新版本，请重新创建 .venv。' }
+$extractors = @(Get-Command pdftotext -All -CommandType Application -ErrorAction SilentlyContinue)
+$poppler = $null
+foreach ($extractor in $extractors) {
+    $helpText = & $runtime -c "import subprocess,sys;r=subprocess.run([sys.argv[1],'-h'],capture_output=True);print((r.stdout+r.stderr).decode(errors='replace'))" $extractor.Source
+    if ($helpText -match '^\s*-bbox\s') { $poppler = $extractor.Source; break }
+}
+if (!$poppler) { throw '请安装支持 -bbox 的 Poppler，并将 bin 目录加入 PATH。' }
+$env:Path = (Split-Path -Parent $poppler) + ';' + $env:Path
+& $runtime -c "import fastapi,pydantic,uvicorn,pymupdf,app;assert int(pydantic.__version__.split('.')[0])==2"
 if ($LASTEXITCODE) {
     & $runtime -m pip install -r requirements.txt
     if ($LASTEXITCODE) { throw '依赖安装失败，请检查 Python 的网络连接。' }

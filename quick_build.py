@@ -685,7 +685,10 @@ def evidence(op, selected=None):
         hit=library.read(f"phb:p{page}")
         lines=hit["text"].splitlines()
         for marker,length in markers:
-            i=next(i for i,line in enumerate(lines) if line.startswith(marker))
+            needle="".join(marker.split())
+            i=next((i for i,line in enumerate(lines) if "".join(line.split()).startswith(needle)),None)
+            if i is None:
+                raise ValueError(f"第{page}页未定位到{marker}，请检查本地规则书版本。")
             refs.append({"id":hit["id"],"title":hit["title"],"quote":"\n".join(lines[i:i+length])})
     if "feat" in selected:
         import build_facts
@@ -762,7 +765,7 @@ def resume_patron_spell(text,state,world,recent):
 
 def delegated_focus(text,state,world):
     """Preserve explicit character choices and delegate remaining choices to the rules engine."""
-    if not re.search(r"建卡|建好|开卡|开个|创建角色",text) or not re.search(r"其他|其余|剩余|剩下",text):return
+    if not re.search(r"建卡|建好|开卡|开个|创建角色|补齐(?:其余|剩余|其他)选项",text) or not re.search(r"其他|其余|剩余|剩下",text):return
     if state.get("pending_abilities") or re.search(r"[?？]",text):return
     if guidance_only(text):return
     match=SUBCLASS_REQUEST.fullmatch(text.strip())
@@ -817,7 +820,9 @@ def delegated_focus(text,state,world):
         stage="建卡自选项",temperature=0,max_tokens=180)
     if fields.get("confirmed") is not True:return
     name,race,bg,role=(fields.get(k) for k in ("name","race","background","role"))
-    if not all(isinstance(v,str) and v and v in text for v in (name,race,bg,role)):return
+    if not all(isinstance(v,str) and v and v in text for v in (name,race,bg)):return
+    if role!="主角" or "同伴" in text:
+        if not isinstance(role,str) or role not in text:return
     if not NAME.fullmatch(name) or race not in {*RACE,*RACE_ALIAS} or bg not in {*BACKGROUND,*BG_VARIANTS,*BACKGROUND_ALIAS} or role not in ("主角","同伴"):return
     spells=fields.get("spell_groups",{})
     if not isinstance(spells,dict):return

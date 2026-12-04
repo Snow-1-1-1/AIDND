@@ -550,6 +550,47 @@ def _md_starts(path,stamp):
     return [i+1 for i,s in enumerate(_md_lines(path,stamp)) if re.match(r"^(?:#{1,6}|>##)\s",s)]
 
 
+@lru_cache(maxsize=1)
+def _anchor_titles():
+    return json.loads((ROOT / "source_anchor_titles.json").read_text(encoding="utf8"))
+
+
+def _anchor_record(db,sid):
+    columns="rowid AS ordinal,id,title,kind,text,start,end,trail,depth,name"
+    rec=db.execute(f"SELECT {columns} FROM records WHERE id=?",(sid,)).fetchone()
+    expected=_anchor_titles().get(sid)
+    if not expected or rec and book_index.compact(rec["name"])==book_index.compact(expected):
+        return rec
+    prefix,offset=sid.rsplit("-",1)
+    rows=db.execute(f"SELECT {columns} FROM records WHERE id GLOB ?",(prefix+"-[0-9]*",))
+    matches=[row for row in rows if book_index.compact(row["name"])==book_index.compact(expected)]
+    return min(matches,key=lambda row:abs(int(row["id"].rsplit("-",1)[1])-int(offset)),default=None)
+
+
+@lru_cache(maxsize=1)
+def _anchor_spans():
+    return json.loads((ROOT / "source_anchor_spans.json").read_text(encoding="utf8"))
+
+
+def _read_anchor_spans(db,sid):
+    # Some old headings became inline text. Verify the original passage itself
+    # before slicing the new extractor's page, keeping its actual whitespace.
+    entry=_anchor_spans().get(sid)
+    if not entry:return None
+    pieces=[]
+    for page,start,length,digest in entry["spans"]:
+        row=db.execute("SELECT text FROM pages WHERE kind=? AND number=?",(sid[:3],page)).fetchone()
+        if not row:return None
+        raw=row[0]
+        positions=[i for i,char in enumerate(raw) if not char.isspace()]
+        if start+length>len(positions):return None
+        body=raw[positions[start]:positions[start+length-1]+1]
+        if hashlib.sha256("".join(body.split()).encode()).hexdigest()[:20]!=digest:return None
+        pieces.append(f"〔PDF p{page}〕\n"+body)
+    result={k:entry[k] for k in ("title","trail","depth")}
+    return dict(result,id=sid,kind=sid[:3],text="\n".join(pieces),start=entry["spans"][0][0],end=entry["spans"][-1][0])
+
+
 def read(source_id):
     """Resolve a section, page, or cited passage to a complete source reading."""
     if isinstance(source_id,str) and re.match(r"^(phb|dmg):t-",source_id):
@@ -558,13 +599,16 @@ def read(source_id):
     prepare()
     with closing(sqlite3.connect(DB)) as db:
         db.row_factory = sqlite3.Row
-        rec=db.execute("SELECT rowid AS ordinal,id,title,kind,text,start,end,trail,depth FROM records WHERE id=?",
-                       (source_id,)).fetchone()
+        rec=_anchor_record(db,source_id)
         if source_id in source_sections.RANGES:
             verified=source_sections.read(db,source_id,rec,LABELS)
-            if verified:return verified
+            if verified:return {**verified,"id":source_id}
+        if rec is None or source_id in source_sections.RANGES:
+            if restored:=_read_anchor_spans(db,source_id):return restored
         if rec:
             result=dict(rec)
+            result.pop("name",None)
+            result["id"]=source_id
             ordinal=result.pop("ordinal")
             if source_id in RULE_CONTINUATIONS:
                 child_id, last_words = RULE_CONTINUATIONS[source_id]

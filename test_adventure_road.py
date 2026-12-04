@@ -26,6 +26,26 @@ class RoadEncounterTests(unittest.TestCase):
         director.remember(self.w,draft,draft["minutes"],str(uuid.uuid4()))
         return draft,out
 
+    def test_party_formation_then_approach_and_attack(self):
+        rules.apply(self.s,[{"op":"create","actor":"companion","class":"战士","race":"人类","background":"士兵","name":"石头"}])
+        self.play(journey.DRIVE,"journey")
+        road.track_scene(self.s,{"当前地点":road.SITE,"输入":"现在是什么行军阵型？"},{"ops":[]},
+                         {"observations":"同伴跟在你身旁。","location":road.SITE})
+        self.assertFalse(road.record(self.s).get("changed_scene"))
+        road.record(self.s)["changed_scene"]=["你走在前面，同伴紧随其后。"]
+        self.play("我和同伴走近死马，然后攻击地精。","approach")
+        self.assertTrue(self.s["combat"]["active"])
+        self.assertEqual(set(self.s["combat"]["order"]),{"hero","companion",*road.IDS})
+
+    def test_rejected_scenes_return_only_the_committed_action(self):
+        ctx=director.context("我尝试推开箱子",[],self.s,self.w,[],"")
+        with patch("deepseek.ask",return_value={}) as ask:
+            draft=director.resolve(ctx,{"ops":[{"op":"check","actor":"hero"}]},["力量检定：13"],[],self.s)
+        self.assertEqual(ask.call_count,3)
+        self.assertEqual(draft["location"],ctx["当前地点"])
+        self.assertEqual(draft["memories"],[])
+        self.assertNotIn("地精",draft["observations"])
+
     def test_waypoint_is_optional_and_obeys_travel_time(self):
         self.assertIsNone(road.local_intent(journey.DRIVE,self.s,{**self.w,"story":[]}))
         for text in ("我不接护送，快进无事的旅途去凡达林。","从书上查护送货车去凡达林是不是要快进几天？",
