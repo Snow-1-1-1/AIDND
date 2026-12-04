@@ -8,6 +8,13 @@ function journalEntries() {
 }
 
 function drawJournal(root) {
+  if (game.active_rules?.length) {
+    root.append(element("h3","","持续生效中"));
+    for (const rule of game.active_rules) {
+      const left = rule.until == null ? "" : " · 剩余 " + Math.max(0,rule.until-game.rules_minutes).toFixed(1) + " 分钟";
+      root.append(element("p","",rule.label + left));
+    }
+  }
   const entries = journalEntries();
   const renown = game.renown;
   if (!renown?.enabled && journalTab==="组织声望") journalTab="亲历";

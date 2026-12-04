@@ -596,13 +596,46 @@ class SavedTurnTests(unittest.TestCase):
         with campaign.connection() as db:saved,_=campaign.game(db)
         self.assertEqual(saved["ground_items"],[state["ground_items"][1]])
 
+    def test_continuous_sheet_and_reload(self):
+        from test_rules import make
+        with campaign.connection() as db:
+            state, world = campaign.game(db)
+            state["party"].clear()
+            hero = make(state, spells=["法师护甲"], prepared=["法师护甲","护盾术"])
+            hero["xp"] = 300
+            hero["inventory"]["盾牌"] = 1
+            state["ground_items"] = [{"item":"银币","quantity":1,"position":0,"location":world["location"]}]
+            db.execute("UPDATE game SET state=?", (campaign.dump(state),))
+
+        def play(text, op=None):
+            scene = {"observations":"你完成了这项行动。","minutes":0,"memories":[]}
+            with patch.object(director,"look_up",return_value=([],"",[],False)), patch.object(
+                    director,"plan_ops",return_value={"ops":[op] if op else []}), patch.object(
+                    director,"resolve",return_value=scene):
+                snap = campaign.run(str(uuid.uuid4()),text)
+            card = snap["party"]["hero"]
+            self.assertEqual(card, campaign.snapshot()["party"]["hero"])
+            return card
+
+        initial = campaign.snapshot()["party"]["hero"]
+        card = play("我向杂货商买一组弩矢。",{"op":"trade","side":"buy","merchant":"杂货商","item":"弩矢","lots":1})
+        self.assertEqual(card["equipment_view"]["wallet_cp"],initial["equipment_view"]["wallet_cp"]-100)
+        self.assertEqual(card["inventory"]["弩矢"],initial["inventory"].get("弩矢",0)+20)
+        cash = card["equipment_view"]["wallet_cp"]
+        self.assertEqual(play("我捡起脚边的一枚银币。")["equipment_view"]["wallet_cp"], cash+10)
+        self.assertEqual(play("我装备盾牌")["ac"], initial["ac"]+2)
+        self.assertEqual(play("我卸下盾牌")["ac"], initial["ac"])
+        self.assertEqual(play("我施放法师护甲。",{"op":"cast","spell":"法师护甲"})["slots"],[1])
+        self.assertEqual(play("我要长休。",{"op":"rest","kind":"long"})["slots"],[2])
+        self.assertEqual(play("我升到二级，选择塑能学派。",{"op":"level","subclass":"塑能学派"})["level"],2)
+
     def test_departure_requires_saved_hero(self):
         with campaign.connection() as db:
             state, world = campaign.game(db)
             state["party"]["companion"] = state["party"].pop("hero")
             db.execute("UPDATE game SET state=?", (campaign.dump(state),))
         for text in ("我是一个人上路","那我独自赶着马车出发去凡达林。","好的，我决定骑马启程。",
-                     "独自前往渡鸦谷。","现在步行赶往临河村。"):
+                     "独自前往渡鸦谷。","现在步行赶往临河村。","我在货车轮子上画一只眼睛，然后钻进草丛。"):
             with self.subTest(text=text),patch.object(deepseek,"ask",side_effect=AssertionError("建卡前的出发请求应在本地处理")):
                 result = campaign.run(str(uuid.uuid4()), text)
                 self.assertIn("主角卡尚未保存", result["messages"][-1]["text"])

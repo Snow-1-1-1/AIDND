@@ -264,8 +264,12 @@ cast 已由程序负责成分、施法位、已有专注、距离与时钟。对
                     raise ValueError("战斗中的敌对施法需要真实参战目标")
                 cast["scene_subject"]=cast.pop("target")
         next_cast=next((j for j in range(step+1,len(initial)) if initial[j].get("op")=="cast"),len(initial))
-        has_state=any(o.get("source")==ref["id"] and (o.get("op")=="book_binding" or
-            o.get("op")=="effect" and o.get("target","hero")==row.get("subject")) for o in initial[step+1:next_cast])
+        related=[o for o in initial[step+1:next_cast] if o.get("source")==ref["id"]]
+        subject=row.get("subject")
+        has_state=any((o.get("op")=="book_binding" and o.get("mode")!="end" and o.get("subject")==subject)
+                      or (o.get("op")=="effect" and o.get("target","hero")==subject) for o in related)
+        if row.get("lasting") and not has_state and any(o.get("op")=="check" and o.get("save") for o in initial[step+1:next_cast]):
+            raise ValueError(f"{name}涉及豁免，请明确哪些对象无条件受区域影响，哪些状态只在豁免失败时生效，并分别登记。")
         duration=spell_details().get(name,{}).get("duration","")
         timed=rules.duration_minutes(duration)
         if has_state or not row.get("lasting"):continue
@@ -275,7 +279,7 @@ cast 已由程序负责成分、施法位、已有专注、距离与时钟。对
         quote=source["quote"]
         op={"op":"book_binding","actor":cast.get("actor","hero"),"name":name,"subject":subject[:90],"source":ref["id"],
             "quote":quote[:440],"trigger":row["trigger"][:200],"consequence":resolution[:300],"end_condition":row["end"][:200],
-            "reason":f"本轮施放{name}","hidden":True}
+            "reason":f"本轮施放{name}","hidden":True,"cast_label":name}
         if timed:op["minutes"]=timed
         if "专注" in duration:op["concentration_spell"]=name
         if "when" in cast:op["when"]=cast["when"]

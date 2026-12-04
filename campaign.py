@@ -345,6 +345,8 @@ def snapshot():
                 "unfinished_class_spells":unfinished_class_spells(state),
                 "ability_drafts":{k:rules.ability_generation.pending(state,k) for k in ("hero","companion") if state.get("pending_abilities",{}).get(k)},
                 "combat":public_combat(state), "journal":[n["text"]+(" · 本次亲历 · "+n["place"] if n["place"] else "") for n in notes],
+                "active_rules":[{"label":r["public_label"],"until":r.get("until")} for r in state.get("book_bindings",{}).values()
+                                if r.get("viewer") and r["viewer"]==state["party"].get("hero",{}).get("id") and r.get("public_label")],
                 "notebook":notes,"messages":chat,"pending":pending(row) if row else None,"renown":renown.public(state,world)}
 
 
@@ -1461,6 +1463,17 @@ def fighter_activation(text,state,world):
     return {"state":state,"world":world,"sources":[source],"evidence":[evidence],"plan":{},"outcomes":outcomes,"fixed_reply":reply}
 
 
+def creation_checkpoint(text,state,world,recent):
+    import rules_physique
+    import growth_drafts
+    import player_languages
+    created=(rules.ability_generation.checkpoint(text,state,world) or growth_drafts.checkpoint(text,state,world) or player_languages.checkpoint(text,state,world) or rules_physique.checkpoint(text,state,world) or
+             quick_build.resume_background_item(text,state,world,recent) or quick_build.resume_patron_spell(text,state,world,recent) or quick_build.resume_subclass(text,state,world,recent) or quick_build.checkpoint(text,state,world) or quick_build.delegated_roll(text,state,world) or quick_build.delegated_focus(text,state,world))
+    if created is None and quick_build.guidance_only(text):
+        return quick_build.guided_checkpoint(text,state,world)
+    return created
+
+
 def _run(action_id, text):
     start(action_id,text)
     while True:
@@ -1477,6 +1490,25 @@ def _run(action_id, text):
             recover_unfinished_hero(ck["state"])
         if stage=="done":
             return snapshot()
+        if not state["party"].get("hero") and not (stage=="resolved" and ck.get("before_adventure")):
+            reply = None
+            if stage=="new" and not departure_before_creation(text,recent):
+                import player_languages
+                reply = (creation_checkpoint(text,state,world,recent)
+                         or quick_build.legacy_scam_prop(text,state,world)
+                         or player_languages.creation_ruling(text,state,world)
+                         or library_trade.inventory_query(text,state,world)
+                         or daily_magic.prepared_list(text,state,world)
+                         or daily_magic.spellbook_list(text,state,world))
+                if reply is None and (reading:=handbook.named_reading(text,recent)):
+                    answer,evidence=reading
+                    reply={"state":state,"world":world,"sources":[],"evidence":evidence,"plan":{},"outcomes":[],"fixed_reply":answer}
+                if reply is None:
+                    reply=known_answer(text,state,world,recent)
+            reply=reply or waiting_for_hero(state,world)
+            reply["before_adventure"]=True
+            advance(action_id,stage,"resolved",reply)
+            continue
         if stage=="new" and state.get("trail_fall_choice"):
             import adventure_trail
             advance(action_id,stage,"resolved",adventure_trail.resolve_fall(text,state,world))
@@ -1486,9 +1518,6 @@ def _run(action_id, text):
             continue
         if stage=="new" and (prepared:=daily_magic.prepared_list(text,state,world) or daily_magic.spellbook_list(text,state,world)):
             advance(action_id,stage,"resolved",prepared)
-            continue
-        if stage=="new" and not state["party"].get("hero") and departure_before_creation(text,recent):
-            advance(action_id,stage,"resolved",waiting_for_hero(state,world))
             continue
         if stage=="new" and "用语言学家专长选择" in text:
             import player_languages
@@ -1757,16 +1786,8 @@ def _run(action_id, text):
             if prepared is not None:
                 advance(action_id,stage,"resolved" if prepared.get("fixed_reply") else "initiative",prepared)
                 continue
-            import rules_physique
-            import growth_drafts
-            import player_languages
-            created=(rules.ability_generation.checkpoint(text,state,world) or growth_drafts.checkpoint(text,state,world) or player_languages.checkpoint(text,state,world) or rules_physique.checkpoint(text,state,world) or
-                     quick_build.resume_background_item(text,state,world,recent) or quick_build.resume_patron_spell(text,state,world,recent) or quick_build.resume_subclass(text,state,world,recent) or quick_build.checkpoint(text,state,world) or quick_build.delegated_roll(text,state,world) or quick_build.delegated_focus(text,state,world))
-            if created is not None:
+            if created:=creation_checkpoint(text,state,world,recent):
                 advance(action_id,stage,"resolved",created)
-                continue
-            if quick_build.guidance_only(text):
-                advance(action_id,stage,"resolved",quick_build.guided_checkpoint(text,state,world))
                 continue
             lesson=rules.rules_downtime.booked_lesson(text,state,world)
             if lesson is not None:

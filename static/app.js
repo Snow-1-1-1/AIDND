@@ -396,7 +396,6 @@ function accept(snapshot, animateId = null) {
   }
   renderMessages(true, animateId);
   renderOverview();
-  if (activePanel !== "chat") renderSheet();
 }
 async function request(path, init) {
   let response;
@@ -423,7 +422,7 @@ async function loadGame() {
     }
     accept(snapshot);
   } catch (err) { error = err.message; }
-  finally { busy = false; controls(); }
+  finally { busy = false; controls(); if (game && activePanel !== "chat") renderSheet(); }
 }
 function showTurnProgress(id) {
   let stopped = false;
@@ -462,7 +461,7 @@ async function submitTurn(turn) {
       accept(await request("/api/game"));
       if (!readPending()) error = "";
     } catch { /* Preserve the action UUID while the local service is offline. */ }
-  } finally { stopProgress(); busy = false; controls(); if (!readPending()) $("#input").focus(); }
+  } finally { stopProgress(); busy = false; controls(); if (game && activePanel !== "chat") renderSheet(); if (!readPending()) $("#input").focus(); }
 }
 async function discardPending() {
   if (busy || !game.pending?.can_discard) return;
@@ -474,7 +473,7 @@ async function discardPending() {
     accept(snapshot?.messages ? snapshot : await request("/api/game"));
     $("#input").value = pending.text; storageSet("draft",pending.text);
   } catch (err) { error = err.message; }
-  finally { busy = false; controls(); }
+  finally { busy = false; controls(); if (game && activePanel !== "chat") renderSheet(); }
 }
 $("#compose").addEventListener("submit", (event) => {
   event.preventDefault();

@@ -113,6 +113,12 @@ def apply(state,op,out,sources):
                          "end_condition":rules.string(op.get("end_condition"),"结束条件",200),
                          "start":state["minutes"],"until":state["minutes"]+duration if duration else None,
                          "place":state.get("scene_location",""),"actor":op.get("actor","hero")}
+            hero=state.get("party",{}).get("hero",{})
+            if hero.get("id") and caster=="hero" and hit["kind"] in ("phb","dmg"):
+                if not op.get("hidden"):
+                    ledger[key].update(viewer=hero["id"],public_label=f"{subject} · {name}")
+                elif op.get("cast_label")==name and name in hero.get("spells",[]):
+                    ledger[key].update(viewer=hero["id"],public_label=name)
             if spell:ledger[key].update(caster=caster,concentration_spell=spell)
         if not op.get("hidden") and hit["kind"] in ("phb","dmg"):
             out.append(f"{subject}：{name}（{reason}）。")
