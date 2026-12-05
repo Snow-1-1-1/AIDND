@@ -42,7 +42,7 @@ def witnessed_memories(ctx):
 def entries(world, query):
     """Prefer textually relevant memories plus recent events and anchored secrets."""
     import memory_topics
-    rows = memory_topics.for_recall(world["memories"])
+    rows = memory_topics.for_recall([m for m in world["memories"] if not m.get("sealed")])
     tokens = set(library._terms(query))
     ranked=[]
     for i,row in enumerate(rows):
@@ -386,7 +386,7 @@ def survey_context(ctx):
 def context(text, recent, state, world, sources, recall):
     private={m.get("action_id") for m in recent if m.get("private_spell") and m.get("action_id")}
     if private:recent=[m for m in recent if m.get("action_id") not in private]
-    engine = {k:v for k,v in state.items() if k not in ("rolls","fallen","book_history","bardic_pending","parry_pending","primal_pending","relentless_pending","weapon_die_pending","endurance_pending","fighter_save_pending","diamond_pending","research_plans","social_magic_memory")}
+    engine = {k:v for k,v in state.items() if k not in ("concealed_threats","rolls","fallen","book_history","bardic_pending","parry_pending","primal_pending","relentless_pending","weapon_die_pending","endurance_pending","fighter_save_pending","diamond_pending","research_plans","social_magic_memory")}
     for field in ("alarms","alarm_receipts","alarm_bells"):engine.pop(field,None)
     engine.pop("message_threads",None)
     if "ground_items" in engine:
@@ -705,6 +705,7 @@ def plan_ops(ctx, feedback=""):
     if rules.cooperation.WORDS.search(question) or ctx.get("权威角色与战局",{}).get("help_actions"):protocol+="\n"+rules.cooperation.SCHEMA
     if rules.ability_generation.TOPIC.search(question) or ctx.get("权威角色与战局",{}).get("pending_abilities"):
         protocol+="\n"+rules.ability_generation.SCHEMA
+    protocol+="\n现场确有隐藏陷阱、潜伏者或暗中扒窃时，plan.concealed是对象：key（稳定身份）、place、owner、object（实际遮挡物）、truth（掀开可见的实物真相）、sign（感知迹象）、inference（智力调查所得推论）、surface（正常表象，不能暗示异常）、consequence（直接揭露后的外在反应）。陷阱填dc，人物填skill=隐匿/巧手和其实际modifier，单位已在场填unit。不要把隐蔽内容写进risk或公开回执；不能代玩家搜寻。"
     protocol+="\n当玩家明确参加有赌注的自由比赛或游戏，只用 wager；它自己投双方骰子、校验本金、以一赔一同时收付款。不要另做check、contest、item。填写opponent（沿用实际同一人的名字）、stake_cp（每方下注铜币）、place（实际比赛地点）、ignored（玩家这次是否明确拒绝先前的劝退）。纯运气不填ability，能力比赛才填属性。profile填写性格、底线、作风、态度、利害关系及手段（守信/止损/灰色）。依当事人选定风格，不把每个对手都写成恶人。无资金或未同意条件时先询问。"
     system = PRINCIPLES + """
 你是规则裁判。先读本轮书摘。返回 JSON {"ops":[],"risk":"角色事前能感知的风险或空串","guidance":"对叙事主持的简短建议","evidence":[{"id":"所用条目id","quote":"支撑该裁定的逐字连续原文"}],"need":["不足时再查的书中短词"]}。
@@ -1079,6 +1080,12 @@ def recall_terms(ctx):
     return draft
 
 
+def observe_intent(text,threats):
+    return deepseek.ask("只分类玩家正在执行的行动，返回JSON {key,method}。仅在玩家实际停下其他事来观察可达的对应现场时选perceive（看听迹象）、insight（判断人物）、investigate（分析结构）。physical仅用于当场实际掀开指定遮挡物或抓住正在操作它的手，必然直接看见其中实物；怀疑、询问、远看、尝试搜身但未实际接触均不算。其他行动、假设或目标不符返回method=other。不得代玩家决定。",
+        {"玩家":text,"现场":[{"key":k,"对象":v["object"],"人物":v.get("owner"),"地点":v["place"]} for k,v in threats.items()]},
+        stage="现场行动识别",temperature=0,max_tokens=120)
+
+
 def wager_scene(ctx,op,public,state,people):
     receipt=state["wagers"]["rounds"][-1]
     name=receipt["opponent"]
@@ -1111,23 +1118,20 @@ def wager_scene(ctx,op,public,state,people):
             line+=f"\n\n{name}朝你说：“{warning}”"
         event["warning"]=warning
     memories=[]
-    if covert:
-        clues=story.get("clues")
-        if not (isinstance(clues,list) and len(clues)>=2 and all(isinstance(c,str) and c.strip() for c in clues[:2])
-                and clues[0].strip()!=clues[1].strip() and isinstance(story.get("secret"),str) and story["secret"].strip()
-                and isinstance(story.get("motive"),str) and story["motive"].strip()):
-            line=f"{name}交割完毕，却扣住账册，叫人来见证，声称你还欠一笔旧账。你要怎样回应？"
-            clues=["你看到账册上所谓的旧账墨迹还没干。","旁边保存的那份副联上没有这一笔。"]
-            story.update(secret=f"{name}临时伪造欠账，试图从别人手里追回损失。",motive=profile["底线"])
-        anchor=f"{name}的隐情·{len(state['wagers']['rounds'])}"
-        memories.append({"kind":"secret","topic":anchor,"text":story["secret"],"actor":name,"motive":story["motive"],
-                         "evidence":clues[:2],"audience":"dm","source":"现场"})
-        for clue in clues[:2]:
-            if clue not in line:line+="\n\n"+clue
-            memories.append({"kind":"clue","topic":clue[:45],"text":clue,"witness":clue,"anchor":anchor,"audience":"hero","source":"现场"})
-        event["underhanded"]=True
+    concealed=None
+    if stage>=2 and profile["手段"]=="灰色" and not op.get("ability"):
+        # Establish the actual object before any observation; never use a DM draft containing private tells for a miss.
+        line=f"{name}点清桌上的筹码，把手放回桌边。"
+        if stage==2:
+            event["warning"]="今天先到这儿吧，你可以拿钱走。"
+            line+=event["warning"]
+        else:line+=f"{name}请旁人留下作证，说这次输赢要当面说清。"
+        concealed={"key":"对局·"+name,"place":place,"owner":name,"object":"桌上的皮垫和庄家操作赌具的手",
+            "skill":"巧手","modifier":2,"arrival":line,"surface":f"{name}的手搁在桌边，筹码堆在面前。","truth":"掀开的皮垫下藏着一套做过手脚的备用赌具。",
+            "sign":"对方收回手时，皮垫边缘跟着移动了一下。","inference":"皮垫下的浅槽与赌具大小吻合，可以趁收手时调换。",
+            "consequence":f"{name}停下手，桌边的人围过来要求他解释。","motive":profile["底线"]}
     memories.append({"kind":"event","topic":name,"witness":line[:450],"text":line[:450],"source":"现场","audience":"hero"})
-    return {"observations":line,"canonical_scene":True,"location":place,"minutes":0,"memories":memories,
+    return {"observations":line,"concealed":concealed,"canonical_scene":True,"location":place,"minutes":0,"memories":memories,
             "storyline":{"route":ctx.get("玩家选择的路线") if ctx.get("玩家选择的路线") in ("支线","主线") else "支线"},
             "npc_updates":[{"name":name,"field":"关系","subject":"主角","fact":event["attitude"],"source":"现场",
                             "cause":public[-1],"interest":event}]}

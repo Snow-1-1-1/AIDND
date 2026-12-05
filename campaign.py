@@ -875,7 +875,7 @@ def apply_plan(ctx, state, sources, *, world=None):
                         raise ValueError("短休计划漏了玩家明确选择的休憩曲。请在 rest 内写 song_of_rest 和实际表演者 id。")
             if commission and not plan.get("need") and adventure_road.planned_departure(state,plan.get("ops",[]),ctx):
                 moved=copy.deepcopy(state)
-                departure=adventure_road.checkpoint("resume",moved,world)
+                departure=road_checkpoint("resume",moved,world)
                 for hit in departure["sources"]:
                     if all(row["id"]!=hit["id"] for row in sources):sources.append(hit)
                 return departure["plan"],moved,departure["outcomes"],departure["rolls"]
@@ -1053,6 +1053,19 @@ def apply_plan(ctx, state, sources, *, world=None):
             import adventure_delivery
             adventure_delivery.guard_plan(new_state,plan["ops"],ctx)
             start_index = len(new_state.get("rolls",[]))
+            observation=[]
+            if spec:=plan.get("concealed"):
+                key,threat=open_threat(new_state,spec)
+                decision=director.observe_intent(request,{key:threat})
+                method=decision.get("method") if decision.get("key")==key else None
+                if method not in ("perceive","insight","investigate","physical"):method="passive"
+                clue=rules.notice_concealed(new_state,threat,method,observation)
+                plan["observed_scene"]=threat["surface"]+(" "+clue if clue else "")
+                if method=="physical":plan["observed_scene"]+=" "+threat["consequence"]
+                for op in plan["ops"]:
+                    if op.get("op")=="start_combat" and "hero" in op.get("actors",[]):
+                        others=[k for k in op.get("surprised",[]) if k!="hero"]
+                        op["surprised"]=others if clue else [*others,"hero"]
             witnesses=None
             if any(o.get("op")=="oath_atone" for o in plan["ops"]):
                 with connection() as db:
@@ -1065,6 +1078,7 @@ def apply_plan(ctx, state, sources, *, world=None):
                                "message_witnesses":ctx.get("传讯的本人见证",{}),"group_witnesses":ctx.get("团体行动的在场见证",[]),"hide_witnesses":ctx.get("身边遮蔽见闻",[]),"jump_observations":ctx.get("跳跃的现场见闻",[]),
                                "help_decisions":rules.cooperation.review(new_state,plan["ops"],ctx)})
             plan.pop(rules.spell_material_story.FIELD,None)
+            public[:0]=observation
             if material_uses:plan[rules.spell_material_story.FIELD]=material_uses
             rows=new_state.get("rolls",[])[start_index:]
             import player_languages
@@ -1176,6 +1190,79 @@ def departure_before_creation(text,recent):
         return offers_departure(selected)
     if not any(offers_departure(option) for option in question.split("还是")):return False
     return bool(re.fullmatch(r"(?:那就|那我|我选|我|就)?(?:一个人|独自|单独|自己|不带同伴|不用搭伴|不用了|可以|好的?|走吧)[吧了。！!\s]*",line))
+
+
+def open_threat(state,spec):
+    key=rules.string(spec.get("key"),"隐蔽事件",120)
+    store=state.setdefault("concealed_threats",{})
+    if key in store:return key,store[key]
+    row={field:rules.string(spec.get(field),field,500) for field in
+         ("place","object","sign","inference","truth","surface","consequence")}
+    row.update(owner=spec.get("owner","现场"),motive=spec.get("motive","隐蔽"))
+    if type(spec.get("dc")) is int:
+        row["dc"]=rules.integer(spec["dc"],1,40,"现场难度")
+    else:
+        skill=spec.get("skill","隐匿")
+        rules.require(skill in ("隐匿","巧手"),"隐蔽行动需使用隐匿或巧手")
+        unit=spec.get("unit")
+        if unit in rules.effects.all_units(state):
+            rules.resolve_check(state,{"actor":unit,"ability":"dex","skill":skill,"reason":"隐蔽行动","hidden":True},[],opposed=True)
+            row["dc"]=state["rolls"][-1]["total"]
+        else:
+            face=rules.dice(20)
+            row["dc"]=face+rules.integer(spec.get("modifier",0),-5,20,"敏捷技能调整值")
+            rules.record(state,[],"隐蔽行动",[face],True,total=row["dc"])
+    row["advantage"]=rules.integer(spec.get("advantage",0),-1,1,"感知环境")
+    store[key]=row
+    return key,row
+
+
+def road_checkpoint(choice,state,world,request=None):
+    ck=adventure_road.checkpoint(choice,state,world,request)
+    entry=adventure_road.record(state)
+    if not entry.get("active_ambush") or ck["plan"]["road_scene"]["location"]!=adventure_road.SITE:return ck
+    key="三猪小径伏击"
+    if key in state.get("concealed_threats",{}):return ck
+    _,row=open_threat(state,{"key":key,"place":adventure_road.SITE,"owner":"伏击者","object":"马尸两侧的路肩灌木",
+        "surface":"林缘的枝叶挨在一起。","sign":"你分辨出路旁灌木后潜伏的身影。","inference":"两侧灌木遮住了能同时封住弯道的射位。",
+        "truth":"枝叶后面藏着持械的地精。","consequence":"失去掩护的伏击者冲了出来。","dc":adventure_road._stealth(state,entry)})
+    row["road"]=True
+    found=rules.notice_concealed(state,row,"passive",ck["outcomes"])
+    if found:
+        entry["spotted_by"].append(state["party"]["hero"]["id"])
+        ck["plan"]["road_scene"]["observations"]+="\n\n"+found
+    return ck
+
+
+def inspect_scene(text,state,world,turn):
+    here=world["location"]
+    active={k:v for k,v in state.get("concealed_threats",{}).items() if v["place"]==here and not v.get("exposed")
+            and (not v.get("road") or adventure_road.record(state).get("active_ambush"))}
+    if not active:return None
+    decision=director.observe_intent(text,active)
+    method=decision.get("method")
+    if method not in ("perceive","insight","investigate","physical"):return None
+    key=decision.get("key")
+    if key not in active:return None
+    row=active[key]
+    out=[]
+    clue=rules.notice_concealed(state,row,method,out)
+    if clue and row.get("road"):
+        entry=adventure_road.record(state)
+        hero_id=state["party"]["hero"]["id"]
+        if hero_id not in entry["spotted_by"]:entry["spotted_by"].append(hero_id)
+        if method=="physical":
+            ck=adventure_road.checkpoint("approach",state,world)
+            ck["plan"]["road_scene"]["observations"]=clue+" "+ck["plan"]["road_scene"]["observations"]
+            return "initiative",ck
+    line=clue or row["surface"]
+    actors=[]
+    if method=="physical":
+        line+=" "+row["consequence"]
+        actors=[{"name":row["owner"],"field":"变化","subject":"秘密暴露","fact":line,"source":"现场","cause":text}] if row["owner"]!="现场" else []
+    memory={"kind":"clue","topic":row["object"],"text":line,"witness":line,"source":"现场","audience":"hero","anchor":"隐蔽现场·"+key}
+    director.remember(world,{"observations":line,"memories":[memory] if clue else [],"npc_updates":actors,"canonical_scene":True},0,turn)
+    return "resolved",{"state":state,"world":world,"plan":{},"sources":[],"outcomes":out,"fixed_reply":line}
 
 
 def run(action_id, text):
@@ -1530,6 +1617,10 @@ def _run(action_id, text):
             advance(action_id,stage,"resolved",reply)
             continue
         if stage=="new" and not state["combat"].get("active"):
+            if inspected:=inspect_scene(text,state,world,action_id):
+                next_stage,data=inspected
+                advance(action_id,stage,next_stage,data)
+                continue
             pending=state.get("pending_departure")
             if (not pending and len(state["party"])>1 and recent and recent[-1]["role"]=="assistant"
                     and recent[-1]["text"].endswith(adventure_road.FORMATION_PROMPT)
@@ -1542,7 +1633,7 @@ def _run(action_id, text):
             site=adventure_road.record(state)
             phase="formation" if pending else "ambush" if (world["location"]==adventure_road.SITE and site.get("active_ambush")) else None
             if phase and (choice:=adventure_road.interpret_transition(text,state,world,recent,phase)):
-                advance(action_id,stage,"initiative",adventure_road.checkpoint(choice,state,world))
+                advance(action_id,stage,"initiative",road_checkpoint(choice,state,world))
                 continue
         if stage=="new" and state.get("trail_fall_choice"):
             import adventure_trail
@@ -1885,7 +1976,7 @@ def _run(action_id, text):
                     and adventure_road._at_departure(world["location"],(adventure_road._departure(world) or {}).get("location"))):
                 road=adventure_road.interpret_transition(text,state,world,recent,"origin")
             if road:
-                advance(action_id,stage,"initiative",adventure_road.checkpoint(road,state,world,request=text))
+                advance(action_id,stage,"initiative",road_checkpoint(road,state,world,request=text))
                 continue
             if receipt:=rules.bardic.jack_question(text,state,world) or hit_die_reply(text,state,world) or potion_reply(text,state,world) or pearl_reply(text,state,world) or staff_armor_reply(text,state,world) or flexible_casting_reply(text,state,world) or dragon_wings_reply(text,state,world) or affinity_duration_reply(text,state,world) or dragon_ancestor_reply(text,state,world) or draconic_resilience_reply(text,state,world):
                 advance(action_id,stage,"resolved",receipt)
@@ -1934,7 +2025,7 @@ def _run(action_id, text):
             # Old pending turns have retrieved sources but have not committed any
             # dice, time, cargo or position. Recover recognized departures under the same ID.
             if (road:=adventure_road.local_intent(text,state,world)) in {"resume","journey"}:
-                advance(action_id,stage,"initiative",adventure_road.checkpoint(road,state,world,request=text))
+                advance(action_id,stage,"initiative",road_checkpoint(road,state,world,request=text))
                 continue
             if rules.rules_travel.relevant(text):
                 present={hit["id"] for hit in ck["sources"]}
@@ -2009,13 +2100,31 @@ def _run(action_id, text):
                 world["epoch"] += 1
                 ctx["近期对话"] = []
                 ctx["当前主角视角编号"] = world["epoch"]
-                ctx["权威角色与战局"] = {k:v for k,v in after.items() if k not in ("rolls","fallen","message_threads")}
+                ctx["权威角色与战局"] = {k:v for k,v in after.items() if k not in ("concealed_threats","rolls","fallen","message_threads")}
                 ctx["新主角入场"] = "世界档案中先前的可见标志只属于前任。当前主角第一次来到这里；只有该主角实际观察到的事，或见证者在本次叙述中真正告诉他的情报，才能成为他的知识。不能替他说话。"
-            ctx["_prior_secrets"]={m["topic"]:m for m in world["memories"] if m["kind"]=="secret"}
+            ctx["_prior_secrets"]={m["topic"]:m for m in world["memories"] if m["kind"]=="secret" and not m.get("sealed")}
             if ck["plan"].get("risk"):
                 ck["plan"]["risk"]=adventure_bridge.public_risk(ctx,after,ck["plan"]["risk"])
             ctx["_engine_settled"]=after!=state
-            draft = director.resolve(ctx,ck["plan"],ck["outcomes"],ck["rolls"],after,people=world.get("people",{}))
+            if ck["plan"].get("concealed") and ck["plan"].get("observed_scene"):
+                draft={"minutes":0}
+            else:
+                draft = director.resolve(ctx,ck["plan"],ck["outcomes"],ck["rolls"],after,people=world.get("people",{}))
+            if spec:=draft.pop("concealed",None) or ck["plan"].get("concealed"):
+                key,threat=open_threat(after,spec)
+                if scene:=ck["plan"].get("observed_scene"):
+                    draft.update(observations=scene,location=threat["place"],memories=[],npc_updates=[],canonical_scene=True)
+                    ck["plan"].pop("risk",None)
+                elif not threat.get("exposed"):
+                    found=rules.notice_concealed(after,threat,"passive",ck["outcomes"])
+                    line=(spec.get("arrival") or spec["surface"])+(" "+found if found else "")
+                    draft.update(observations=line,location=threat["place"],memories=[],canonical_scene=True)
+                    ck["plan"].pop("risk",None)
+                    if found:
+                        draft["memories"]=[{"kind":"clue","topic":threat["object"],"text":found,"witness":found,
+                            "source":"现场","audience":"hero","anchor":"隐蔽现场·"+key}]
+            for key,threat in after.get("concealed_threats",{}).items():
+                worldbook.keep_threat(world,key,threat,action_id)
             if "_whispers" in draft:
                 # Words whispered in character are not a world event, a witnessed
                 # door, or evidence that a request inside the whisper happened.

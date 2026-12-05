@@ -857,6 +857,43 @@ def resolve_check(updated,op,out,ranger_context=None,*,opposed=False):
     return updated["rolls"][-1] if opposed else last
 
 
+def notice_concealed(state,threat,method,out):
+    """Keep all unsuccessful dice on the DM side, including across reloads."""
+    hero=actor(state,"hero")
+    viewer=hero["id"]
+    skill={"passive":"察觉","perceive":"察觉","insight":"洞悉","investigate":"调查"}.get(method)
+    if method=="physical":
+        threat["exposed"]=True
+        return threat["truth"]
+    require(skill is not None,"未知观察方式")
+    ability="int" if skill=="调查" else "wis"
+    seen=threat.setdefault("noticed",{}).setdefault(viewer,[])
+    if method in seen:return threat["inference"] if skill=="调查" else threat["sign"]
+    attempted=threat.setdefault("attempts",{}).setdefault(viewer,{})
+    # The opportunity changes when the obstacle, the observer's condition or the scene changes.
+    advantage=threat.get("advantage",0)
+    circumstance=[threat.get("revision",0),advantage,hero["abilities"][ability],sorted(conditions.all_names(hero)),
+                  hero.get("level"),skill in hero.get("skills",[]),sorted(hero.get("feats",[]))]
+    if attempted.get(method)==circumstance:return None
+    attempted[method]=circumstance
+    check={"actor":"hero","skill":skill,"ability":ability,"passive":True,"dc":10,"hidden":True,
+           "advantage":advantage,"reason":"观察现场"}
+    resolve_check(state,check,[])
+    floor=state["rolls"][-1]["total"]
+    faces=[]
+    total=floor
+    if method!="passive":
+        resolve_check(state,{**check,"passive":False},[],opposed=True)
+        rolled=state["rolls"][-1]
+        total=max(floor,rolled["total"]);faces=rolled["faces"]
+    dc=threat["dc"]
+    if total<dc:return None
+    seen.append(method)
+    label="被动察觉" if method=="passive" else skill
+    record(state,out,f"{label} {total} ≥ {dc}，发现异常。",faces,total=total,dc=dc,success=True)
+    return threat["inference"] if skill=="调查" else threat["sign"]
+
+
 class WagerUnavailable(ValueError):
     """A proposed match cannot start with the money actually available."""
 

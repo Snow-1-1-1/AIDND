@@ -150,6 +150,16 @@ def recall(world, query):
             "相关人物档案":result}
 
 
+def keep_threat(world,key,threat,turn):
+    # The private entry and the public clues are stored independently.
+    topic="隐蔽现场·"+key
+    if not any(m.get("topic")==topic and m.get("kind")=="secret" for m in world["memories"]):
+        world["memories"].append({"kind":"secret","topic":topic,"text":threat["truth"],"source":"主持现场",
+            "actor":threat.get("owner","现场"),"motive":threat.get("motive","隐蔽"),
+            "evidence":[threat["sign"],threat["inference"]],"visible":False,"sealed":True,
+            "dc":threat["dc"],"epoch":world["epoch"],"action":turn,"time":world["elapsed"]})
+
+
 PROFILE_FIELDS=("性格","底线","作风","态度","利害关系")
 
 
