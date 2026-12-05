@@ -1055,7 +1055,7 @@ def apply_plan(ctx, state, sources, *, world=None):
             start_index = len(new_state.get("rolls",[]))
             observation=[]
             if spec:=plan.get("concealed"):
-                key,threat=open_threat(new_state,spec)
+                key,threat=rules.open_threat(new_state,spec)
                 decision=director.observe_intent(request,{key:threat})
                 method=decision.get("method") if decision.get("key")==key else None
                 if method not in ("perceive","insight","investigate","physical"):method="passive"
@@ -1192,38 +1192,13 @@ def departure_before_creation(text,recent):
     return bool(re.fullmatch(r"(?:那就|那我|我选|我|就)?(?:一个人|独自|单独|自己|不带同伴|不用搭伴|不用了|可以|好的?|走吧)[吧了。！!\s]*",line))
 
 
-def open_threat(state,spec):
-    key=rules.string(spec.get("key"),"隐蔽事件",120)
-    store=state.setdefault("concealed_threats",{})
-    if key in store:return key,store[key]
-    row={field:rules.string(spec.get(field),field,500) for field in
-         ("place","object","sign","inference","truth","surface","consequence")}
-    row.update(owner=spec.get("owner","现场"),motive=spec.get("motive","隐蔽"))
-    if type(spec.get("dc")) is int:
-        row["dc"]=rules.integer(spec["dc"],1,40,"现场难度")
-    else:
-        skill=spec.get("skill","隐匿")
-        rules.require(skill in ("隐匿","巧手"),"隐蔽行动需使用隐匿或巧手")
-        unit=spec.get("unit")
-        if unit in rules.effects.all_units(state):
-            rules.resolve_check(state,{"actor":unit,"ability":"dex","skill":skill,"reason":"隐蔽行动","hidden":True},[],opposed=True)
-            row["dc"]=state["rolls"][-1]["total"]
-        else:
-            face=rules.dice(20)
-            row["dc"]=face+rules.integer(spec.get("modifier",0),-5,20,"敏捷技能调整值")
-            rules.record(state,[],"隐蔽行动",[face],True,total=row["dc"])
-    row["advantage"]=rules.integer(spec.get("advantage",0),-1,1,"感知环境")
-    store[key]=row
-    return key,row
-
-
 def road_checkpoint(choice,state,world,request=None):
     ck=adventure_road.checkpoint(choice,state,world,request)
     entry=adventure_road.record(state)
     if not entry.get("active_ambush") or ck["plan"]["road_scene"]["location"]!=adventure_road.SITE:return ck
     key="三猪小径伏击"
     if key in state.get("concealed_threats",{}):return ck
-    _,row=open_threat(state,{"key":key,"place":adventure_road.SITE,"owner":"伏击者","object":"马尸两侧的路肩灌木",
+    _,row=rules.open_threat(state,{"key":key,"place":adventure_road.SITE,"owner":"伏击者","object":"马尸两侧的路肩灌木",
         "surface":"林缘的枝叶挨在一起。","sign":"你分辨出路旁灌木后潜伏的身影。","inference":"两侧灌木遮住了能同时封住弯道的射位。",
         "truth":"枝叶后面藏着持械的地精。","consequence":"失去掩护的伏击者冲了出来。","dc":adventure_road._stealth(state,entry)})
     row["road"]=True
@@ -1234,7 +1209,7 @@ def road_checkpoint(choice,state,world,request=None):
     return ck
 
 
-def inspect_scene(text,state,world,turn):
+def inspect_scene(text,state,world,turn,recent=()):
     here=world["location"]
     active={k:v for k,v in state.get("concealed_threats",{}).items() if v["place"]==here and not v.get("exposed")
             and (not v.get("road") or adventure_road.record(state).get("active_ambush"))}
@@ -1253,16 +1228,24 @@ def inspect_scene(text,state,world,turn):
         if hero_id not in entry["spotted_by"]:entry["spotted_by"].append(hero_id)
         if method=="physical":
             ck=adventure_road.checkpoint("approach",state,world)
-            ck["plan"]["road_scene"]["observations"]=clue+" "+ck["plan"]["road_scene"]["observations"]
+            scene=ck["plan"]["road_scene"]
+            facts=director.public_scene(text,recent,here,row["owner"],{})
+            facts["可见事实"]=clue+" "+scene["observations"]
+            scene["observations"]=director.resolve({},{},[],[],{},observation=facts)["observations"]
             return "initiative",ck
     line=clue or row["surface"]
     actors=[]
     if method=="physical":
         line+=" "+row["consequence"]
         actors=[{"name":row["owner"],"field":"变化","subject":"秘密暴露","fact":line,"source":"现场","cause":text}] if row["owner"]!="现场" else []
-    memory={"kind":"clue","topic":row["object"],"text":line,"witness":line,"source":"现场","audience":"hero","anchor":"隐蔽现场·"+key}
-    director.remember(world,{"observations":line,"memories":[memory] if clue else [],"npc_updates":actors,"canonical_scene":True},0,turn)
-    return "resolved",{"state":state,"world":world,"plan":{},"sources":[],"outcomes":out,"fixed_reply":line}
+    memory={"kind":"clue","topic":row["place"],"text":line,"witness":line,"source":"现场","audience":"hero","anchor":"隐蔽现场·"+key}
+    profile=world.get("people",{}).get(row["owner"],{}).get("interest",{})
+    facts=director.public_scene(text,recent,here,row["owner"],profile)
+    facts["可见事实"]=line
+    draft=director.resolve({},{},out,[],{},observation=facts)
+    draft.update(memories=[memory] if clue else [],npc_updates=actors)
+    director.remember(world,draft,0,turn)
+    return "resolved",{"state":state,"world":world,"plan":{},"sources":[],"outcomes":out,"draft":draft}
 
 
 def run(action_id, text):
@@ -1617,7 +1600,7 @@ def _run(action_id, text):
             advance(action_id,stage,"resolved",reply)
             continue
         if stage=="new" and not state["combat"].get("active"):
-            if inspected:=inspect_scene(text,state,world,action_id):
+            if inspected:=inspect_scene(text,state,world,action_id,recent):
                 next_stage,data=inspected
                 advance(action_id,stage,next_stage,data)
                 continue
@@ -2107,22 +2090,16 @@ def _run(action_id, text):
                 ck["plan"]["risk"]=adventure_bridge.public_risk(ctx,after,ck["plan"]["risk"])
             ctx["_engine_settled"]=after!=state
             if ck["plan"].get("concealed") and ck["plan"].get("observed_scene"):
-                draft={"minutes":0}
+                threat=after["concealed_threats"][ck["plan"]["concealed"]["key"]]
+                name=threat["owner"]
+                profile=world.get("people",{}).get(name,{}).get("interest",{})
+                facts=director.public_scene(text,recent,threat["place"],name,profile)
+                facts["可见事实"]=ck["plan"]["observed_scene"]
+                facts["已结算"]=ck["outcomes"]
+                draft=director.resolve({},{},[],[],{},observation=facts)
+                ck["plan"].pop("risk",None)
             else:
                 draft = director.resolve(ctx,ck["plan"],ck["outcomes"],ck["rolls"],after,people=world.get("people",{}))
-            if spec:=draft.pop("concealed",None) or ck["plan"].get("concealed"):
-                key,threat=open_threat(after,spec)
-                if scene:=ck["plan"].get("observed_scene"):
-                    draft.update(observations=scene,location=threat["place"],memories=[],npc_updates=[],canonical_scene=True)
-                    ck["plan"].pop("risk",None)
-                elif not threat.get("exposed"):
-                    found=rules.notice_concealed(after,threat,"passive",ck["outcomes"])
-                    line=(spec.get("arrival") or spec["surface"])+(" "+found if found else "")
-                    draft.update(observations=line,location=threat["place"],memories=[],canonical_scene=True)
-                    ck["plan"].pop("risk",None)
-                    if found:
-                        draft["memories"]=[{"kind":"clue","topic":threat["object"],"text":found,"witness":found,
-                            "source":"现场","audience":"hero","anchor":"隐蔽现场·"+key}]
             for key,threat in after.get("concealed_threats",{}).items():
                 worldbook.keep_threat(world,key,threat,action_id)
             if "_whispers" in draft:

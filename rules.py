@@ -857,6 +857,31 @@ def resolve_check(updated,op,out,ranger_context=None,*,opposed=False):
     return updated["rolls"][-1] if opposed else last
 
 
+def open_threat(state,spec):
+    key=string(spec.get("key"),"隐蔽事件",120)
+    store=state.setdefault("concealed_threats",{})
+    if key in store:return key,store[key]
+    row={field:string(spec.get(field),field,500) for field in
+         ("place","object","sign","inference","truth","surface","consequence")}
+    row.update(owner=spec.get("owner","现场"),motive=spec.get("motive","隐蔽"))
+    if type(spec.get("dc")) is int:
+        row["dc"]=integer(spec["dc"],1,40,"现场难度")
+    else:
+        skill=spec.get("skill","隐匿")
+        require(skill in ("隐匿","巧手"),"隐蔽行动需使用隐匿或巧手")
+        unit=spec.get("unit")
+        if unit in effects.all_units(state):
+            resolve_check(state,{"actor":unit,"ability":"dex","skill":skill,"reason":"隐蔽行动","hidden":True},[],opposed=True)
+            row["dc"]=state["rolls"][-1]["total"]
+        else:
+            face=dice(20)
+            row["dc"]=face+integer(spec.get("modifier",0),-5,20,"敏捷技能调整值")
+            record(state,[],"隐蔽行动",[face],True,total=row["dc"])
+    row["advantage"]=integer(spec.get("advantage",0),-1,1,"感知环境")
+    store[key]=row
+    return key,row
+
+
 def notice_concealed(state,threat,method,out):
     """Keep all unsuccessful dice on the DM side, including across reloads."""
     hero=actor(state,"hero")

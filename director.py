@@ -1086,6 +1086,21 @@ def observe_intent(text,threats):
         stage="现场行动识别",temperature=0,max_tokens=120)
 
 
+def public_scene(text,recent,place,name,profile):
+    return {"玩家行动":text,"地点":place,"人物":name,
+            "人物表现":{k:profile[k] for k in ("性格","作风","态度") if k in profile},
+            "近期台词":[{"role":m["role"],"text":m["text"]} for m in compact_dialogue(recent)[-5:] if m.get("role") in ("user","assistant") and m.get("text")]}
+
+
+def play_scene(facts):
+    story=deepseek.ask("你是DM。用中文以角色眼前的动作、环境和符合人物性格的对话演完这一拍，给玩家留下回应空间。"
+        "只能呈现公开事实。将可见事实自然演出来；没有发现时写寻常的现场反应，不增写可疑细节，不宣告检定失败。"
+        "玩家的猜测不是事实。保持项目、地点、道具连续，不改变引擎结算。返回JSON：scene为完整正文，attitude为公开态度；"
+        "若要求劝退，warning填正文里的原话。",facts,stage="现场演出",max_tokens=800)
+    rules.string(story.get("scene"),"场景叙事",3000)
+    return story
+
+
 def wager_scene(ctx,op,public,state,people):
     receipt=state["wagers"]["rounds"][-1]
     name=receipt["opponent"]
@@ -1095,49 +1110,64 @@ def wager_scene(ctx,op,public,state,people):
     if prior.get("阶段",0)>=2 and event["ignored"]:event["impact"]="施压"
     profile=worldbook.interest_step(prior,event)
     stage=profile["阶段"]
-    covert=stage==3 and profile["手段"]=="灰色"
-    cue=("按画像体现正常来往或善意","表现戒备，仍遵守约定","明显劝退或提出限度，给玩家留退路",
-         "按画像作出实质回应；守信者依约收场，算计者可以设局，留反制机会")[stage]
+    cue=("按画像正常来往","表现戒备，仍遵守约定","明确劝退或限度，给玩家退路",
+         "根据此前的劝退与人物作风升级公开冲突，留给玩家回应空间")[stage]
     place=op.get("place") or ctx["当前地点"]
-    # Settlement is authoritative. Only observable prose and private evidence are authored here.
-    story=deepseek.ask("为本轮利益交锋写现场反应，钱款已经结算，不能改变输赢。返回 JSON：scene（可见叙事），"
-        "attitude（当前对主角态度），阶段2时warning逐字抄写scene中的劝退原话。只写本局胜负已分之后的现场，保持已约定玩法和用具，不重演比赛、不杜撰前局。若要求盘外招，再给 secret（未公开的真实做法）、motive、clues（两个不同的、"
-        "可由主角查证的小细节，每条是一句观察）。正文不可揭密，不替玩家决定反应。",
-        {"玩家":ctx["输入"],"对手":name,"地点":place,"画像":profile,"阶段要求":cue,"盘外招":covert,
-         "已结算":public,"此前对话":ctx["近期对话"][-4:]},stage="人物交锋",max_tokens=650)
-    line=story.get("scene")
-    if not isinstance(line,str) or not line.strip():
-        line=(f"{name}照约结算。",f"{name}收起笑容，再数了一遍钱。",
-              f"{name}把钱推给你：“今天就到这儿吧，你随时可以走。”",
-              f"{name}摆手拒绝了下一场。")[stage]
-    event["attitude"]=story.get("attitude") if isinstance(story.get("attitude"),str) else profile["态度"]
+    facts=public_scene(ctx["输入"],ctx["近期对话"],place,name,profile)
+    settlement=public[-1]
+    facts.update(阶段要求=cue,已结算=list(public))
+    if stage==2:facts["必填字段"]="warning：NPC明确劝退的一句直接引语，逐字写进scene"
+    memories=[]
+    if stage>=2 and profile["手段"]=="灰色":
+        existing={k:v for k,v in state.get("concealed_threats",{}).items() if v["place"]==place and v["owner"]==name}
+        fields=("object","truth","sign","inference","consequence","surface")
+        payload={**facts,"幕后已有":existing,"利益画像":profile}
+        for attempt in range(2):
+            scheme=deepseek.ask("设计幕后诡计，只输出一层JSON。根据本局实际项目、现有物件与性格设计手法。"
+                "仅在延续已有同一诡计时返回reuse（已有key）；否则按以下字段逐项填中文短句，不加外层字段："
+                "activity（项目和手法短名）、object（可直接接触的遮挡物）、truth（实物真相）、sign（察觉迹象）、"
+                "inference（调查推论）、consequence（揭穿时立即可见的反应）、surface（无暗示的正常表象）。",
+                payload,stage="幕后设计",max_tokens=850)
+            key=scheme.get("reuse")
+            if isinstance(key,str) and key in existing:
+                threat=existing[key]
+                break
+            try:
+                activity=rules.string(scheme.get("activity"),"项目",60)
+                details={k:rules.string(scheme.get(k),k,500) for k in fields}
+            except ValueError as exc:
+                if attempt:raise
+                payload["需要补齐"]=str(exc)
+                continue
+            key,threat=rules.open_threat(state,{**details,"key":"对局·"+name+"·"+activity,"place":place,
+                "owner":name,"skill":"巧手","modifier":2,"motive":profile["底线"]})
+            break
+        if not threat.get("exposed"):
+            found=rules.notice_concealed(state,threat,"passive",public)
+            if found:
+                facts["可见事实"]=found
+                memories.append({"kind":"clue","topic":name,"text":found,"witness":found,"source":"现场","audience":"hero","anchor":"隐蔽现场·"+key})
+    story=play_scene(facts)
+    line=story["scene"]
+    event["attitude"]=story.get("attitude") or profile["态度"]
     if stage==2:
         warning=story.get("warning")
-        if not isinstance(warning,str) or not warning.strip() or warning not in line:
-            warning="你现在收手，账就清了。"
-            line+=f"\n\n{name}朝你说：“{warning}”"
+        if not isinstance(warning,str) or not warning.strip():
+            reply=deepseek.ask("提取或续写NPC符合当前语气的一句劝退台词，JSON返回warning。",{"公开场景":line},stage="人物劝退",max_tokens=150)
+            warning=reply.get("warning")
+        warning=rules.string(warning,"劝退原话",240)
+        if warning not in line:line+="\n\n"+warning
         event["warning"]=warning
-    memories=[]
-    concealed=None
-    if stage>=2 and profile["手段"]=="灰色" and not op.get("ability"):
-        # Establish the actual object before any observation; never use a DM draft containing private tells for a miss.
-        line=f"{name}点清桌上的筹码，把手放回桌边。"
-        if stage==2:
-            event["warning"]="今天先到这儿吧，你可以拿钱走。"
-            line+=event["warning"]
-        else:line+=f"{name}请旁人留下作证，说这次输赢要当面说清。"
-        concealed={"key":"对局·"+name,"place":place,"owner":name,"object":"桌上的皮垫和庄家操作赌具的手",
-            "skill":"巧手","modifier":2,"arrival":line,"surface":f"{name}的手搁在桌边，筹码堆在面前。","truth":"掀开的皮垫下藏着一套做过手脚的备用赌具。",
-            "sign":"对方收回手时，皮垫边缘跟着移动了一下。","inference":"皮垫下的浅槽与赌具大小吻合，可以趁收手时调换。",
-            "consequence":f"{name}停下手，桌边的人围过来要求他解释。","motive":profile["底线"]}
     memories.append({"kind":"event","topic":name,"witness":line[:450],"text":line[:450],"source":"现场","audience":"hero"})
-    return {"observations":line,"concealed":concealed,"canonical_scene":True,"location":place,"minutes":0,"memories":memories,
+    return {"observations":line,"canonical_scene":True,"location":place,"minutes":0,"memories":memories,
             "storyline":{"route":ctx.get("玩家选择的路线") if ctx.get("玩家选择的路线") in ("支线","主线") else "支线"},
             "npc_updates":[{"name":name,"field":"关系","subject":"主角","fact":event["attitude"],"source":"现场",
-                            "cause":public[-1],"interest":event}]}
+                            "cause":settlement,"interest":event}]}
 
 
-def resolve(ctx, plan, public, rolls, state, *, people=None):
+def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
+    if facts:=observation:
+        return {"observations":play_scene(facts)["scene"],"location":facts["地点"],"minutes":0,"canonical_scene":True}
     if wager:=next((o for o in plan.get("ops",[]) if o.get("op")=="wager"),None):
         return wager_scene(ctx,wager,public,state,people)
     if (plan.get("stationary_dodge") and plan.get("ops")==[{"op":"use","name":"回避"}]
