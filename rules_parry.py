@@ -87,7 +87,12 @@ def weapon_prompt(state,pending):
     return f"{q['weapon']}的原始伤害骰为 {q['faces']}。第 {q['index']+1} 枚是 {q['faces'][q['index']]}，要使用巨武器战斗吗？回复“重掷”或“保留”。"
 
 
+def optional(actor,feature,prompt):
+    return decide({"type":"optional","actor":actor,"feature":feature,"prompt":prompt})
+
+
 REPLY_OPTIONS={
+    "optional_pending":("采用","保留"),
     "weapon_die_pending":("重掷这枚","保留这枚"),
     "primal_pending":("使用不屈勇武","保留原总值"),
     "relentless_pending":("发动坚韧狂暴","放弃这次体质豁免"),
@@ -103,6 +108,8 @@ def pending_type(state):
 
 
 def options(key):
+    if key=="optional_pending":
+        return "optional_decision","actor",lambda text:{"采用":True,"保留":False}.get(text.strip(" 。！")),lambda state,p:p["question"]["prompt"]+"（采用 / 保留）"
     if key=="weapon_die_pending":return "weapon_die_decision","actor",weapon_answer,weapon_prompt
     if key=="endurance_pending":return "endurance_decision","actor",endurance_answer,endurance_prompt
     if key=="fighter_save_pending":return "fighter_save_decision","actor",fighter_save_answer,fighter_save_prompt
@@ -152,7 +159,8 @@ def run(execute,state,ops,sources,kwargs):
             asking=asking or any(isinstance(o,dict) and o.get("great_weapon_reroll")=="ask" for o in ops)
         monk=any(r.build.diamond_soul(card) for card in state.get("party",{}).values())
         optional_resource=any(card.get("resources",{}).get(name,{}).get("remaining",0)>0
-                              for card in state.get("party",{}).values() for name in ("不屈","坚韧不屈"))
+                              for card in state.get("party",{}).values() for name in ("不屈","坚韧不屈","幸运点"))
+        asking=asking or any(c.get("class_levels",{}).get("游荡者",0)>=5 or c.get("class_levels",{}).get("武僧",0)>=3 for c in state.get("party",{}).values())
         if _frame.get() or not (armed or arming or asking or monk or optional_resource):return primal.run(execute,state,ops,sources,kwargs)
         tape=[];choices=[];work=state
     frame={"tape":tape,"index":0,"choices":choices,"step":0}
@@ -162,7 +170,7 @@ def run(execute,state,ops,sources,kwargs):
         if work is not state:state.clear();state.update(work)
         return result
     except Pause as exc:
-        key={"indomitable":"primal_pending","relentless":"relentless_pending","endurance":"endurance_pending","fighter_save":"fighter_save_pending","diamond":"diamond_pending","weapon_die":"weapon_die_pending"}.get(exc.question.get("type"),"parry_pending")
+        key={"optional":"optional_pending","indomitable":"primal_pending","relentless":"relentless_pending","endurance":"endurance_pending","fighter_save":"fighter_save_pending","diamond":"diamond_pending","weapon_die":"weapon_die_pending"}.get(exc.question.get("type"),"parry_pending")
         if p:state.pop(pending_key)
         state[key]={"question":exc.question,"tape":tape,"choices":choices,"ops":copy.deepcopy(ops),
                     "sources":copy.deepcopy(list(sources)),"kwargs":copy.deepcopy(kwargs)}

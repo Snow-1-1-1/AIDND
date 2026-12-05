@@ -53,7 +53,7 @@ def radiant_rider(state,op,weapon,out,critical):
     if level:
         r.require(paladin>=2,"尚未取得至圣斩")
         rank=build.spend_slot(c,1,{"rank":level,"pact":op.get("pact",False)})
-        ndice+=min(rank+1,5)
+        ndice+=min(rank+1,5)+int(r.spell_hits.current_creature_type(r.actor(state,t)) in {"亡灵","不死生物","邪魔","undead","fiend"})
     if ndice:
         amount=r.damage_roll(state,f"{ndice}d8",out,"至圣斩",critical)
         r.harm(state,t,amount,out,key,critical,damage_type="光耀")

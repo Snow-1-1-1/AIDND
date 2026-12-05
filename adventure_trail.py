@@ -226,25 +226,7 @@ def _hazard(s,e,idx,leader,searching,fast,here,out,hold=False,slow_fall=None):
 
 
 def _fall_ten_feet(s,target,out,reason,slow_fall=None):
-    rolled=rules.damage_roll(s,"1d6",out,reason)
-    card=s["party"][target]
-    level=card.get("class_levels",{}).get("武僧",card.get("level",0) if card.get("class")=="武僧" else 0)
-    if level>=4:
-        feature=library.read("phb:r78-1676")
-        if feature:
-            try:
-                rules.spend(s if slow_fall==target else deepcopy(s),target,"reaction")
-            except ValueError as exc:
-                out.append(f"轻身坠无法发动：{exc}。")
-            else:
-                if slow_fall!=target:
-                    s["trail_fall_choice"]={"actor":target,"damage":rolled,"reduction":5*level}
-                    return
-                prevented=min(rolled,5*level)
-                rolled-=prevented
-                out.append(f"{card['name']}用反应发动轻身坠，减免 {prevented} 点坠落伤害。〔phb:r78-1676〕")
-    if rules.harm(s,target,rolled,out,damage_type="钝击",trap=True):
-        rules.conditions.apply_condition(s,target,"倒地",{},out)
+    rules.fall(s,target,10,out,trap=True,reason=reason,authorized=slow_fall==target)
 
 
 def fall_prompt(s):
@@ -263,8 +245,7 @@ def resolve_fall(text,s,world):
         if accept:
             rules.spend(s,p["actor"],"reaction")
             damage=max(0,damage-p["reduction"])
-        if rules.harm(s,p["actor"],damage,out,damage_type="钝击",trap=True):
-            rules.conditions.apply_condition(s,p["actor"],"倒地",{},out)
+        rules.land(s,p["actor"],damage,out,trap=True)
         del s["trail_fall_choice"]
         reply=("你选择发动轻身坠。" if accept else "你选择保留反应。")+"".join(out)
     src=library.read("phb:r78-1676")

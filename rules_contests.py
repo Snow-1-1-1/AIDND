@@ -125,10 +125,20 @@ def apply(state,op,out,context):
                   "对抗双方须在场且能参与这项活动。")
         r.require(isinstance(side.get("ability"),str) and side["ability"] in r.ABILITIES,"请分别给出实际参与双方的属性。")
         r.require(not any(k in side for k in ("dc","save","passive")),"对抗比较双方主动属性检定的总值。")
+    reason=r.string(op.get("reason"),"双方争夺的事项",180)
+    kind=op.get("contest_kind")
+    if not kind and not any(word in reason for word in ("挣脱","逃脱","解除","抵抗")):
+        if "擒抱" in reason:kind="grapple"
+        elif "推撞" in reason or "推倒" in reason:kind="shove"
+    if kind in ("grapple","shove"):
+        attacker,defender=r.actor(state,a),r.actor(state,b)
+        r.require(r.feat_support.size(defender)<=r.feat_support.size(attacker)+1,"目标体型最多比自身大一级")
+        if kind=="grapple":
+            hands=attacker.get("hands",{})
+            r.require(not hands.get("main") or not hands.get("off"),"擒抱需要一只空手")
     if state["combat"].get("active"):
         r.require({a,b}<=set(state["combat"]["actors"]),"对抗双方须在本场战斗中。")
         r.spend(state,a,"action")
-    reason=r.string(op.get("reason"),"双方争夺的事项",180)
     hidden=op.get("hidden",False)
     r.require(isinstance(hidden,bool),"对抗是否公开须为布尔值。")
     rows=[]

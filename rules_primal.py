@@ -97,16 +97,16 @@ def checkpoint(text,state,world):
     import rules as r
     ck={"state":state,"world":world,"sources":[],"outcomes":[],"plan":{}}
     pending_key=r.parry.pending_type(state)
-    if pending_key in ("primal_pending","relentless_pending","weapon_die_pending","endurance_pending","fighter_save_pending","diamond_pending"):
+    if pending_key in ("optional_pending","primal_pending","relentless_pending","weapon_die_pending","endurance_pending","fighter_save_pending","diamond_pending"):
         import rules_rage
         pending=state[pending_key]
         command,field,read,describe=r.parry.options(pending_key)
-        proof=evidence({"primal_pending":MIGHT,"relentless_pending":rules_rage.RELENTLESS,"endurance_pending":"phb:r41-815","fighter_save_pending":"phb:r72-1203","diamond_pending":"phb:r79-578","weapon_die_pending":"phb:r72-350"}[pending_key])
+        proof=None if pending_key=="optional_pending" else evidence({"primal_pending":MIGHT,"relentless_pending":rules_rage.RELENTLESS,"endurance_pending":"phb:r41-815","fighter_save_pending":"phb:r72-1203","diamond_pending":"phb:r79-578","weapon_die_pending":"phb:r72-350"}[pending_key])
         use=read(text)
-        if use is None:return {**ck,"evidence":[proof],"fixed_reply":describe(state,pending)}
+        if use is None:return {**ck,"evidence":[proof] if proof else [],"fixed_reply":describe(state,pending)}
         before=len(state["rolls"])
         result=r.apply(state,[{"op":command,"actor":pending["question"][field],"use":use}],user_request=text)
-        return {**ck,"evidence":[proof],"outcomes":result,"fixed_reply":"\n".join(result),
+        return {**ck,"evidence":[proof] if proof else [],"outcomes":result,"fixed_reply":"\n".join(result),
                 "rolls":state["rolls"][before:]}
     if not re.search(r"不屈勇武|原初斗士|坚韧狂暴",text):return
     key=actor_in(text);card=state.get("party",{}).get(key,{})

@@ -368,6 +368,10 @@ def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
         import adventure_kennel
         feet=adventure_kennel.combat_move(state,key,current+feet,forced or up_to)-current
     if not forced:
+        for fx in origins(c,"驱散"):
+            source=combat["positions"].get(fx["caster_id"])
+            if source is not None and abs(current+feet-source)<=30:
+                r.require((current-source)*feet>=0,"受驱散时不能主动靠近引导神力者")
         if r.familiars.own(state,key):c["moving_by"]=op.get("mode","walk")
         r.require(not r.feat_support.active_mount(state,c),"骑乘时须移动坐骑或先下马")
         r.require(c["status"]=="alive" and (reaction or r.beasts.on_turn(state,key)) and r.effects.speed(c)>0,"当前不能自主移动")

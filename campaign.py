@@ -455,7 +455,13 @@ def npc_step(ctx, ck, recent=()):
     for attempt in range(3):
         try:
             if ck.get("plan",{}).get("road_scene"):ctx["road_scene"]=True
-            ops = director.npc_actions(ctx,state,key,feedback) if attempt<2 and (not surprised or may_rage) else []
+            turned=rules.conditions.origins(rules.actor(state,key),"驱散")
+            if turned and not surprised:
+                direction=1 if c["positions"][key]>=c["positions"].get(turned[0]["caster_id"],0) else -1
+                speed=rules.effects.speed(rules.actor(state,key))
+                ops=[{"op":"use","actor":key,"name":"疾走"},{"op":"move","actor":key,"feet":direction*(c["budgets"][key]["feet"]+speed)}] if speed and attempt==0 else [{"op":"use","actor":key,"name":"回避"}]
+            else:
+                ops = director.npc_actions(ctx,state,key,feedback) if attempt<2 and (not surprised or may_rage) else []
             if state.get("hiding"):ops=rules.hiding.npc_actions(state,key,ops)
             outcomes = rules.apply(state,ops+[{"op":"turn"}],ck["sources"],travel_context={
                 "help_decisions":rules.cooperation.review(state,ops,ctx),"group_witnesses":ctx.get("团体行动的在场见证",[])})
@@ -2054,7 +2060,9 @@ def _run(action_id, text):
             more = npc_step(ctx,ck,recent)
             if pending_key:=rules.parry.pending_type(ck["state"]):
                 pending=ck["state"][pending_key]
-                if pending_key=="parry_pending":
+                if pending_key=="optional_pending":
+                    refs,proof=[],[]
+                elif pending_key=="parry_pending":
                     refs,proof=rules.maneuvers.evidence(rules.actor(ck["state"],pending["question"]["defender"]),rules.parry.NAME)
                 else:
                     import rules_rage
