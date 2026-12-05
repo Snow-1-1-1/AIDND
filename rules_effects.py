@@ -201,6 +201,12 @@ def roll_adjustments(state,actor_key,target_key,attack,save_ability,advantage,on
     if not actor_key:return advantage,adjustments
     unit=r.actor(state,actor_key);names=effect_names(unit)
     flags={advantage}
+    traits=unit.get("stat_traits",{})
+    if save_ability and "魔法抗性" in traits and ((context or {}).get("spell_caster") or (context or {}).get("magical") or r._casting_magic.get()):flags.add(1)
+    if attack and "集群战术" in traits:
+        positions=state.get("combat",{}).get("positions",{})
+        if target_key in positions and any(other not in (actor_key,target_key) and r.feat_support.friendly(state,other)==r.feat_support.friendly(state,actor_key)
+                and r.feat_support.awake(r.actor(state,other)) and r.distance(state,other,target_key)<=5 for other in positions):flags.add(1)
     if r.barbarian_instinct.danger(state,actor_key,save_ability,context):flags.add(1)
     if helped or reckless:flags.add(1)
     if (save_ability in {"int","wis","cha"} and "侏儒狡黠" in unit.get("traits",[])

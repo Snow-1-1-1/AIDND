@@ -100,7 +100,7 @@ def turn_spell(state,key,spell,level,action):
     """PHB 202: on the turn of the bonus-action spell only other action cantrips qualify."""
     fight=state["combat"]
     if not fight.get("active"):return
-    card=state["party"][key]
+    card=r.actor(state,key)
     if spell!=NAME and NAME not in card.get("spells",[]) and NAME not in card.get("gift_spells",{}):return
     spent=fight.setdefault("shillelagh_casting",{})
     stamp=[fight["round"],fight["index"]]

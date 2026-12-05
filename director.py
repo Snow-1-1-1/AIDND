@@ -771,6 +771,9 @@ def npc_actions(ctx, state, key, feedback):
         return [{**op,"actor":key} for op in (orders or [{"op":"use","name":"闪避"}])]
     import party_witnesses
     request=party_witnesses.npc_request(ctx,state,key,feedback)
+    monster=state["enemies"].get(key,{})
+    if monster.get("stat_traits"):
+        request["数据块动作"]={"条文":monster["stat_traits"],"已耗充能":monster.get("spent_actions",[]),"可施法术":monster.get("monster_spells",{}),"剩余法术位":monster.get("monster_slots",{}),"入口":"多重攻击及充能动作用monster_action(actor,name,target)，数据块施法用cast。"}
     if rules.barbarian_instinct.can_open(state,key):
         request["野性直觉"]={"规则":rules.primal.evidence(rules.barbarian_instinct.FERAL),
                          "选择":"接受突袭可提交空行动；若要在本回合行动，先以附赠动作进入狂暴。",
@@ -802,7 +805,7 @@ stabilize.target 是急救对象；help 指明协助对象与事项。可根据�
 返回 JSON {"ops":[]}。只为当前单位规划移动和动作。缺少合法动作可以观察待机。引擎负责结束回合。
 不要包含turn/end_combat/spawn，也不要控制其他人。"""+protocol,request,temperature=.2,stage="非玩家回合",max_tokens=1000)
     ops = decision.get("ops")
-    allowed = {"move","attack","cast","escape","use","resource","stabilize","check","equip","help"}
+    allowed = {"monster_action","hide","move","attack","cast","escape","use","resource","stabilize","check","equip","help"}
     if "野性直觉" in request and isinstance(ops,list) and ops:
         first=ops[0]
         if not (isinstance(first,dict) and first.get("op")=="feature" and first.get("name")=="狂暴"
@@ -817,6 +820,13 @@ stabilize.target 是急救对象；help 指明协助对象与事项。可根据�
     if not isinstance(ops,list) or len(ops)>8 or any(
             not isinstance(o,dict) or o.get("actor")!=key or o.get("op") not in allowed for o in ops):
         raise ValueError("只可为当前单位提交本回合的动作")
+    if "多重攻击" in monster.get("stat_traits",{}):
+        indexes=[i for i,o in enumerate(ops) if o["op"]=="attack" and set(o)<={"op","actor","weapon","target"}]
+        if len(indexes)>1 and indexes==list(range(indexes[0],indexes[-1]+1)):
+            attacks=ops[indexes[0]:indexes[-1]+1]
+            if [o.get("weapon") for o in attacks]==rules.multiattack_combo(monster):
+                ops[indexes[0]:indexes[-1]+1]=[{"op":"monster_action","name":"多重攻击","actor":key,
+                                                "targets":[o["target"] for o in attacks]}]
     return ops
 
 
@@ -1356,7 +1366,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             request["资料摘录"]=[h for h in request["资料摘录"] if h["kind"]!="campaign"]+hooks[:1]
             request["场景边界"]="开局只演出眼前的委托和起点。人物仍在出发地；玩家没有决定沿哪条路旅行。提一句队伍准备好了，将下一个决定交还玩家。账本中的个人行囊与受托运送的整车货物是不同财产。"
             anchored_time=0
-    combat_actions={"cast","attack","move","stand","pickup","turn","start_combat","end_combat","effect","use","resource","feature","ruling","end_concentration","death_save","stabilize","charges"}
+    combat_actions={"monster_action","cast","attack","move","stand","pickup","turn","start_combat","end_combat","effect","use","resource","feature","ruling","end_concentration","death_save","stabilize","charges"}
     combat_actions.update({"light_object","dismiss_light","dancing_lights","read_magic","wake_sleep","berry","jump","step_wind"})
     if any(o.get("op") in {"cast","revive"} for o in ops):combat_actions.update({"equip","book_binding","book_progress","revive"})
     if plan.get("intrinsic_time_only") or ops and all(o.get("op") in combat_actions for o in ops) and not re.search(r"等待|等到|前往|赶路|旅行|行军|休息|分钟后|小时后|直到",ctx.get("输入","")):

@@ -4,6 +4,7 @@ import unicodedata
 
 OPS = {"book_table","book_progress","book_binding","book_option","attune","unattune","wear_magic","charges","pearl_of_power","staff_self_armor","staff_mage_armor","staff_shield","drink_healing_potion"}
 SCHEMA = """
+卷轴和充能物品施法用cast(item=背包中的确切物品,spell=施展的法术,rank=可选升环)，不用另扣充能或法术位。
 喝治疗药水或给队友喂药用 drink_healing_potion，actor 持药并使用动作，target 为自己或能接触到的队友，item 为背包中确切的药水名称，source 为城主指南第140页治疗药水表或普通治疗药水的战役附录条目。
 使用防护法杖施放法师护甲用 staff_mage_armor，target 为可触及的自愿目标，给他人施放时填 willing_targets，item 为防护法杖，source 为战役附录物品原文。这个动作自行扣除充能。防护法杖施放护盾术用 staff_shield，消耗动作和2充能。
 法力再生珍珠用 pearl_of_power，item 为法力再生珍珠，source 取物品条文，rank 选择已消耗法术位的原环阶。兼职角色选择契约位时填 pact:true。命令语、动作与黎明次数由引擎核对。
@@ -37,11 +38,87 @@ def expire_bindings(state):
             finish_binding(state,key,"持续时间结束",row["until"])
 
 
+def worn_properties(hit,need):
+    compact=norm(hit["text"])
+    spec={"requires_attunement":need,"source":hit["id"]}
+    bonus=re.search(r"(?:你的)?ac(和豁免(?:检定)?)?(?:获得|具有|得到)\+(\d+)加值",compact)
+    if bonus:
+        spec["AC"]=int(bonus[2])
+        if bonus[1]:spec["save"]=int(bonus[2])
+    spec["unarmored"]="没有穿着护甲也没有使用盾牌" in compact
+    if save:=re.search(r"豁免(?:检定)?(?:获得|具有|得到)\+(\d+)加值",compact):spec["save"]=int(save[1])
+    return spec
+
+
 def magic_bonus(card, stat):
     worn=card.get("worn_magic",{})
+    for spec in worn.values():
+        if "unarmored" not in spec and spec.get("source"):
+            import library
+            hit=library.read(spec["source"])
+            if hit:spec.update(worn_properties(hit,spec["requires_attunement"]))
     return sum(spec.get(stat,0) for name,spec in worn.items()
                if card.get("inventory",{}).get(name,0)>0 and
+               (not spec.get("unarmored") or not (card.get("armor") or card.get("shield"))) and
                (not spec["requires_attunement"] or name in card.get("attuned",[])))
+
+def attunement_requirement(descriptor):
+    clause=re.search(r"\((?:须|需|需要)([^()]*?)同调\)",norm(descriptor))
+    return clause[1] if clause else ""
+
+
+def check_requirement(card,requirement,out):
+    import rules
+    jobs=card.get("class_levels") or {card.get("class"):card.get("level",0)}
+    device=jobs.get("游荡者",0)>=13 and card.get("subclasses",{}).get("游荡者")=="盗贼"
+    applicable=[j for j in rules.CLASS if j in requirement]
+    if "诗人" in requirement:applicable.append("吟游诗人")
+    if applicable and not device:rules.require(any(j in jobs for j in applicable),"不满足该物品的职业先决条件")
+    if "矮人" in requirement and not device:rules.require("矮人" in card["race"],"该物品要求矮人同调")
+    if "精灵或半精灵" in requirement and not device:rules.require("精灵" in card["race"],"该物品要求精灵或半精灵同调")
+    if "中立善良" in requirement:rules.require(card.get("alignment")=="中立善良","该物品要求中立善良阵营")
+    for alignment in ("善良","邪恶"):
+        if alignment+"阵营生物" in requirement:
+            rules.require(card.get("alignment","").endswith(alignment),f"该物品要求{alignment}阵营")
+    if "非守序" in requirement:
+        alignment=card.get("alignment")
+        rules.require(alignment in rules.dmg_options.ALIGNMENTS and not alignment.startswith("守序"),"该物品要求已确定的非守序阵营")
+    minimum=re.search(r"(\d+)级",requirement)
+    if minimum and not device:rules.require(card["level"]>=int(minimum[1]),"不满足该物品的等级先决条件")
+    if "施法者" in requirement:rules.require(rules.build.has_spell(card),"须具备施法能力")
+    if device and (applicable or "矮人" in requirement or "精灵或半精灵" in requirement or minimum):
+        out.append("使用魔法装置允许忽略该物品的职业、种族和等级要求（玩家手册第97页）。")
+
+
+def service_attunement(state):
+    import rules
+    for key,card in state["party"].items():
+        for item in list(card.get("attuned",[])):
+            meta=card.setdefault("attunement_details",{}).setdefault(item,{})
+            if "requirement" not in meta:
+                import library
+                sid=rules.divination.item_source(item,library._ready)
+                hit=library.read(sid) if sid else None
+                meta["requirement"]=attunement_requirement("".join(hit["text"].splitlines()[:6])) if hit else ""
+            try:check_requirement(card,meta.get("requirement",""),[])
+            except ValueError:
+                card["attuned"].remove(item)
+                rules.recalc_ac(card)
+                continue
+            if card.get("inventory",{}).get(item):meta.pop("away",None);continue
+            distances=[]
+            for other,holder in state["party"].items():
+                if holder["inventory"].get(item):
+                    a,b=(rules.divination.where(state,k) for k in (key,other))
+                    distances.append(rules.exploration_magic.known_distance(a,b) if a is not None and b is not None else None)
+            for row in state.get("ground_items",[]):
+                if row.get("item")==item and row.get("location")==rules.divination.scene(state):
+                    distances.append(rules.exploration_magic.known_distance(rules.divination.where(state,key),row.get("position")))
+            if distances and any(d is not None and d<=100 for d in distances):meta.pop("away",None)
+            elif state["minutes"]-meta.setdefault("away",state["minutes"])>=1440:
+                card["attuned"].remove(item)
+                rules.recalc_ac(card)
+
 
 def tables(text):
     result=[]
@@ -166,7 +243,7 @@ def apply(state,op,out,sources):
         rec["value"]+=delta;rec["last_event"]=reason
         out.append(f"{card['name']}的{name} {delta:+}，累计 {rec['value']} {unit}（{reason}）。");return
     item=rules.string(op.get("item"),"魔法物品",90)
-    rules.require(card["inventory"].get(item,0)>0,"背包里没有这件物品")
+    rules.require(kind=="unattune" or card["inventory"].get(item,0)>0,"背包里没有这件物品")
     heading=hit["title"].rsplit(" · ",1)[-1]
     from library import CAMPAIGN_ITEM_NAMES
     item_name=CAMPAIGN_ITEM_NAMES.get(item,item)
@@ -183,7 +260,7 @@ def apply(state,op,out,sources):
         if target!=actor:
             start,end=(rules.divination.where(state,k) for k in (actor,target))
             rules.require(patient["status"]!="dead","死者需要复活")
-            rules.require(start is not None and end is not None and abs(start-end)<=5,"需要靠近到能够接触受药者的位置")
+            rules.require(start is not None and end is not None and rules.exploration_magic.separation(start,end)<=5,"需要靠近到能够接触受药者的位置")
         rules.spend(state,actor,"action")
         rules.process(state,dict(op="item",actor=actor,item=item,quantity=-1,reason="饮用治疗药水"),out,sources)
         rules.heal(patient,rules.damage_roll(state,dice[1],out,"治疗药水恢复"),out)
@@ -197,11 +274,7 @@ def apply(state,op,out,sources):
         worn=card.setdefault("worn_magic",{})
         if op.get("worn",True):
             rules.require(any(k in descriptor for k in ("戒指","斗篷","项链","护符","奇物","护腕")),"护甲、盾牌与武器使用equip操作")
-            spec={"requires_attunement":need,"source":hit["id"]}
-            bonus=re.search(r"(?:你的)?ac(和豁免(?:检定)?)?(?:获得|具有|得到)\+(\d+)加值",compact)
-            if bonus:
-                spec["AC"]=int(bonus[2])
-                if bonus[1]:spec["save"]=int(bonus[2])
+            spec=worn_properties(hit,need)
             worn[item]=spec
         else:
             rules.require(item in worn,"尚未着装该物品")
@@ -211,28 +284,8 @@ def apply(state,op,out,sources):
     if kind in ("attune","unattune"):
         if kind=="attune":
             rules.require(need and all(CAMPAIGN_ITEM_NAMES.get(n,n)!=item_name for n in attuned) and len(attuned)<3,"需要可同调、尚未同调的物品和空闲的同调位")
-            jobs=card.get("class_levels",{card["class"]:card["level"]})
-            header=norm(descriptor)
-            clause=re.search(r"\((?:须|需|需要)([^()]*?)同调\)",header)
-            requirement=clause[1] if clause else ""
-            device=jobs.get("游荡者",0)>=13 and card.get("subclasses",{}).get("游荡者")=="盗贼"
-            applicable=[j for j in rules.CLASS if j in requirement]
-            if "诗人" in requirement:applicable.append("吟游诗人")
-            if applicable and not device:rules.require(any(j in jobs for j in applicable),"不满足该物品的职业先决条件")
-            if "矮人" in requirement and not device:rules.require("矮人" in card["race"],"该物品要求矮人同调")
-            if "精灵或半精灵" in requirement and not device:rules.require("精灵" in card["race"],"该物品要求精灵或半精灵同调")
-            if "中立善良" in requirement:rules.require(card.get("alignment")=="中立善良","该物品要求中立善良阵营")
-            for alignment in ("善良","邪恶"):
-                if alignment+"阵营生物" in requirement:
-                    rules.require(card.get("alignment","").endswith(alignment),f"该物品要求{alignment}阵营")
-            if "非守序" in requirement:
-                alignment=card.get("alignment")
-                rules.require(alignment in rules.dmg_options.ALIGNMENTS and not alignment.startswith("守序"),"该物品要求已确定的非守序阵营")
-            minimum=re.search(r"(\d+)级",requirement)
-            if minimum and not device:rules.require(card["level"]>=int(minimum[1]),"不满足该物品的等级先决条件")
-            if "施法者" in requirement:rules.require(rules.build.has_spell(card),"须具备施法能力")
-            if device and (applicable or "矮人" in requirement or "精灵或半精灵" in requirement or minimum):
-                out.append("使用魔法装置允许忽略该物品的职业、种族和等级要求（玩家手册第97页）。")
+            requirement=attunement_requirement(descriptor)
+            check_requirement(card,requirement,out)
         else:
             rules.require(item in attuned and "诅咒" not in text,"物品未同调或诅咒阻止自愿解除")
             rules.require(item!="月刃","按月刃条文，同调持续至持有者死亡或武器被摧毁。")
@@ -242,7 +295,13 @@ def apply(state,op,out,sources):
         if not op.get("spend_short_rest",True):
             rules.require(card.get("last_short_rest_at")==state["minutes"],"须刚完成同一段短休")
         card["attunement_rest"]=state["minutes"]
-        if kind=="attune": attuned.append(item)
+        if kind=="attune":
+            for other in state["party"].values():
+                if other is not card and item in other.get("attuned",[]) and not other["inventory"].get(item):
+                    other["attuned"].remove(item)
+                    rules.recalc_ac(other)
+            attuned.append(item)
+            card.setdefault("attunement_details",{})[item]={"requirement":requirement}
         else: attuned.remove(item)
         rules.recalc_ac(card)
         out.append(f"{card['name']}{'完成' if kind=='attune' else '解除'}与{item}的同调。");return
@@ -303,6 +362,43 @@ def apply(state,op,out,sources):
     return update_charges(state,op,card,item,compact,out)
 
 
+def casting_item(card,op,spell):
+    import rules as r
+    import library
+    item=op.get("item") or ""
+    if not isinstance(item,str) or not any(word in item for word in ("卷轴","法杖","魔杖")):return None
+    scroll="卷轴" in item
+    lists=r.tables()[0]
+    jobs=[job for job in card.get("spellbooks",{}) if spell in r.spells_for(r.build.book_view(card,job))]
+    levels=[pool[spell] for pool in lists.values() if spell in pool]
+    r.require(levels and card["inventory"].get(item,0)>0,"物品或法术未登记")
+    level=min(levels)
+    ability=r.CASTER.get(jobs[0],"int") if jobs else "int"
+    if scroll:
+        from spell_copy import written_spells
+        kind,contents=written_spells(item)
+        r.require(jobs and kind=="scroll" and contents==(spell,),"须持有记载本职法术的对应卷轴")
+        return {"scroll":True,"level":level,"rank":level,"ability":ability,"dc":(13,13,13,15,15,17,17,18,18,19)[level]}
+    hits=library.lookup(item,["campaign"],4)
+    hit=next((h for h in hits if re.match(r"^#+\s*"+re.escape(item)+r"(?=\s|$)",h["text"])),None)
+    if not hit:
+        ref=r.divination.item_source(item,library._ready)
+        hit=library.read(ref) if ref else None
+    if not hit or "充能" not in hit["text"]:return None
+    body=norm(hit["text"]).replace("*","")
+    r.require(spell in body,"物品条文未授予该法术")
+    r.require(item in card.get("hands",{}).values(),"须持握施法物品")
+    if "需同调" in body:r.require(item in card.get("attuned",[]),"须先与物品同调")
+    if "职业" in body and "列表" in body:r.require(jobs,"法术不在职业列表内")
+    fixed=re.search(re.escape(spell)+r"\((?:消耗)?(\d+)(?:次|发)?充能(?:,.*?dc(\d+).*?)?\)",body)
+    rank=r.integer(op.get("rank",level),level,9,"物品施法环阶")
+    scaling="每多消耗1发充能" in body
+    r.require(fixed or scaling and ("施展法术"+spell in body or "施展"+spell in body),"未找到该法术的充能费用")
+    r.require(rank==level or scaling,"物品不支持升环")
+    return {"level":level,"ability":ability,"rank":rank,"cost":int(fixed[1]) if fixed else 1+rank-level,
+            "dc":int(fixed[2]) if fixed and fixed[2] else None,"source":hit["id"],"body":body}
+
+
 def recharge_rule(compact):
     return re.search(r"(黎明|黄昏)(?:时)?(?:每天)?(?:恢复|重新获得)(\d+d\d+(?:[+-]\d+)?|\d+)",compact)
 
@@ -361,7 +457,7 @@ def update_charges(state,op,card,item,compact,out):
         charge.update(remaining=min(cap,charge["remaining"]+n),day=day)
     else:
         amount=rules.integer(op.get("amount"),1,charge["remaining"],"消耗充能");charge["remaining"]-=amount
-        if not charge["remaining"] and re.search(r"(?:充能耗尽|最后一[发个次]充能).{0,24}d20",compact) and re.search(r"(?:化为|摧毁|毁灭)",compact):
+        if not charge["remaining"] and re.search(r"(?:充能耗尽|最后一[发个次]充能(?:点)?).{0,24}d20",compact) and re.search(r"(?:化为|摧毁|毁灭)",compact):
             face=rules.dice(20);rules.record(state,out,f"充能耗尽：d20 [{face}]",[face])
             if face==1 and re.search(r"(?:骰值为|结果为|如果是)1",compact):
                 attuned=card.get("attuned",[])

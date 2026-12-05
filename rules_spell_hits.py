@@ -48,7 +48,7 @@ def immunity(unit,item):
     if protected and item in {"中毒","疾病"}:return True
     if levels.get("圣武士",0)>=3 and item=="疾病":return True
     names={item,"受擒"} if item=="擒抱" else {item}
-    if names.intersection(unit.get("immunities",[])):return True
+    if names.intersection(unit.get("immunities",[])) or names.intersection(unit.get("condition_immunities",[])):return True
     return bool(unit.get("species") and names.intersection(monster_traits(unit.get("source",""))[2]))
 
 

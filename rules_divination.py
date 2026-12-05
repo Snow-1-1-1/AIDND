@@ -74,7 +74,8 @@ def where(s,k):
     if k in s.get("enemies",{}) and c.get("location",scene(s))!=scene(s):return None
     combat=s.get("combat") or {}
     positions=combat.get("positions",{}) if combat.get("active") else s.get("scene_positions",{}).get(scene(s),{})
-    return positions.get(k,0 if k=="hero" else None)
+    together=not combat.get("active") and k in s.get("party",{}) and not c.get("travel_separated") and c.get("location") in (None,"",scene(s))
+    return positions.get(k,0 if k=="hero" or together else None)
 
 
 def heading(h):

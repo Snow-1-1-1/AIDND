@@ -302,7 +302,7 @@ def apply(s,op,out,context=None):
               "这个藏身位置已有隐匿结果。沿用该结果，直至被发现、离开或改用新的掩护。")
     kind=op.get("action","action")
     r.require(kind in {"action","bonus","haste"},"躲藏使用动作或已有的特殊行动权限。")
-    r.require(kind!="bonus" or c.get("class_levels",{}).get("游荡者",0)>=2 or "灵巧逃脱" in c.get("traits",[]),"这名角色没有附赠动作躲藏的能力。")
+    r.require(kind!="bonus" or c.get("class_levels",{}).get("游荡者",0)>=2 or "迅捷逃逸" in c.get("stat_traits",{}) or "灵巧逃脱" in c.get("traits",[]),"这名角色没有附赠动作躲藏的能力。")
     r.require(kind!="haste" or "加速术" in r.conditions.all_names(c),"需要生效的加速术额外动作。")
     r.spend(s,key,kind)
     total=_roll(s,key,"dex","隐匿","选择掩护尝试躲藏",out)

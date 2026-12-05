@@ -217,6 +217,32 @@ def _parse_monster(lines, source):
     if stats:
         scores = [int(s) for s in re.findall(r"(\d+)\s*\([+-]\d+\)", stats)]
         record.update(zip(("str","dex","con","int","wis","cha"), scores))
+    header=re.search(r"^>\*([^\s*]*型)\s+([^\s,(]+)",text,re.M)
+    if header:record.update(size=header[1],creature_type=header[2])
+    body=text.split("> #####")[0]
+    record["stat_traits"]={}
+    record["charged_actions"]={}
+    damages={"钝击","穿刺","挥砍","闪电","雷鸣","强酸","火焰","冷冻","寒冷","力场","死灵","黯蚀","光耀","心灵","毒素"}
+    for label,values in re.findall(r"\*\*(免疫|状态免疫|伤害免疫|抗性|伤害抗性|易伤|伤害易伤)\*\*([^\n]+)",body):
+        for clause in values.strip().split(";"):
+            if "非魔法" in clause:continue
+            for word in re.split(r"[,、]",clause):
+                word=word.strip()
+                field=("damage_immunities" if word in damages else "condition_immunities") if "免疫" in label else "resistances" if "抗性" in label else "vulnerabilities"
+                record.setdefault(field,[]).append(word)
+    for title,detail in re.findall(r"^>\*\*\*([^*]+?)[.。]\*\*\*\s*([^\n]+)",body,re.M):
+        record["stat_traits"][title]=detail.strip()
+        charged=re.fullmatch(r"(.+?)\s*\(充能\s*(\d)(?:[–—~-](\d))?\)",title)
+        if charged:record["charged_actions"][charged[1].strip()]={"low":int(charged[2]),"high":int(charged[3] or charged[2]),"text":detail}
+    spells={}
+    for rank,slots,line in re.findall(r"^>(戏法|\d+环)\s*\((随意|\d+\s*法术位)\)\s*:\s*([^\n]+)",body,re.M):
+        level=0 if rank=="戏法" else int(rank[:-1])
+        for spell in re.findall(r"\*([^*]+?)\*(?=[*,\s]|$)",line.strip()):spells[spell.strip()]=level
+        if level:record.setdefault("monster_slots",{})[str(level)]=int(slots.split("法")[0])
+    if spells:
+        record["monster_spells"]=spells
+        record["casting_dc"]=int(match(r"法术豁免DC\s*(\d+)") or 10)
+        record["casting_ability"]={"智力":"int","感知":"wis","魅力":"cha"}.get(match(r"施法属性为(智力|感知|魅力)"),"int")
     attacks = []
     for line in text.splitlines():
         hit = re.search(r"命中\s*([+-]\s*\d+)", line) or re.search(
@@ -431,7 +457,15 @@ def monster(name):
     # The monster manual's creature-type introduction uses these alternate names.
     if not value and key in {"飞马","地狱犬"}:
         return monster({"飞马":"天马","地狱犬":"地狱猎犬"}[key])
-    return json.loads(value) if value else None
+    if not value:return None
+    record=json.loads(value)
+    if "stat_traits" not in record:
+        ref=statblock_id(record.get("source"))
+        hit=read(ref) if ref else None
+        if hit:
+            parsed=_parse_monster(hit["text"].splitlines(),record["source"]) or {}
+            record={**parsed,**record}
+    return record
 
 
 def xp_thresholds():
