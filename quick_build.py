@@ -783,6 +783,9 @@ def setup_dialogue(text,state,world,recent):
     raw=decision.get("operation")
     if mode!="create" or not isinstance(raw,dict) or raw.get("op")!="create":
         return {**ck,"fixed_reply":"我还需要确认你的建卡选择。你希望保留哪些设定？"}
+    raw={k:v for k,v in raw.items() if v not in (None,"",[])}
+    for key,aliases in (("race",RACE_ALIAS),("background",BACKGROUND_ALIAS)):
+        if isinstance(raw.get(key),str):raw[key]=aliases.get(raw[key],raw[key])
     fields=("name","class","race","background")
     allowed={"op","actor",*fields,"cantrips","known","book","prepared","spells","subclass","dragon_ancestor",
              "ancestry","skills","racial_spell","dwarf_tool","style","languages","feat","race_skills","race_abilities"}
@@ -793,14 +796,21 @@ def setup_dialogue(text,state,world,recent):
     choices_text=" ".join([*(m["text"] for m in recent if m["role"]=="user"),text])
     if op["name"] not in choices_text and op["name"]!=state.get("unfinished_hero",{}).get("name"):
         return {**ck,"fixed_reply":"你想给这位角色起什么名字？"}
+    unlock,options=rules.SUBCLASS[op["class"]]
+    named=[name for name in options.split() if name in text]
+    if unlock==1 and len(named)==1:raw["subclass"]=named[0]
+    for alias,name in rules.SPELL_ALIAS.items():
+        if alias in choices_text:choices_text+=" "+name
     selections={}
     for key,value in raw.items():
         if key in (*fields,"op","actor"):continue
         values=value if isinstance(value,list) else [value]
         if not values or not all(isinstance(v,str) and v.strip() for v in values):
-            return {**ck,"fixed_reply":f"请确认这一项选择：{key}。"}
+            return {**ck,"fixed_reply":"有一项建卡选择格式不对，请把所选内容逐项告诉我。"}
         values=[v for v in values if v in choices_text or (key=="subclass" and v=="龙族血脉" and raw.get("dragon_ancestor") in rules.build.DRAGONS)]
         if not values:continue
+        if key in ("spells","book","known","prepared","cantrips"):
+            values=[rules.SPELL_ALIAS.get(v,v) for v in values]
         if key=="spells":
             pool=rules.spells_for({"class":op["class"],"subclass":raw.get("subclass","")})
             group="book" if op["class"]=="法师" else "prepared" if op["class"] in ("牧师","德鲁伊") else "known"
