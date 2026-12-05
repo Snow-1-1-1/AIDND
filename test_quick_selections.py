@@ -19,6 +19,21 @@ def choice(text,*fields):
 class QuickSelectionTests(unittest.TestCase):
     setUp=base.QuickBuildTests.setUp
 
+    def test_structured_creation_for_each_class(self):
+        for job in qb.CLASS:
+            state=rules.initial()
+            op={"op":"create","name":"赤焰","class":job,"race":"人类","background":"士兵"}
+            if job=="术士":
+                op.update(race="龙裔",ancestry="红龙",subclass="龙族血脉",dragon_ancestor="红龙",known=["燃烧之手","护盾术"])
+            text="赤焰，士兵出身，"+op["race"]+job+"。红龙血统，燃烧之手和护盾术。其余按手册。"
+            with self.subTest(job=job),patch("deepseek.ask",return_value={"mode":"create","operation":op}),patch.object(qb,"parse",side_effect=AssertionError):
+                qb.setup_dialogue(text,state,director.fresh_world(),[])
+                hero=state["party"]["hero"]
+                self.assertEqual(hero["class"],job)
+                if job=="术士":
+                    self.assertEqual(hero["choices"]["巨龙先祖"],["红龙"])
+                    self.assertTrue(set(op["known"])<=set(hero["spells"]))
+
     def test_named_focus_from_catalog_through_chat_to_inventory(self):
         jobs=player_catalog.catalog()["groups"]["class"]
         for job,index,items in (("德鲁伊",4,rules.DRUID_FOCI),("牧师",5,rules.HOLY_FOCI),("法师",1,rules.ARCANE_FOCI)):

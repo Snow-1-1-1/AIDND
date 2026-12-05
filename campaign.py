@@ -1468,7 +1468,7 @@ def creation_checkpoint(text,state,world,recent):
     import growth_drafts
     import player_languages
     created=(rules.ability_generation.checkpoint(text,state,world) or growth_drafts.checkpoint(text,state,world) or player_languages.checkpoint(text,state,world) or rules_physique.checkpoint(text,state,world) or
-             quick_build.resume_background_item(text,state,world,recent) or quick_build.resume_patron_spell(text,state,world,recent) or quick_build.resume_subclass(text,state,world,recent) or quick_build.checkpoint(text,state,world) or quick_build.delegated_roll(text,state,world) or quick_build.delegated_focus(text,state,world))
+             quick_build.resume_background_item(text,state,world,recent) or quick_build.resume_patron_spell(text,state,world,recent) or quick_build.resume_subclass(text,state,world,recent) or quick_build.checkpoint(text,state,world))
     if created is None and quick_build.guidance_only(text):
         return quick_build.guided_checkpoint(text,state,world)
     return created
@@ -1492,7 +1492,7 @@ def _run(action_id, text):
             return snapshot()
         if not state["party"].get("hero") and not (stage=="resolved" and ck.get("before_adventure")):
             reply = None
-            if stage=="new" and not departure_before_creation(text,recent):
+            if stage=="new":
                 import player_languages
                 reply = (creation_checkpoint(text,state,world,recent)
                          or quick_build.legacy_scam_prop(text,state,world)
@@ -1505,28 +1505,27 @@ def _run(action_id, text):
                     reply={"state":state,"world":world,"sources":[],"evidence":evidence,"plan":{},"outcomes":[],"fixed_reply":answer}
                 if reply is None:
                     reply=known_answer(text,state,world,recent)
-            if reply is None and stage=="new" and not departure_before_creation(text,recent):
-                explicit_action=handbook.explicit_action(text) or re.search(r"我(?:在货车|钻进|攻击|拔剑|驾车|拔出|跳下)",text)
-                if not explicit_action:
-                    # Only the creation engine may mutate this pre-adventure turn.
-                    advice=deepseek.ask("你是建卡主持。区分角色设定讨论、明确授权创建主角、游戏内行动。返回JSON："
-                        "mode为讨论、创建或行动；reply为建卡建议或一个必要问题。不要代替玩家出发。"
-                        "仅当玩家明确授权补齐其余选项且姓名、种族、职业、背景已明确时，返回创建及request。"
-                        "request按此格式转写并保留玩家指定选项：请为主角「姓名」建卡：种族为种族，职业为职业，背景为背景。"
-                        "法术书一环法术选法术名。其余按手册快速建卡。未指定法术时省略该句。不得代填未确认的身份。",
-                        {"玩家":text,"近期建卡讨论":[m["text"] for m in recent[-6:]]},stage="建卡讨论",max_tokens=500)
-                    if advice.get("mode")=="创建" and isinstance(advice.get("request"),str):
-                        request=advice["request"]
-                        op=quick_build.parse(request)
-                        words="".join(m["text"] for m in recent if m["role"]=="user")+text
-                        if op and op["actor"]=="hero" and all(op[k] in words for k in ("name","race","class","background")):
-                            reply=quick_build.checkpoint(request,state,world)
-                    if reply is None and advice.get("mode")=="讨论" and isinstance(advice.get("reply"),str) and advice["reply"].strip():
-                        reply={**waiting_for_hero(state,world),"fixed_reply":advice["reply"],"creation_discussion":True}
+            if reply is None and stage=="new":
+                reply=quick_build.setup_dialogue(text,state,world,recent)
             reply=reply or waiting_for_hero(state,world)
             reply["before_adventure"]=True
             advance(action_id,stage,"resolved",reply)
             continue
+        if stage=="new" and not state["combat"].get("active"):
+            pending=state.get("pending_departure")
+            if (not pending and len(state["party"])>1 and recent and recent[-1]["role"]=="assistant"
+                    and recent[-1]["text"].endswith(adventure_road.FORMATION_PROMPT)
+                    and adventure_road.wagon_offered(world) and not state.get("road_journey")):
+                pending=state["pending_departure"]={"origin":world["location"],"positions":{},
+                    "members":{k:c["id"] for k,c in state["party"].items()},"request":"恢复原护送行程"}
+            if pending and (pending["origin"]!=world["location"] or pending.get("members")!={k:c["id"] for k,c in state["party"].items()}):
+                state.pop("pending_departure",None)
+                pending=None
+            site=adventure_road.record(state)
+            phase="formation" if pending else "ambush" if (world["location"]==adventure_road.SITE and site.get("active_ambush")) else None
+            if phase and (choice:=adventure_road.interpret_transition(text,state,world,recent,phase)):
+                advance(action_id,stage,"initiative",adventure_road.checkpoint(choice,state,world))
+                continue
         if stage=="new" and state.get("trail_fall_choice"):
             import adventure_trail
             advance(action_id,stage,"resolved",adventure_trail.resolve_fall(text,state,world))
@@ -1863,8 +1862,12 @@ def _run(action_id, text):
                     "plan":{"ops":[],"road_scene":draft},"outcomes":outcomes,"rolls":state["rolls"][roll_start:]})
                 continue
             road=adventure_road.local_intent(text,state,world)
+            if (not road and len(state["party"])>1 and adventure_road.wagon_offered(world)
+                    and not state.get("road_journey") and not adventure_road.record(state)
+                    and adventure_road._at_departure(world["location"],(adventure_road._departure(world) or {}).get("location"))):
+                road=adventure_road.interpret_transition(text,state,world,recent,"origin")
             if road:
-                advance(action_id,stage,"initiative",adventure_road.checkpoint(road,state,world))
+                advance(action_id,stage,"initiative",adventure_road.checkpoint(road,state,world,request=text))
                 continue
             if receipt:=rules.bardic.jack_question(text,state,world) or hit_die_reply(text,state,world) or potion_reply(text,state,world) or pearl_reply(text,state,world) or staff_armor_reply(text,state,world) or flexible_casting_reply(text,state,world) or dragon_wings_reply(text,state,world) or affinity_duration_reply(text,state,world) or dragon_ancestor_reply(text,state,world) or draconic_resilience_reply(text,state,world):
                 advance(action_id,stage,"resolved",receipt)
@@ -1910,7 +1913,7 @@ def _run(action_id, text):
             # Old pending turns have retrieved sources but have not committed any
             # dice, time, cargo or position. Recover recognized departures under the same ID.
             if (road:=adventure_road.local_intent(text,state,world)) in {"resume","journey"}:
-                advance(action_id,stage,"initiative",adventure_road.checkpoint(road,state,world))
+                advance(action_id,stage,"initiative",adventure_road.checkpoint(road,state,world,request=text))
                 continue
             if rules.rules_travel.relevant(text):
                 present={hit["id"] for hit in ck["sources"]}

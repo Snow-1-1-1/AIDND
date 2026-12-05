@@ -29,11 +29,17 @@ class RoadEncounterTests(unittest.TestCase):
     def test_party_formation_then_approach_and_attack(self):
         rules.apply(self.s,[{"op":"create","actor":"companion","class":"战士","race":"人类","background":"士兵","name":"石头"}])
         self.play(journey.DRIVE,"journey")
-        road.track_scene(self.s,{"当前地点":road.SITE,"输入":"现在是什么行军阵型？"},{"ops":[]},
-                         {"observations":"同伴跟在你身旁。","location":road.SITE})
-        self.assertFalse(road.record(self.s).get("changed_scene"))
-        road.record(self.s)["changed_scene"]=["你走在前面，同伴紧随其后。"]
-        self.play("我和同伴走近死马，然后攻击地精。","approach")
+        self.s=json.loads(json.dumps(self.s))
+        self.assertIn("pending_departure",self.s)
+        with patch("deepseek.ask",return_value={"intent":"depart","positions":{"hero":"driver","companion":"front"}}):
+            choice=road.interpret_transition("缰绳交给我，另一位到车前看路。",self.s,self.w,[],"formation")
+        draft,_=road.execute(choice,self.s,self.w)
+        director.remember(self.w,draft,draft["minutes"],str(uuid.uuid4()))
+        self.assertNotIn("pending_departure",self.s)
+        with patch("deepseek.ask",return_value={"intent":"contact"}):
+            choice=road.interpret_transition("我凑过去解开鞍袋的搭扣。",self.s,self.w,[],"ambush")
+        self.assertEqual(choice,"approach")
+        road.execute(choice,self.s,self.w)
         self.assertTrue(self.s["combat"]["active"])
         self.assertEqual(set(self.s["combat"]["order"]),{"hero","companion",*road.IDS})
 

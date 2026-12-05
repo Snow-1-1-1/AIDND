@@ -4,9 +4,11 @@ import re
 
 import library
 import rules
+import deepseek
 import worldbook
 
 
+FORMATION_PROMPT="货车还在出发地。启程前，你想让其余同行者坐车、在旁随行，还是走在队伍前后？"
 SITE="三猪小径 · 弯道"
 BACK="三猪小径 · 弯道前的来路"
 ROAD="地精箭矢"
@@ -310,11 +312,6 @@ def local_intent(text,state,world):
     if not state.get("party",{}).get("hero") or state.get("combat",{}).get("active"):return None
     if any(c["status"]!="alive" or c.get("travel_separated") for c in state["party"].values()):return None
     if _other_cart_or_question(text):return None
-    entry=record(state)
-    if (world["location"]==SITE and entry and entry.get("active_ambush") and not changed_ambush(entry)
-            and re.fullmatch(r"(?:我|我们|我和同伴|我带着同伴|我与同伴)?(?:一起)?(?:走近|靠近|上前查看|走向)(?:那|这)?(?:两匹)?(?:死马|马尸)[，,。\s]*(?:然后|并|再|随后)?(?:对(?:出现的)?地精出手|(?:攻击|射击)(?:出现的)?地精)[。！!]*",text.strip())):
-        # Approach triggers initiative; surprise and turn order precede the requested attack.
-        return "approach"
     if len(text)<=200 and _return_to_wagon(text,state,world):return "resume"
     if len(text)>200 or re.search(r"[？?]|假如|假设|如果我|要是|能不能|规则|是不是|吗$|施法|施放|法术|交涉|攻击|射击|伏击他们|摸过去|悄悄|潜行|隐身|下令|同伴先|让.{0,5}同伴|引开|搜刮|拍卖|追踪|绕到|搜寻踪迹|不想|没打算|不打算|不观察|别.{0,2}(?:走近|观察|后撤)|一边|与此同时|顺便",text):return None
     # Compound or unconventional tactics belong to the ordinary DM planner.
@@ -359,11 +356,44 @@ def local_intent(text,state,world):
     return None
 
 
-def checkpoint(choice,state,world):
+def interpret_transition(text,state,world,recent,phase):
+    party={k:{"name":c["name"],"id":c["id"]} for k,c in state["party"].items() if c.get("status")=="alive" and not c.get("travel_separated")}
+    data=deepseek.ask("将本轮玩家实际选择转成JSON，不编写叙事。phase=ambush时，靠近或翻查路障、马尸、鞍袋，"
+        "实际进入灌木检查或攻击、沿该路段继续前进返回intent=contact；保持距离观察、撤退、绕道或其他做法返回other。"
+        "phase=origin时只有明确接受并现在执行原货车护送才返回depart，否则other。"
+        "phase=formation时，回复队形返回depart，撤销或改做其他事情返回cancel，仅询问或未分配完返回clarify。"
+        "depart附positions对象，键为实际角色位hero/companion，值仅driver/front/rear/beside/riding，"
+        "只按玩家已决定的安排填写，不猜测。字段reply可问一个缺失选择。",
+        {"phase":phase,"input":text,"party":party,"location":world["location"],"recent":recent[-3:],
+         "pending":state.get("pending_departure")},stage="护送行动意图",temperature=0,max_tokens=250)
+    intent=data.get("intent")
+    if phase=="ambush":
+        return "approach" if intent=="contact" else None
+    pending=state.get("pending_departure")
+    if phase=="formation" and (not pending or intent=="cancel"):
+        state.pop("pending_departure",None)
+        return None
+    if intent!="depart" and phase!="formation":return None
+    positions=data.get("positions")
+    order=dict((pending or {}).get("positions",{}))
+    if isinstance(positions,dict):
+        order.update({k:v for k,v in positions.items() if k in party and isinstance(v,str) and v in ("driver","front","rear","beside","riding")})
+    if len(party)==1:order.setdefault("hero","driver")
+    if set(order)==set(party) and list(order.values()).count("driver")==1 and intent=="depart":
+        state["pending_departure"]={**(pending or {}),"positions":order,"origin":world["location"]}
+        return "formed"
+    state["pending_departure"]={"positions":order,"origin":world["location"],"request":(pending or {}).get("request",text),
+                                "members":{k:c["id"] for k,c in party.items()}}
+    return "await_formation"
+
+
+def checkpoint(choice,state,world,request=None):
     start=len(state["rolls"])
     draft,outcomes=execute(choice,state,world)
+    if request and choice in {"journey","resume"} and state.get("pending_departure"):
+        state["pending_departure"]["request"]=request
     hits=list(sources());verified=[]
-    if choice in {"resume","journey"}:
+    if choice in {"resume","journey","formed"}:
         import spell_case
         for i,quote in ((rules.rules_travel.PACE,"正常 300 尺 3 里 24 里"),(rules.rules_travel.MARCH,"乘坐客车，货车，或其他陆上载具的角色可以自选旅行步调")):
             hit=library.read(i);hits.append(hit);verified.append(spell_case.exact_clause(hit,quote))
@@ -400,15 +430,21 @@ def _journey(state,world,refs,resume=False):
         rules.clock(state,1)
         _place(state,origin)
         prefix=f"你沿来路步行回到{origin}。"
-    if resume and len(state["party"])>1:
-        return prefix+"货车还在出发地。启程前，你想让其余同行者坐车、在旁随行，还是走在队伍前后？",origin
+    pending=state.get("pending_departure",{})
+    order=pending.get("positions",{})
+    if len(state["party"])>1 and (set(order)!=set(state["party"]) or list(order.values()).count("driver")!=1):
+        state["pending_departure"]={"origin":origin,"members":{k:c["id"] for k,c in state["party"].items()},
+                                    "positions":{},"request":"护送受托货车去凡达林"}
+        return prefix+FORMATION_PROMPT,origin
     if cutoff is not None and cutoff<=state["minutes"]+480:
         return prefix+"出发前，队伍记下的饮食结算已到期或将在今天这段路上到期。你准备怎样分配自己的食水？",origin
     progress={"at":origin,"origin":origin,"miles":0,"wagon":True,"departure_minute":state["minutes"],
               "source":refs[0]["id"],"pace_source":pace.PACE,"time_source":pace.MARCH}
     anchor=_departure(world)
     if anchor:progress["handover_source"]=anchor["id"]
-    if len(state["party"])==1:progress["driver"]=state["party"]["hero"]["id"]
+    driver=next((k for k,v in order.items() if v=="driver"),"hero")
+    progress.update(driver=state["party"][driver]["id"],formation=order or {"hero":"driver"})
+    state.pop("pending_departure",None)
     if nearby:progress["return_walk"]={"from":old,"to":origin,"minutes":1}
     state["road_journey"]=progress
     # The source says several days south and half a day east. This table uses two
@@ -418,7 +454,7 @@ def _journey(state,world,refs,resume=False):
                 travel_refs,travel_context={"origin":origin,"road_route":"主线","road_hook":True,"request":"驾驶受托的货车前往凡达林"})
     leg=state["travel"]["hero_last"]
     if leg.get("adventure_waypoint")==KEY:
-        return prefix+"你驾着货车沿大公路南下，两天后转向东边的三猪小径。又走了半天，你收住缰绳。"+VISTA+"牛车停了下来。",SITE
+        return prefix+state["party"][driver]["name"]+"驾着货车沿大公路南下，两天后转向东边的三猪小径。又走了半天，你收住缰绳。"+VISTA+"牛车停了下来。",SITE
     reason=(leg["stopped"] or ("今天的行程告一段落。过夜前，你打算怎样安排随身食物和饮水？"
                               if cutoff is not None else "按队伍目前的速度，还没走到弯道。"))
     return prefix+f"从{origin}沿大公路向南，本段实际行进{leg['distance_miles']:g}里。"+reason,leg["location"]
@@ -599,8 +635,10 @@ def _approach(state,out):
 def execute(choice,state,world):
     refs=sources()
     out=[];here=world["location"];start=state["minutes"]
-    departing=choice in {"journey","resume"}
-    if departing:
+    departing=choice in {"journey","resume","formed","await_formation"}
+    if choice=="await_formation":
+        scene="货车停在原地。请告诉我谁驾车，以及其他同行者在什么位置。"
+    elif departing:
         scene,here=_journey(state,world,refs,resume=choice=="resume")
     elif choice=="watch":
         entry=record(state)

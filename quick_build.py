@@ -736,13 +736,10 @@ def resume_subclass(text,state,world,recent):
     defer=re.fullmatch(r"(?:那就|那我|那|我)?(?:先建卡|先建一级角色|先不选子职)[。！!]?",text.strip())
     if not (match or defer):return
     fields=draft["fields"]
-    if defer and rules.SUBCLASS[fields["job"]][0]>1:
-        result=checkpoint("请为{role}「{name}」建卡：种族为{race}，职业为{job}，背景为{bg}。其余按手册快速建卡。".format(**fields),state,world)
-    elif match:
-        request="我想开个叫{name}的{race}{job}当{role}，背景{bg}，子职我选".format(**fields)+match[1]+"，其他按手册帮我建好。"
-        if not SUBCLASS_REQUEST.fullmatch(request):return
-        result=delegated_focus(request,state,world)
-    else:return
+    choices={"subclass":[match[1]]} if match else {}
+    result=commit_creation(text,state,world,dict(op="create",actor="hero" if fields["role"]=="主角" else "companion",
+        name=fields["name"],race=fields["race"],background=fields["bg"],selection=choices,
+        complete_choices=True,**{"class":fields["job"]}))
     if result and result.get("outcomes"):state.pop("pending_subclass_build",None)
     return result
 
@@ -763,9 +760,59 @@ def resume_patron_spell(text,state,world,recent):
     return checkpoint(draft["request"],state,world,known_override=spells)
 
 
+def setup_dialogue(text,state,world,recent):
+    """Interpret free text once; only a validated creation operation can change the party."""
+    import deepseek
+    decision=deepseek.ask(
+        "你是D&D建卡解释器。JSON mode=discuss/create/premature_action。讨论返回reply和下一步问题；"
+        "未建卡的冒险行动返回premature_action。只有玩家明确授权创建或代为补齐其余选项才能create。"
+        '创建严格返回 {"mode":"create","operation":{"op":"create","name":"…","class":"…","race":"…","background":"…"}}。'
+        "只填玩家指定的可选字段：subclass，龙裔种族用ancestry，术士龙族血脉用dragon_ancestor，"
+        "两者均为如红龙的名称。若同时选龙裔术士红龙血统，把两项都写明。"
+        "法术用字符串数组cantrips、known（已知）、book（法师法术书）、prepared（明确准备）。"
+        "技能skills、种族戏法racial_spell、矮人工艺dwarf_tool、战斗风格style等可选。"
+        "未指定的字段省略，不擅自选择，缺姓名等身份信息先询问。不能输出剧情。",
+        {"本轮":text,"最近对话":recent[-6:],"未完成角色":{k:v for k,v in state.get("unfinished_hero",{}).items()
+         if k in ("name","race","class","background")},"职业":list(CLASS),"种族":list(RACE),"背景":list(BACKGROUND)},
+        stage="建卡意图",temperature=0,max_tokens=650)
+    mode=decision.get("mode")
+    if mode=="premature_action":return None
+    ck={"sources":[],"state":state,"world":world,"plan":{},"outcomes":[],"creation_discussion":True}
+    if mode=="discuss":
+        return {**ck,"fixed_reply":str(decision.get("reply") or "你想创建怎样的角色？")}
+    raw=decision.get("operation")
+    if mode!="create" or not isinstance(raw,dict) or raw.get("op")!="create":
+        return {**ck,"fixed_reply":"我还需要确认你的建卡选择。你希望保留哪些设定？"}
+    fields=("name","class","race","background")
+    allowed={"op","actor",*fields,"cantrips","known","book","prepared","spells","subclass","dragon_ancestor",
+             "ancestry","skills","racial_spell","dwarf_tool","style","languages","feat","race_skills","race_abilities"}
+    if (set(raw)-allowed or raw.get("actor","hero")!="hero" or not all(isinstance(raw.get(k),str) and raw[k].strip() for k in fields)
+            or raw["class"] not in CLASS or raw["race"] not in RACE or raw["background"] not in {*BACKGROUND,*BG_VARIANTS}):
+        return {**ck,"fixed_reply":"请确认角色姓名、具体种族、职业和背景，再保存角色卡。"}
+    op={k:raw[k] for k in fields}
+    choices_text=" ".join([*(m["text"] for m in recent if m["role"]=="user"),text])
+    if op["name"] not in choices_text and op["name"]!=state.get("unfinished_hero",{}).get("name"):
+        return {**ck,"fixed_reply":"你想给这位角色起什么名字？"}
+    selections={}
+    for key,value in raw.items():
+        if key in (*fields,"op","actor"):continue
+        values=value if isinstance(value,list) else [value]
+        if not values or not all(isinstance(v,str) and v.strip() for v in values):
+            return {**ck,"fixed_reply":f"请确认这一项选择：{key}。"}
+        values=[v for v in values if v in choices_text or (key=="subclass" and v=="龙族血脉" and raw.get("dragon_ancestor") in rules.build.DRAGONS)]
+        if not values:continue
+        if key=="spells":
+            pool=rules.spells_for({"class":op["class"],"subclass":raw.get("subclass","")})
+            group="book" if op["class"]=="法师" else "prepared" if op["class"] in ("牧师","德鲁伊") else "known"
+            for v in values:selections.setdefault("cantrips" if pool.get(v)==0 else group,[]).append(v)
+        else:selections[key]=values
+    op.update(op="create",actor="hero",selection=selections,complete_choices=True)
+    result=commit_creation(text,state,world,op)
+    return result or {**ck,"fixed_reply":"这组建卡选择未通过手册校验，请确认子职和所选法术。没有扣除资源或推进剧情。"}
+
+
 def delegated_focus(text,state,world):
     """Preserve explicit character choices and delegate remaining choices to the rules engine."""
-    if not re.search(r"建卡|建好|开卡|开个|创建角色|补齐(?:其余|剩余|其他)选项",text) or not re.search(r"其他|其余|剩余|剩下",text):return
     if state.get("pending_abilities") or re.search(r"[?？]",text):return
     if guidance_only(text):return
     match=SUBCLASS_REQUEST.fullmatch(text.strip())
@@ -773,7 +820,7 @@ def delegated_focus(text,state,world):
         f=match.groupdict()
         level,options=rules.SUBCLASS[f["job"]]
         if level==1 and f["subclass"] in options.split():
-            return checkpoint("请为{role}「{name}」建卡：种族为{race}，职业为{job}，背景为{bg}。子职选{subclass}。其余按手册快速建卡。".format(**f),state,world)
+            return commit_creation(text,state,world,dict(op="create",actor="hero" if f["role"]=="主角" else "companion",name=f["name"],race=f["race"],background=f["bg"],selection={"subclass":[f["subclass"]]},complete_choices=True,**{"class":job}))
         import build_facts
         job,sub=f["job"],f["subclass"]
         import rules_dmg_options as dmg
@@ -826,26 +873,27 @@ def delegated_focus(text,state,world):
     if not NAME.fullmatch(name) or race not in {*RACE,*RACE_ALIAS} or bg not in {*BACKGROUND,*BG_VARIANTS,*BACKGROUND_ALIAS} or role not in ("主角","同伴"):return
     spells=fields.get("spell_groups",{})
     if not isinstance(spells,dict):return
-    spell_fields=[]
+    selected={}
     for key,label,mentioned in (("subclass","子职",subclasses),("dragon_ancestor","巨龙先祖",ancestors)):
         value=fields.get(key)
         if mentioned:
             if value!=mentioned[0]:return
-            spell_fields.append(f"{label}选{value}。")
+            selected[key]=[value]
         elif value:return
     copied=set()
     for label,names in spells.items():
         if label not in ("职业戏法","已知一环法术","法术书一环法术","今日准备"):return
         if not isinstance(names,list) or not names or not all(isinstance(n,str) and n in named_spells for n in names):return
         copied.update(names)
-        spell_fields.append(label+"选"+"、".join(names)+"。")
+        selected[PICK_LABELS[label]]=names
     if copied!=named_spells:return
     if picks:
         gear=equipment_groups(job)
         gear[slot]=item
         gear_text="、".join(gear).replace("+","和").replace("*","×")
-        spell_fields.append(f"起始装备选{gear_text}。")
-    result=checkpoint(f"请为{role}「{name}」建卡：种族为{race}，职业为{job}，背景为{bg}。{''.join(spell_fields)}其余按手册快速建卡。",state,world)
+        selected["equipment"]=gear_text.split("、")
+    result=commit_creation(text,state,world,dict(op="create",actor="hero" if role=="主角" else "companion",name=name,
+        race=race,background=bg,selection=selected,complete_choices=True,**{"class":job}))
     if picks and result and result.get("outcomes"):
         result["sources"].append(page)
         result["evidence"].append({"id":page["id"],"title":page["title"],"quote":rows[0]})
@@ -893,9 +941,8 @@ def delegated_roll(text,state,world):
         clauses=[c.strip() for c in re.split(r"[。，,；;！!]",extra) if c.strip()]
         if not clauses or not all(already_handled(c) for c in clauses):return
     base=rules.ability_generation.scores_for(state,{"actor":role,"score_method":"rolled"},CLASS[job][1])["base"]
-    choices="、".join(n+str(base[k]) for n,k in ABILITY_KEYS.items())
-    who="主角" if role=="hero" else "同伴"
-    return checkpoint(f"请为{who}「{name}」建卡：种族为{race}，职业为{job}，背景为{background}。掷骰属性选{choices}。其余按手册快速建卡。",state,world)
+    return commit_creation(text,state,world,dict(op="create",actor=role,name=name,race=race,background=background,
+        selection={"rolled":[n+str(base[k]) for n,k in ABILITY_KEYS.items()]},complete_choices=True,**{"class":job}))
 
 
 def checkpoint(text,state,world,*,known_override=None):
@@ -903,6 +950,11 @@ def checkpoint(text,state,world,*,known_override=None):
     base,physique=rules_physique.creation(text)
     op=parse(base)
     if not op:return None
+    return commit_creation(text,state,world,op,physique,known_override)
+
+
+def commit_creation(text,state,world,op,physique=None,known_override=None):
+    import rules_physique
     role=op["actor"];label="主角" if role=="hero" else "同伴"
     current=state["party"].get(role)
     ck={"sources":[],"evidence":[],"recall":"","state":state,"world":world,"plan":{},"outcomes":[]}
