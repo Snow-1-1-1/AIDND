@@ -9,7 +9,7 @@ import feature_rules
 NATIVE = {"唤醒心灵","武器联结","奥术回想","自然恢复","吐息武器","狂暴","灵活施法","术法点","神圣感知","圣疗","回气","动作如潮","混元体","知识祝福","岁月知识",
           "维持生命","游侠伴侣","特殊训练","兽性狂怒","坚强防御","震慑拳",
           "防御式决斗","医疗师","领袖之证","骑乘战斗","盾牌大师","冲锋手","荒野形态","战斗荒野形态","元素荒野形态",
-          "控制亡灵","恐怖显现","恐惧之王"}
+          "控制亡灵","恐怖显现","恐惧之王","驱散不死生物"}
 ATTACK_ONLY = {"疾风连击":"每拳用 attack(action:flurry,weapon:徒手,target:目标) 分别结算","法师之手诈术":"cast.spell=法师之手 或 mage_hand 操控真实幽灵手","万能诡术":"mage_hand(mode=distract,target=生物)",
                "偷袭":"attack（由命中、优势和武器结算）","巨像屠夫":"attack（命中受伤目标时自动结算）",
                "至圣斩":"attack.smite_rank","精通至圣斩":"attack（命中近战武器自动结算）","凶蛮攻击":"attack（近战重击时自动结算）"}
@@ -124,6 +124,8 @@ def _cases(state,plan):
         if not isinstance(op,dict) or op.get("op") not in {"feature","resource"}:
             continue
         name=op.get("name")
+        if op["op"]=="feature" and name in ("引导神力：驱散不死生物","引导神力:驱散不死生物","摧毁不死生物"):
+            name=op["name"]="驱散不死生物"
         if name in {"野兽伙伴","野兽伴侣"} and op["op"]=="feature":
             name=op["name"]="游侠伴侣"
         actor=op.get("actor","hero")
