@@ -822,13 +822,24 @@ def apply_plan(ctx, state, sources, *, world=None):
         ability_sources.supply(ctx,sources,[ref])
     if research.undertaking(request) and research.seeking_access(ctx) and check_request.intent(request)!="current":
         return {"ops":[],"seeking_research":True,"guidance":"玩家在寻找真实调查途径。演出本次寻找或申请会遇见谁、是否开放、需哪些实际条件，给玩家决定接下来怎么办。尚未取得的资料内容和调查发现仍未知。"},state,[],[]
-    for _ in range(4):
+    errors=0
+    lookups=0
+    while errors<4:
+        source_count=len(sources)
         try:
-            if simple_dodge and not feedback:
+            if ctx.get("本轮约定比赛") and not feedback:
+                plan={"ops":[{**ctx["本轮约定比赛"],"op":"wager","actor":"hero"}]}
+            elif simple_dodge and not feedback:
                 plan={"ops":[{"op":"use","name":"回避"}],"stationary_dodge":True,"evidence":[dodge_proof],
                       "verified":[dodge_proof],"citations":[dodge_ref]}
             else:
                 plan = (not feedback and rules_contests.escape_plan(request,state,sources)) or director.plan_ops(ctx,feedback)
+            for op in plan["ops"]:
+                if isinstance(op,dict) and op.get("op")=="wager":
+                    name=rules.string(op.get("opponent"),"对手名称",60)
+                    prior=(world or {}).get("people",{}).get(name,{}).get("interest")
+                    worldbook.interest_step(prior,{"profile":op.get("profile"),"impact":"中性"})
+                    if op.get("place"):rules.string(op["place"],"比赛地点",100)
             casts=[op for op in plan.get("ops",[]) if isinstance(op,dict) and op.get("op")=="cast"]
             if casts and (explicit:=EXPLICIT_SLOT.fullmatch(request.strip())):
                 from rules_catalog import spell_details
@@ -1096,7 +1107,10 @@ def apply_plan(ctx, state, sources, *, world=None):
             if has_research and all(o.get("op")=="downtime" and o.get("mode")=="research" for o in plan["ops"]):
                 plan["risk"]=""
             return plan, new_state, public, rows
+        except rules.WagerUnavailable as exc:
+            return {"ops":[],"unrolled":str(exc)},state,[],[]
         except check_request.MissingCheck as exc:
+            errors+=1
             missing_checks+=1
             if missing_checks>=2:return check_request.paused(),state,[],[]
             feedback=str(exc)
@@ -1110,6 +1124,10 @@ def apply_plan(ctx, state, sources, *, world=None):
                 else:
                     note+="你打算去哪里取车？"
                 return {"ops":[],"unrolled":note},state,[],[]
+            if len(sources)>source_count and lookups<4:
+                lookups+=1
+            else:
+                errors+=1
             feedback = "上一批动作全部未执行。请修正：" + str(exc)[:600] + " 上一批：" + dump(locals().get("plan",{}))[:2200]
     raise deepseek.ModelError("本轮动作未通过规则校验。可继续此回合，或撤回并分别说明想尝试的动作。")
 
@@ -1897,6 +1915,9 @@ def _run(action_id, text):
             topic=recall.get("topic","") if isinstance(recall,dict) else recall
             data = {"sources":sources,"recall":topic,"missing":missing,"mode":mode,"ground":isinstance(recall,dict),
                     "route_hint":recall.get("route_hint","沿用") if isinstance(recall,dict) else "沿用"}
+            if isinstance(recall,dict) and isinstance(recall.get("wager"),dict):
+                data.update(mode="行动",wager=recall["wager"])
+                mode="行动"
             if mode=="查规则":
                 reply,evidence=handbook.answer(text,state,recent)
                 data.update(state=state,world=world,plan={},outcomes=[],fixed_reply=reply,evidence=evidence)
@@ -1919,6 +1940,7 @@ def _run(action_id, text):
                 present={hit["id"] for hit in ck["sources"]}
                 ck["sources"].extend(hit for hit in rules.rules_travel.references(text,state) if hit["id"] not in present)
         ctx = director.context(ck.get("bardic_original",text),recent,state,world,ck["sources"],ck.get("recall","")) if stage!="resolved" else {}
+        if ck.get("wager"):ctx["本轮约定比赛"]=ck["wager"]
         ctx["玩家选择的路线"]=ck.get("route_hint","沿用")
         if ck.get("missing"):
             ctx["无法执行的部分"] = {"不存在于背包的声称持有物":ck["missing"],"处理":"忽略依赖该物品的动作。明确说明缺少该物。"}
@@ -1927,7 +1949,7 @@ def _run(action_id, text):
             if quick_build.guidance_only(text):
                 advance(action_id,stage,"resolved",quick_build.guided_checkpoint(text,state,world))
                 continue
-            if (check_request.intent(text)!="current" and not rules.rules_downtime.research.undertaking(text) and world.get("epoch",0)==0 and worldbook.recalling_terms(text,world.get("story")) and not state.get("combat",{}).get("active") and not ck.get("missing")):
+            if (not ck.get("wager") and check_request.intent(text)!="current" and not rules.rules_downtime.research.undertaking(text) and world.get("epoch",0)==0 and worldbook.recalling_terms(text,world.get("story")) and not state.get("combat",{}).get("active") and not ck.get("missing")):
                 plan,new_state,outcomes,rolls={"ops":[],"recap":True,"guidance":"复述已经约定的事实，保留玩家决定是否动身、接取或交付的权利。"},state,[],[]
             elif ck.get("mode")=="交谈" and not director.mechanical_request(text) and not state.get("combat",{}).get("active") and not ck.get("missing"):
                 plan,new_state,outcomes,rolls={"ops":[],"guidance":"仅叙述对话或普通观察。若需要检定、支出或选择，停在其前。"},state,[],[]

@@ -130,6 +130,7 @@ def recall(world, query):
         known=facts[:12]
         recent=[row for row in p["history"][-3:] if row not in known and row!=p["history"][0]]
         result[name]={"初见地点":p["history"][0]["place"],"当前事实":[project(r) for r in known],"别名":p.get("aliases",[])}
+        if p.get("interest"):result[name]["利害档案"]=p["interest"]
         if location:result[name]["最近位置记录"]=project(location)
         if p["history"][0] not in known:result[name]["首次相遇"]=project(p["history"][0])
         if recent:result[name]["最近经历"]=[project(r) for r in recent]
@@ -149,11 +150,46 @@ def recall(world, query):
             "相关人物档案":result}
 
 
+PROFILE_FIELDS=("性格","底线","作风","态度","利害关系")
+
+
+def interest_step(prior,event):
+    profile={**(prior or {})}
+    proposed=event.get("profile") or {}
+    if not isinstance(proposed,dict):raise ValueError("人物画像应包含性格、底线和处世作风")
+    for field in PROFILE_FIELDS:
+        if not profile.get(field):
+            value=proposed.get(field)
+            if not isinstance(value,str) or not value.strip():raise ValueError("首次利益交锋须明确人物的"+field)
+            profile[field]=value.strip()[:180]
+    style=profile.get("手段",proposed.get("手段"))
+    if style not in ("守信","止损","灰色"):raise ValueError("人物手段须为守信、止损或灰色")
+    profile["手段"]=style
+    previous=profile.get("阶段",0)
+    change=event.get("impact")
+    if change not in ("受损","施压","缓和","中性","获益"):raise ValueError("请明确本轮实际利害")
+    if change in ("受损","施压"):
+        stage=min(previous+1,2) if previous<2 else 3 if event.get("ignored") is True and profile.get("劝退原话") else previous
+    elif change in ("缓和","获益"):stage=max(0,previous-1)
+    else:stage=previous
+    profile["阶段"]=stage
+    if stage<2:profile.pop("劝退原话",None)
+    if stage==2 and isinstance(event.get("warning"),str) and event["warning"].strip():
+        profile["劝退原话"]=event["warning"].strip()[:240]
+    if isinstance(event.get("relation"),str) and event["relation"].strip():profile["利害关系"]=event["relation"].strip()[:180]
+    attitude=event.get("attitude")
+    if isinstance(attitude,str) and attitude.strip():profile["态度"]=attitude.strip()[:180]
+    return profile
+
+
 SCHEMA = """
 若起始地点是“冒险启程前”，建卡时先留在建卡阶段。角色备妥并同意出发时，从本轮冒险引子原文给出的起点、委托人、委托目标和初始状况开场；
 玩家尚未旅行时不能跳转到目的地或事后。若玩家明确另选开场，则记下实际选择，并保留原模组势力动机。
 另返回 npc_updates 与 storyline。只记录此次场景真正新增或改变的事，保留未出场NPC的立场和知识。
 npc_updates 为数组，每项 {"name":"唯一人物名","aliases":[],"field":"身份|性格|目标|所在|关系|知识|承诺|变化","subject":"例如具体约定、与谁的关系、知道的对象","fact":"带主体的事实","cause":"原文给出的初始信息，或世界中导致变化的具体事件","source":"资料id或现场"}。
+实质利益或冲突互动（交易、压价、探秘、比赛、求援等）另在对应的一条 npc_updates 上填 interest：
+{"profile":{"性格":"个性","底线":"实际利益","作风":"一贯手法","手段":"守信/止损/灰色三选一","态度":"对主角态度","利害关系":"与主角有何利害"},"impact":"受损/施压/缓和/中性/获益五选一","attitude":"这回合实际态度","ignored":false}。
+首次确立画像，之后沿用旧档；每人每回合只给一次。利益关系实际变化时填relation。第二级的warning必须逐字摘录正文里留退路的原话；第三级盘外招标underhanded=true。受损先戒备，再明确限度并给退路；只有已经劝退、玩家仍坚持时ignored=true。守信者依约而行，灰色人物才可使盘外招。获益和缓和也会影响援手、价格、消息等后续行为。
 已具名人物首次实质互动时至少记下一项。性格/身份已确定后，改变必须有具体事件。NPC只有获知途径才能拥有新知识。承诺应当可回访；秘密不进玩家界面。
 现场已认识的人亲口报出称呼时，在身份更新中记下原称呼和实际说话者；初见者、学徒及后来到场的同名者按各自身份登记。
 storyline={"route":"主线或支线","id":"真正据以推进的本轮campaign资料id，支线或主线未变填空","cause":"哪项已发生事件使模组局势改变"}。
@@ -165,12 +201,29 @@ def validate(draft,ctx):
     if not isinstance(updates,list) or len(updates)>18:
         raise ValueError("人物变更须少于19项")
     ids={h["id"] for h in ctx["资料摘录"]}
+    interests=set()
     for row in updates:
         if not isinstance(row,dict) or any(not isinstance(row.get(k),str) or not row[k].strip() for k in ("name","field","fact","cause")):
             raise ValueError("人物变更缺少人物名、事实或原因")
         if row["field"] not in ("身份","性格","目标","所在","关系","知识","承诺","变化"):
             raise ValueError("人物变更类别无效")
         if row.get("source","现场") not in ids|{"现场"}: raise ValueError("人物来源须为现场或本轮资料id")
+        if event:=row.get("interest"):
+            if not isinstance(event,dict) or row["name"] in interests:raise ValueError("每人每轮只记录一次利害变化")
+            interests.add(row["name"])
+            prior=ctx.get("主线与人物",{}).get("相关人物档案",{}).get(row["name"],{}).get("利害档案")
+            profile=interest_step(prior,event)
+            if profile["阶段"]==2 and not (isinstance(profile.get("劝退原话"),str) and (profile["劝退原话"] in draft.get("observations","") or prior and prior.get("劝退原话")==profile["劝退原话"])):
+                raise ValueError("请在正文里给出实际劝退或限度，并在interest.warning摘录原话")
+            if event.get("underhanded"):
+                secrets=[m for m in draft.get("memories",[]) if m.get("kind")=="secret" and m.get("actor")==row["name"]]
+                if profile["阶段"]!=3 or profile["手段"]!="灰色" or not any(
+                        len(set(m.get("evidence",[])))>=2 and len({c.get("witness") for c in draft.get("memories",[])
+                        if c.get("kind")=="clue" and c.get("anchor")==m.get("topic") and c.get("witness")})>=2 for m in secrets):
+                    raise ValueError("盘外招需要已经劝退、作风相符，并登记秘密及两条可查的不同线索")
+    for name in ctx.get("本轮利益交锋对象",()):
+        if not any(r.get("interest") and (r["name"]==name or name in r.get("aliases",[])) for r in updates):
+            raise ValueError(f"请为本轮实质互动的{name}保存性格、底线、作风、态度及利害变化")
     story=draft.get("storyline") or {}
     if not isinstance(story,dict) or story.get("route","主线") not in ("主线","支线"):
         raise ValueError("路线无效")
@@ -222,6 +275,10 @@ def record(world,draft,action_id):
         for alias in row.get("aliases",[]) if isinstance(row.get("aliases",[]),list) else []:
             if isinstance(alias,str) and 1<len(alias)<60 and alias not in p["aliases"]:
                 p["aliases"].append(alias)
+        if event:=row.get("interest"):
+            if p.get("interest_turn")!=action_id:
+                p["interest"]=interest_step(p.get("interest"),event)
+                p["interest_turn"]=action_id
         f={k:str(row.get(k,""))[:500] for k in ("field","subject","fact","cause","source")}
         f.update(turn=action_id,time=world["elapsed"],place=world["location"])
         key=f["field"]+" "+f["subject"]

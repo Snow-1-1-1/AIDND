@@ -857,6 +857,43 @@ def resolve_check(updated,op,out,ranger_context=None,*,opposed=False):
     return updated["rolls"][-1] if opposed else last
 
 
+class WagerUnavailable(ValueError):
+    """A proposed match cannot start with the money actually available."""
+
+
+def settle_wager(state,op,out):
+    """An even-stakes match. Both sides must cover a loss before either die is rolled."""
+    import library_trade as money
+    stake=op.get("stake_cp")
+    require(type(stake) is int and stake>0,"请确认双方同意的正整数铜币赌注（1金币=100铜币）。")
+    who=op.get("actor","hero")
+    card=actor(state,who)
+    require(who in state["party"] and card["status"]=="alive" and not card.get("travel_separated") and not state["combat"].get("active"),"参赛者须在场并能行动")
+    name=string(op.get("opponent"),"对手名称",60)
+    require(name not in {c["name"] for c in state["party"].values()},"队内不使用外部奖金。")
+    if money.balance(card["inventory"])<stake:raise WagerUnavailable("你没有足够本金，双方都没有下注。")
+    book=state.setdefault("wagers",{"unallocated_cp":2000,"purses":{},"rounds":[]})
+    purses=book["purses"]
+    if name not in purses:
+        funds=min(1000,book["unallocated_cp"])
+        purses[name]=funds
+        book["unallocated_cp"]-=funds
+    if purses[name]<stake:raise WagerUnavailable("对方无法匹配这笔赌注，双方都没有下注。")
+    ability=op.get("ability")
+    require(ability is None or ability in ABILITIES,"按运气比骰不填属性；能力比赛须用合法属性。")
+    opposition=next((unit for unit in state.get("enemies",{}).values() if unit["name"]==name),None)
+    faces=[dice(20),dice(20)]
+    totals=[faces[0]+(mod(card,ability) if ability else 0),faces[1]+(mod(opposition,ability) if ability and opposition else 0)]
+    delta=stake*((totals[0]>totals[1])-(totals[0]<totals[1]))
+    if delta>0:money._credit(card["inventory"],delta)
+    if delta<0:money._pay(card["inventory"],-delta)
+    purses[name]-=delta
+    book["rounds"].append({"opponent":name,"actor":card["id"],"stake_cp":stake,"delta_cp":delta,"balance_cp":money.balance(card["inventory"])})
+    line=f"{card['name']}与{name}比试：{totals[0]} 对 {totals[1]}，"+(f"赢得{delta}铜币" if delta>0 else f"付出{-delta}铜币" if delta<0 else "平局，各自收回本金")+"。"
+    record(state,out,line,faces)
+    return "success" if delta>0 else "failure" if delta<0 else "tie"
+
+
 def apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, travel_context=None):
     return parry.run(_apply,state,ops,sources,{"user_request":user_request,"oath_witnesses":oath_witnesses,"travel_context":travel_context})
 
@@ -864,6 +901,8 @@ def apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tra
 def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, travel_context=None):
     require(isinstance(ops,list) and len(ops)<=64,"操作列表格式错误")
     require(all(isinstance(o,dict) for o in ops),"操作需为对象")
+    if any(o.get("op")=="wager" for o in ops):
+        require(sum(o.get("op")=="wager" for o in ops)==1 and all("when" not in o for o in ops if o.get("op")=="wager") and not any(o.get("op") in {"check","contest","item","trade"} for o in ops),"每回合对赌仅结算一次，双方骰子和钱款由 wager 一起处理。")
     if any(o.get("op")=="check" for o in ops):
         import stonework_scene
         ops=stonework_scene.ground_request(state,ops,user_request or "")
@@ -1214,6 +1253,8 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
             if user_request and op.get("actor","hero")=="hero" and re.search(r"我(?:这次)?(?:不用|不使用|放弃)可靠才能",user_request):
                 op={**op,"use_reliable_talent":False}
             last=resolve_check(updated,op,out,travel_context)
+        elif kind=="wager":
+            last=settle_wager(updated,op,out)
         elif kind=="contest":
             import rules_contests
             last=rules_contests.apply(updated,op,out,travel_context)

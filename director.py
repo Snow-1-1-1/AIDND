@@ -89,6 +89,7 @@ def lookup_hints(text,recent,state,world):
             return {"mode":"行动","searches":[{"kind":"phb","q":spell},{"kind":"phb","q":selected[3]+" 仪式施法"}],
                     "recall":world["location"]+" "+spell,"claims":claims,"requires_items":bool(item),"route_hint":"沿用"}
     return deepseek.ask("""提取中文玩家动作涉及的前提和查书关键词。仅返回 JSON {"mode":"行动或交谈或查规则","searches":[{"kind":"phb|dmg|monster|campaign","q":"一个确切术语或章节名"}],"recall":"地点、物品、人物、旧承诺关键词","claims":[{"item":"声称已经拥有的具体携带物","owner":"hero或companion","inventory_key":"背包中对应的确切键或空串"}],"requires_items":true}。
+若玩家明确授权一场有赌注的比赛（含紧接上一场的“再来一把”），直接返回 wager 对象：stake_cp是双方各押的铜币整数，place是实际地点，opponent是对手名（首次可创作，续局照抄上轮），ignored表示明知劝退仍坚持，profile是首次对手画像，包含性格、底线、作风、态度、利害关系、手段（守信、止损或灰色）。骰桌允许按普通一赔一对赌开局；玩家仅打听、条件未谈妥或拒绝某个约定时不返回wager。赌资由引擎从整只钱袋核验，不放入claims。此类行动mode为行动。玩家不能靠口头声明上一次获胜。
 增加 route_hint 字段，其值为主线/支线/沿用。玩家自行开启个人事务、停留经营或追查模组外人事归支线；回归模组委托归主线。只有闲谈、听人说话、无风险的观察才用交谈。任何涉及检定、冒险、改变资源、交付物品、建卡、战斗或重要承诺的动作都用行动。桌外询问规则用查规则。行动须选其规则依据；已知模组人物、地名要查战役，尤其是初次见面时。
 claims 包含实际出示/使用/交付的携带物，每项加 mention，逐字摘录本轮玩家指代该物件的原话。只从本轮提取；先前谈到的凭据、模组的货车和场景中的物体不属于个人背包。
 requires_items 仅在整条行动均依赖这些物品时为true。例如“我出示国王签过的通行证”必须核对通行证，而“我声称自己有证，实际是想诈他”只需裁定谎言。
@@ -96,7 +97,7 @@ requires_items 仅在整条行动均依赖这些物品时为true。例如“我�
                          {"玩家":text,"地点":world["location"],"当前路线":world.get("route","主线"),
                           "上次主线进展":[r["cause"] for r in world.get("story",[])[-1:]],
                           "路线判断":"延续当前场景、回访其人物或履行原约定，选沿用。玩家明确重接模组事务才切回主线。",
-                          "背包":{k:c["inventory"] for k,c in state["party"].items()},"最近":compact_dialogue(recent[-4:])}, temperature=0,stage="分流与检索词",max_tokens=700)
+                          "上局":state.get("wagers",{}).get("rounds",[])[-1:],"背包":{k:c["inventory"] for k,c in state["party"].items()},"最近":compact_dialogue(recent[-4:])}, temperature=0,stage="分流与检索词",max_tokens=700)
 
 
 def look_up(text, recent, state, world):
@@ -274,7 +275,7 @@ def look_up(text, recent, state, world):
             hits[h["id"]] = h
     if hints.get("mode")!="交谈" and not any(h["kind"] in handbook.PUBLIC_BOOKS for h in hits.values()):
         for h in handbook.query_hits(text)[:3]: hits[h["id"]]=h
-    return list(hits.values()), {"topic":recall,"mode":hints.get("mode","行动"),"route_hint":route}, missing, bool(hints.get("requires_items"))
+    return list(hits.values()), {"topic":recall,"mode":hints.get("mode","行动"),"route_hint":route,"wager":hints.get("wager")}, missing, bool(hints.get("requires_items"))
 
 
 def compact_dialogue(recent):
@@ -704,6 +705,7 @@ def plan_ops(ctx, feedback=""):
     if rules.cooperation.WORDS.search(question) or ctx.get("权威角色与战局",{}).get("help_actions"):protocol+="\n"+rules.cooperation.SCHEMA
     if rules.ability_generation.TOPIC.search(question) or ctx.get("权威角色与战局",{}).get("pending_abilities"):
         protocol+="\n"+rules.ability_generation.SCHEMA
+    protocol+="\n当玩家明确参加有赌注的自由比赛或游戏，只用 wager；它自己投双方骰子、校验本金、以一赔一同时收付款。不要另做check、contest、item。填写opponent（沿用实际同一人的名字）、stake_cp（每方下注铜币）、place（实际比赛地点）、ignored（玩家这次是否明确拒绝先前的劝退）。纯运气不填ability，能力比赛才填属性。profile填写性格、底线、作风、态度、利害关系及手段（守信/止损/灰色）。依当事人选定风格，不把每个对手都写成恶人。无资金或未同意条件时先询问。"
     system = PRINCIPLES + """
 你是规则裁判。先读本轮书摘。返回 JSON {"ops":[],"risk":"角色事前能感知的风险或空串","guidance":"对叙事主持的简短建议","evidence":[{"id":"所用条目id","quote":"支撑该裁定的逐字连续原文"}],"need":["不足时再查的书中短词"]}。
 涉及能力、条件、检定、法术、资源、职业等规则时 evidence 必填。引擎核实引用，资料不足时先用need申请补查再出动作。表格核对行列，接续段核对相邻页。仅有当桌裁量的细节注明依据及自行裁定之处。
@@ -969,6 +971,7 @@ def _needs_review(ctx, plan, public):
 
 
 def mechanical_request(text):
+    if any(term in text for term in ("押注","赌","下注","加注","彩头")):return True
     if rules.gnomes.requested(text):return True
     if re.search(r"(?:使用|施展|发动|运用|用).{0,12}岁月知识|知识祝福.{0,3}语言(?:选|定为)",text):return True
     if re.search(r"(?:命令|召回|解散|借用|通过|让|唤回|施放|施展|使用).{0,14}魔宠|魔宠.{0,7}(?:传递|用反应|感官)",text):return True
@@ -1076,7 +1079,63 @@ def recall_terms(ctx):
     return draft
 
 
+def wager_scene(ctx,op,public,state,people):
+    receipt=state["wagers"]["rounds"][-1]
+    name=receipt["opponent"]
+    prior=(people or {}).get(name,{}).get("interest",{})
+    event={"profile":op.get("profile",{}),"impact":"受损" if receipt["delta_cp"]>0 else "获益" if receipt["delta_cp"]<0 else "中性",
+           "ignored":op.get("ignored") is True}
+    if prior.get("阶段",0)>=2 and event["ignored"]:event["impact"]="施压"
+    profile=worldbook.interest_step(prior,event)
+    stage=profile["阶段"]
+    covert=stage==3 and profile["手段"]=="灰色"
+    cue=("按画像体现正常来往或善意","表现戒备，仍遵守约定","明显劝退或提出限度，给玩家留退路",
+         "按画像作出实质回应；守信者依约收场，算计者可以设局，留反制机会")[stage]
+    place=op.get("place") or ctx["当前地点"]
+    # Settlement is authoritative. Only observable prose and private evidence are authored here.
+    story=deepseek.ask("为本轮利益交锋写现场反应，钱款已经结算，不能改变输赢。返回 JSON：scene（可见叙事），"
+        "attitude（当前对主角态度），阶段2时warning逐字抄写scene中的劝退原话。只写本局胜负已分之后的现场，保持已约定玩法和用具，不重演比赛、不杜撰前局。若要求盘外招，再给 secret（未公开的真实做法）、motive、clues（两个不同的、"
+        "可由主角查证的小细节，每条是一句观察）。正文不可揭密，不替玩家决定反应。",
+        {"玩家":ctx["输入"],"对手":name,"地点":place,"画像":profile,"阶段要求":cue,"盘外招":covert,
+         "已结算":public,"此前对话":ctx["近期对话"][-4:]},stage="人物交锋",max_tokens=650)
+    line=story.get("scene")
+    if not isinstance(line,str) or not line.strip():
+        line=(f"{name}照约结算。",f"{name}收起笑容，再数了一遍钱。",
+              f"{name}把钱推给你：“今天就到这儿吧，你随时可以走。”",
+              f"{name}摆手拒绝了下一场。")[stage]
+    event["attitude"]=story.get("attitude") if isinstance(story.get("attitude"),str) else profile["态度"]
+    if stage==2:
+        warning=story.get("warning")
+        if not isinstance(warning,str) or not warning.strip() or warning not in line:
+            warning="你现在收手，账就清了。"
+            line+=f"\n\n{name}朝你说：“{warning}”"
+        event["warning"]=warning
+    memories=[]
+    if covert:
+        clues=story.get("clues")
+        if not (isinstance(clues,list) and len(clues)>=2 and all(isinstance(c,str) and c.strip() for c in clues[:2])
+                and clues[0].strip()!=clues[1].strip() and isinstance(story.get("secret"),str) and story["secret"].strip()
+                and isinstance(story.get("motive"),str) and story["motive"].strip()):
+            line=f"{name}交割完毕，却扣住账册，叫人来见证，声称你还欠一笔旧账。你要怎样回应？"
+            clues=["你看到账册上所谓的旧账墨迹还没干。","旁边保存的那份副联上没有这一笔。"]
+            story.update(secret=f"{name}临时伪造欠账，试图从别人手里追回损失。",motive=profile["底线"])
+        anchor=f"{name}的隐情·{len(state['wagers']['rounds'])}"
+        memories.append({"kind":"secret","topic":anchor,"text":story["secret"],"actor":name,"motive":story["motive"],
+                         "evidence":clues[:2],"audience":"dm","source":"现场"})
+        for clue in clues[:2]:
+            if clue not in line:line+="\n\n"+clue
+            memories.append({"kind":"clue","topic":clue[:45],"text":clue,"witness":clue,"anchor":anchor,"audience":"hero","source":"现场"})
+        event["underhanded"]=True
+    memories.append({"kind":"event","topic":name,"witness":line[:450],"text":line[:450],"source":"现场","audience":"hero"})
+    return {"observations":line,"canonical_scene":True,"location":place,"minutes":0,"memories":memories,
+            "storyline":{"route":ctx.get("玩家选择的路线") if ctx.get("玩家选择的路线") in ("支线","主线") else "支线"},
+            "npc_updates":[{"name":name,"field":"关系","subject":"主角","fact":event["attitude"],"source":"现场",
+                            "cause":public[-1],"interest":event}]}
+
+
 def resolve(ctx, plan, public, rolls, state, *, people=None):
+    if wager:=next((o for o in plan.get("ops",[]) if o.get("op")=="wager"),None):
+        return wager_scene(ctx,wager,public,state,people)
     if (plan.get("stationary_dodge") and plan.get("ops")==[{"op":"use","name":"回避"}]
             and state["party"]["hero"].get("dodging") and state["combat"].get("active")
             and state["combat"]["order"][state["combat"]["index"]]=="hero" and not rolls):
@@ -1177,6 +1236,10 @@ def resolve(ctx, plan, public, rolls, state, *, people=None):
     if ground:=visible_ground(state,state.get("scene_location") or ctx.get("当前地点")):
         request["结算后现场地面物件"]=ground
     ops=plan.get("ops",[])
+    affected=[o.get("merchant") for o in ops if o.get("op")=="trade"]
+    affected.extend(o.get("npc") for o in ops if o.get("op")=="social_request")
+    ctx["本轮利益交锋对象"]=[name for name in affected if isinstance(name,str) and name]
+    if ctx["本轮利益交锋对象"]:request["本轮利益交锋对象"]=ctx["本轮利益交锋对象"]
     stunned=[c["name"] for c in state["party"].values() if "震慑" in rules.conditions.all_names(c)]
     if stunned:
         request["受震慑的队员"]={"队员":stunned,"状态原文":library.read("phb:r292-295")["text"],
