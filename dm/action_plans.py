@@ -340,6 +340,13 @@ def apply_plan(ctx, state, sources, *, world=None):
                         if ref["id"] not in {h["id"] for h in sources}:
                             sources.append(ref);ctx["资料摘录"].append(handbook.focus(ref,ctx["输入"]))
                         raise ValueError(f"请先依据 {ref['id']} 的{spell}条文，引用本次生效的条件")
+                    if spell=="祈愿术" and isinstance(op.get("duplicate_spell"),str):
+                        spell=op["duplicate_spell"]
+                        same=handbook.spell_references(spell,1)
+                        if same and same[0]["id"] not in cited_ids:
+                            if same[0]["id"] not in {h["id"] for h in sources}:
+                                sources.append(same[0]);ctx["资料摘录"].append(handbook.focus(same[0],ctx["输入"]))
+                            raise ValueError("请同时引用复制法术条文 "+same[0]["id"])
                     if same:
                         cast_refs.append((spell,same[0]))
                         for binding in plan["ops"][index+1:]:

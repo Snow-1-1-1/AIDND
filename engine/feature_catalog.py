@@ -19,6 +19,9 @@ def owned(card):
     if card.get("class_levels",{}).get("牧师",card.get("level",0) if card.get("class")=="牧师" else 0)>=2:
         names.add("驱散不死生物")
     if card.get("class_levels",{}).get("术士",0)>=2:names.add("灵活施法")
+    if card.get("class_levels",{}).get("圣武士",0)>=14:names.add("净化之触")
+    if monk_level(card)>=17 and card.get("subclasses",{}).get("武僧",card.get("subclass"))=="散打宗":names.update({"渗透劲","颤栗掌"})
+    if monk_level(card)>=18:names.add("空灵体")
     if monk_level(card)>=7:names.add("心如止水")
     if monk_level(card)>=2:names.update(KI_TECHNIQUES)
     names.update(n for group in card.get("subclass_features",{}).values() for n in group)

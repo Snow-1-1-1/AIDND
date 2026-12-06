@@ -96,6 +96,10 @@ def remove(state, key, predicate, *, ended_at=None):
     for e in card.get("effects",[]):
         (removed if predicate(e) else retained).append(e)
     card["effects"]=retained
+    for fx in removed:
+        if original:=fx.get("restore_abilities"):card["abilities"].update(original)
+    if restored := sum(e.get("max_hp_reduction",0) for e in removed):
+        card["max_hp"] += restored
     rules_planar.restore(state,key,removed)
     rules_charm.removed(state,key,removed,ended_at)
     if old_grant and not any(e.get("grants_temp_hp") and e.get("source")==origin for e in card["effects"]):
@@ -123,9 +127,25 @@ def stop_concentration(state, key, out, *, ended_at=None):
     caster=checks.actor(state,key)
     name=caster.get("concentration")
     if not name:return
+    if name=="完全变形术" and ended_at is not None and ended_at>=caster.get("concentration_until",float("inf")):
+        for card in all_units(state).values():
+            for fx in card.get("effects",[]):
+                if fx.get("caster_id")==key and fx.get("source")==name:
+                    fx.pop("until",None)
+                    fx["concentration"]=False
+    if name=="石化术" and ended_at is not None and ended_at>=caster.get("concentration_until",float("inf")):
+        for card in all_units(state).values():
+            for fx in card.get("effects",[]):
+                if fx.get("name")=="石化" and fx.get("caster_id")==key and fx.get("source")==name:
+                    fx.pop("until",None)
+                    fx["concentration"]=False
     caster["concentration"]=""
+    if key in state.get("spell_areas",{}):
+        from engine import spell_areas
+        spell_areas.end(state,key,out)
     caster.pop("long_cast",None)
     caster.pop("concentration_until",None)
+    if name=="摄心目光":caster.pop("eyebite_saves",None)
     if name=="剑刃护壁":caster.pop("blade_barrier",None)
     if name==rules_thoughts.NAME:rules_thoughts.clear(state,key)
     if name==rules_silence.NAME:rules_silence.service(state)
@@ -151,14 +171,17 @@ def tick(state):
         if c.get("concentration") and (c.get("concentration_until",float("inf"))<=now and not rules_tactical_cantrips.interval_open(state,key) or effect_names(c)&INCAPACITATED or c.get("status") in ("dying","stable","dead")):
             stop_concentration(state,key,[],ended_at=min(now,c.get("concentration_until",now)))
     for key,c in units.items():
-        stone_end=max((e["until"] for e in c.get("effects",[]) if e["name"]=="石化"),default=now)
+        stone_end=max((e.get("until",now) for e in c.get("effects",[]) if e["name"]=="石化"),default=now)
         def expired(e):
+            if e.get("end_if_owner_incapacitated"):
+                owner=units.get(e.get("caster_id"),{})
+                if owner.get("status")!="alive" or effect_names(owner)&INCAPACITATED:return True
             if e.get("concentration") and units.get(e.get("caster_id"),{}).get("concentration")!=e.get("source"):return True
             if "suspended_left" in e:return False
             if e.get("quiet_turn") and rules_tactical_cantrips.interval_open(state,key):return False
             if active and (e.get("next_turn_start") or e.get("end_turns") or e.get("anchor") in state["combat"].get("order",[])):return False
             if active and e.get("turn_limit"):return False
-            return e["until"]<=now
+            return e.get("until",float("inf"))<=now
         if any(expired(e) for e in c.get("effects",[])):
             remove(state,key,expired)
         rules_conditions.sync_ailments(c,min(state["minutes"],stone_end))
@@ -186,6 +209,9 @@ def before_turn_end(state,key,out):
                 against["spell_caster"]=e["caster_id"]
             reason=f"{unit['name']}在回合末对{source}的{ABILITY_NAMES[ability]}豁免"
             passed,_=checks.d20(state,out,reason,checks.save_bonus(state,key,ability),e["repeat_dc"],actor_key=key,save_ability=ability,context=against)
+            if not passed and (component:=e.get("failed_save_damage")):
+                from engine import damage
+                damage.harm(state,key,attacks.damage_roll(state,component[0],out,source),out,e["caster_id"],damage_type=component[1],spell=True)
             if passed:
                 remove(state,key,lambda effect:effect is e)
                 out.append(f"{unit['name']}挣脱了{source}的影响。")
@@ -216,6 +242,13 @@ def roll_adjustments(state,actor_key,target_key,attack,save_ability,advantage,on
     if not actor_key:return advantage,adjustments
     unit=checks.actor(state,actor_key);names=effect_names(unit)
     flags={advantage}
+    if "恶心" in names or "奥图迷舞" in names and (attack or save_ability=="dex"):flags.add(-1)
+    if attack and target_key and "奥图迷舞" in effect_names(checks.actor(state,target_key)):flags.add(1)
+    from engine.high_magic import auras
+    if save_ability and any(actor_key in aura["members"] for _,aura in auras(state,"圣洁灵光",actor_key)):flags.add(1)
+    if attack and target_key and any(target_key in aura["members"] for _,aura in auras(state,"圣洁灵光",target_key)):flags.add(-1)
+    if "预警术" in names:flags.add(1)
+    if attack and target_key and "预警术" in effect_names(checks.actor(state,target_key)):flags.add(-1)
     traits=unit.get("stat_traits",{})
     if save_ability and "魔法抗性" in traits and ((context or {}).get("spell_caster") or (context or {}).get("magical") or casting._casting_magic.get()):flags.add(1)
     if attack and "集群战术" in traits:

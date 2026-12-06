@@ -66,6 +66,20 @@ def _clock_step(state,minutes,out):
     for c in effects.all_units(state).values():conditions.sync_ailments(c,state["minutes"])
     start=state["minutes"]
     state["minutes"]=round(start+minutes,2)
+    if not state.get("combat",{}).get("active"):
+        for unit in effects.all_units(state).values():
+            for fx in unit.get("effects",[]):
+                if fx.get("turn_healing") and unit["status"]!="dead":
+                    ticks=int(round(min(state["minutes"],fx["until"])*10,6))-int(round(start*10,6))
+                    if ticks>0:damage.heal(unit,ticks*fx["turn_healing"],out)
+
+    for uid,unit in effects.all_units(state).items():
+        for fx in list(unit.get("effects",[])):
+            while fx.get("source")=="弱智术" and fx.get("repeat_at",float("inf"))<=state["minutes"]:
+                fx["repeat_at"]+=43200
+                if checks.d20(state,out,"弱智术三十日智力豁免",checks.save_bonus(state,uid,"int"),fx["save_dc"],actor_key=uid,save_ability="int")[0]:
+                    effects.remove(state,uid,lambda e:e is fx)
+                    break
     book_actions.service_attunement(state)
     book_actions.recharge_items(state,start,out)
     alarm.service(state)
@@ -135,20 +149,38 @@ def next_turn(state,out,legendary_choices=None):
         pet_owner=beasts.owner_of(state,previous)
         beasts.end_turn(state,pet_owner or previous,out)
         for fx in list(checks.actor(state,previous).get("effects",[])):
+            if dc:=fx.get("petrify_dc"):
+                ok=checks.d20(state,out,"石化术回合末体质豁免",checks.save_bonus(state,previous,"con"),dc,actor_key=previous,save_ability="con")[0]
+                result="successes" if ok else "failures"
+                fx[result]+=1
+                if fx[result]>=3:
+                    if ok:effects.remove(state,previous,lambda e:e is fx)
+                    else:fx.update(name="石化",petrify_dc=None)
             if retry:=fx.get("monster_repeat_save"):
                 stat,dc=retry
                 if checks.d20(state,out,"回合末再次豁免",checks.save_bonus(state,previous,stat),dc,actor_key=previous,save_ability=stat)[0]:
                     effects.remove(state,previous,lambda e:e is fx)
+                    if immunity:=fx.get("immunity_on_save"):
+                        checks.actor(state,previous).setdefault("action_immunities",{})[immunity]=state["minutes"]+1440
+                elif result:=fx.get("failed_condition"):
+                    effects.remove(state,previous,lambda e:e is fx)
+                    conditions.apply_condition(state,previous,result,{},out)
         if not pet_owner:effects.before_turn_end(state,previous,out)
         if previous in c.get("surprised",[]):
             c["surprised"].remove(previous);c["budgets"][previous]["reaction"]=1
         statblocks.boundary(state,previous,"end",out)
-        statblocks.legendary_end(state,previous,out,legendary_choices or {})
-        while True:
-            c["index"]=(c["index"]+1)%len(order)
-            if c["index"]==0:
-                c["round"]+=1; clock(state,0.1)
-            if c.get("mount_turn_used",{}).pop(order[c["index"]],None)!=c["round"]:break
+        stopped=c.get("stopped_time",{})
+        if stopped.get("actor")==previous and stopped["remaining"]>0:
+            stopped["remaining"]-=1
+        else:
+            c.pop("stopped_time",None)
+            statblocks.legendary_end(state,previous,out,legendary_choices or {})
+            while True:
+                c["index"]=(c["index"]+1)%len(order)
+                if c["index"]==0:
+                    if regular:=c.pop("regular_order",None):order[:]=regular
+                    c["round"]+=1; clock(state,0.1)
+                if c.get("mount_turn_used",{}).pop(order[c["index"]],None)!=c["round"]:break
         key=order[c["index"]]; card=checks.actor(state,key)
         if card.get("banished"):continue
         statblocks.boundary(state,key,"start",out)
@@ -274,12 +306,24 @@ def start_combat(state,op,out):
     checks.require(isinstance(surprised,list) and all(k in ids for k in surprised),"突袭对象须为本次参战生物")
     for k in dict.fromkeys(surprised):
         card=checks.actor(state,k)
+        if "预警术" in effects.effect_names(card):continue
         if "警觉" in card.get("feats",[]) and "昏迷" not in effects.effect_names(card):
             out.append(f"{card['name']}因警觉而免于突袭。");continue
         state["combat"].setdefault("surprised",[]).append(k)
         state["combat"]["budgets"][k].update(action=0,bonus=0,reaction=0,feet=0,haste=0)
+    second={}
+    for uid in ids:
+        card=checks.actor(state,uid)
+        if uid not in state["combat"].get("surprised",[]) and card.get("class_levels",{}).get("游荡者",0)>=17 and card.get("subclasses",{}).get("游荡者",card.get("subclass"))=="盗贼":
+            second[uid]=initiatives[uid]-10
+    if second:
+        state["combat"]["regular_order"]=list(order)
+        slots=[(initiatives[k],i,k) for i,k in enumerate(order)]
+        slots.extend((total,len(order)+i,k) for i,(k,total) in enumerate(second.items()))
+        order[:]=[k for _,_,k in sorted(slots,key=lambda row:(-row[0],row[1]))]
     out.append(f"轮到{checks.actor(state,order[0])['name']}。")
     if order[0]=="hero" and barbarian_instinct.can_open(state,order[0]):out.append(barbarian_instinct.CHOICE)
+    statblocks.boundary(state,order[0],"start",out)
     familiars.tick(state,order[0])
     hexes.turn(state)
     web.turn_start(state,order[0],out)

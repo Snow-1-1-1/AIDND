@@ -32,6 +32,11 @@ def names(value, label):
     return value
 
 
+from contextvars import ContextVar
+
+maximized_spell_damage=ContextVar("maximized_spell_damage",default=False)
+
+
 def mod(card, ability):
     return (card["abilities"][ability]-10)//2
 
@@ -241,6 +246,17 @@ def d20(state, out, reason, bonus, dc, advantage=0, hidden=False, attack=False, 
         if save_ability=="death" and face in (1,20):return face==20
         return total>=dc
     success=save_passes(face,total) if not attack else (face>=critical_at or face!=1 and total>=dc)
+    rogue=state["party"].get(actor_key,{})
+    if not success and not save_ability and (attack or ability) and rogue.get("class_levels",{}).get("游荡者",0)>=20:
+        pool=rogue.setdefault("resources",{}).setdefault("幸运一击",{"max":1,"remaining":1,"rest":"short"})
+        if pool["remaining"] and parry.can_prompt() and parry.optional(actor_key,"幸运一击","花费幸运一击将未命中改为命中，或将失败检定的骰面视为20？"):
+            pool["remaining"]-=1
+            if attack:success=True
+            else:
+                total+=20-face
+                face=20
+                success=total>=dc
+            reason+="（幸运一击）"
     if save_ability and not success and statblocks.resistance(state["enemies"].get(actor_key,{}),state["minutes"]):
         success=True
         out.append(reason+"：消耗一次传奇抗性，豁免改为成功。")

@@ -9,8 +9,9 @@ from engine import rules_exploration_magic
 from engine import rules_feat_support
 from engine import rules_statblocks
 
-SPELLS={"任意门","放逐术"}
+SPELLS={"任意门","放逐术","迷宫术"}
 CONTRACTS = {
+    '迷宫术': '迷宫术用target指定60尺内可见生物；目标可用escape_maze动作进行DC20智力检定。',
     '任意门': '任意门用 point 指定500尺内落点。携带一名自愿同行者时传 targets:[同行角色ID] 和 willing_targets:[同行角色ID]。',
     '放逐术': '放逐术用 target 指定单个目标，或用 targets 列出目标ID；四环一个目标，每升一环可多选一个。',
 }
@@ -42,6 +43,16 @@ def cast(state,key,spell,op,rank,dc,out):
         for t in [key,*riders]:pos[t]=dest
         out.append(f"任意门将施法者与同行者传送至{dest}尺处。")
         return
+    if spell=="迷宫术":
+        target=checks.string(op.get("target"),"cast.target")
+        card=checks.actor(state,target)
+        point=rules_divination.where(state,target)
+        checks.require(point is not None and rules_exploration_magic.separation(here,point)<=60 and rules_conditions.sees_unit(state,key,target,attacks.distance(state,key,target)),"迷宫术目标须在60尺内可见")
+        card["effects"].append({"name":spell,"source":spell,"caster_id":key,"concentration":True,"until":state["minutes"]+10,"return_point":point,"place":state.get("scene_location","")})
+        card["in_maze"]=True
+        pos.pop(target,None)
+        out.append(card["name"]+"进入半位面迷宫。")
+        return
     targets=op.get("targets") or [op.get("target")]
     checks.require(1<=len(targets)<=rank-3 and len(set(targets))==len(targets),"放逐目标数量与环阶不符")
     for t in targets:
@@ -59,7 +70,7 @@ def cast(state,key,spell,op,rank,dc,out):
 def restore(state,key,removed):
     for fx in removed:
         if "return_point" not in fx:continue
-        c=checks.actor(state,key);c.pop("banished",None)
+        c=checks.actor(state,key);c.pop("banished",None);c.pop("in_maze",None)
         pos=positions(state) if fx["place"]==state.get("scene_location","") else state.setdefault("scene_positions",{}).setdefault(fx["place"],{})
         point=fx["return_point"]
         if point in pos.values():

@@ -135,8 +135,12 @@ def empty_cast(ctx,state):
     return {"ops":[],"verified":[quote],"citations":[quote["id"]],"declined_spell":declined_text(name,quote,result["status"],result["issue"],ref,text)}
 
 
+from engine import high_magic
+
+
 def has_resolver(name):
-    if name in {"传讯术","放逐术","任意门"}:return True
+    if name in high_magic.SPELLS:return True
+    if name in {"传讯术","放逐术","迷宫术","任意门"}:return True
     if name=="法师之手":return True
     if name=="维生术":return True
     if name in {"剑刃防护","克敌机先","剑刃护壁"}:return True
@@ -161,9 +165,10 @@ def adjudicate(ctx,plan,spells):
         mage_hand_chat.require_control(ctx,plan,spells)
     # A native cast already writes its own effect. Preserve other objects'
     # consequences as well as explicit dismissals of prior effects.
-    managed=rules_images.SPELLS|rules_divination.SPELLS|rules_exploration_magic.SPELLS|set(rules_vigor.REF)|set(rules_restoration.ALL_REF)|{"任意门","放逐术","虚假生命","变形术","蛛网术",rules_sleep.NAME}
+    managed=rules_images.SPELLS|rules_divination.SPELLS|rules_exploration_magic.SPELLS|set(rules_vigor.REF)|set(rules_restoration.ALL_REF)|{"任意门","迷宫术","放逐术","虚假生命","变形术","蛛网术",rules_sleep.NAME}
     managed.update({"侦测思想","脆弱诅咒","修复术","交友术","魅惑人类"})
     managed.add(rules_goodberry.NAME)
+    managed.update(high_magic.SPELLS)
     managed.add("橡棍术")
     managed.update({"跳跃术","大步奔行"})
     managed.update({"沉默术","警报术"})
@@ -179,7 +184,7 @@ def adjudicate(ctx,plan,spells):
         for op in plan["ops"]:
             if op.get("op")=="cast":current=op
             if current and op.get("op")=="book_binding" and op.get("mode")!="end":
-                name=current.get("spell")
+                name=current.get("duplicate_spell") if current.get("spell")=="祈愿术" and current.get("duplicate_spell") else current.get("spell")
                 utility=current.get("utility")
                 if (name in {"魔法伎俩","德鲁伊伎俩","奇术"} and name in direct and isinstance(utility,dict)
                         and op.get("source")==direct[name] and op.get("name")==name and op.get("actor","hero")==current.get("actor","hero")):
@@ -192,16 +197,21 @@ def adjudicate(ctx,plan,spells):
                 if name in rules_images.SPELLS and isinstance(current.get("illusion"),dict):subjects.append(current["illusion"].get("name"))
                 if name=="虚假生命" or name in rules_exploration_magic.SPEECH or name in rules_divination.SENSE:
                     subjects.append(current.get("target") or current.get("actor","hero"))
-                if (name in direct and op.get("source")==direct[name] and op.get("name")==name
+                if (name in direct and not high_magic.object_transformation(name,current) and op.get("source")==direct[name] and op.get("name")==name
                         and op.get("subject") and op["subject"] in subjects
                         and op.get("actor","hero")==current.get("actor","hero")):
                     continue
             kept.append(op)
         plan["ops"]=kept
-    refs={name:ref for name,ref in spells if not has_resolver(name)}
+    refs=dict(spells)
     initial=list(plan["ops"])
-    open_cases=[(i,o,refs[o["spell"]]) for i,o in enumerate(initial) if o.get("op")=="cast" and o.get("spell") in refs
-                and not (o["spell"]==rules_images.DISPEL and o.get("illusion_id"))]
+    open_cases=[]
+    for i,operation in enumerate(initial):
+        if operation.get("op")!="cast":continue
+        name=operation.get("spell")
+        if name=="祈愿术" and operation.get("duplicate_spell"):name=operation["duplicate_spell"]
+        if name in refs and (not has_resolver(name) or high_magic.object_transformation(name,operation)) and not (name==rules_images.DISPEL and operation.get("illusion_id")):
+            open_cases.append((i,operation if name==operation.get("spell") else {**operation,"spell":name},refs[name]))
     if not open_cases:return
     party=ctx["权威角色与战局"]["party"]
     actors={k:{f:c.get(f) for f in ("name","level","class","abilities","conditions","concentration","inventory","resources","slots","hp")} for k,c in party.items()}
@@ -240,7 +250,7 @@ cast 已由程序负责成分、施法位、已有专注、距离与时钟。对
         target=cast.get("target")
         if isinstance(target,str) and target not in units:
             known=next((k for k,c in units.items() if c.get("name")==target),None)
-            if known:cast["target"]=known
+            if known:cast["target"]=initial[step]["target"]=known
             else:
                 if cast.get("harmful") and ctx["权威角色与战局"].get("combat",{}).get("active"):
                     raise ValueError("战斗中的敌对施法需要真实参战目标")

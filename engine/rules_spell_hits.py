@@ -42,6 +42,7 @@ def purity_of_body(unit,item):
 
 
 def immunity(unit,item):
+    if item in {"心灵","魅惑"} and any(f.get("source")=="心灵屏障" for f in unit.get("effects",[])):return True
     if item=="恐慌" and any(fx.get("heroism") for fx in unit.get("effects",[])):return True
     levels=unit.get("class_levels",{})
     if purity_of_body(unit,item):return True

@@ -58,6 +58,7 @@ from engine import rules_web as web
 from engine import rules_wild_shape as wild_shape
 from engine import characters
 from engine import checks
+from engine import initiative
 from engine import encounters
 from engine import operations
 from engine import recovery
@@ -148,6 +149,9 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
     for c in updated["party"].values(): build.init_card(c)
     exploration_magic.migrate(updated)
     goodberry.service(updated)
+    if updated.get("enemies"):
+        from engine.rules_statblocks import upgrade
+        for enemy in updated["enemies"].values():upgrade(enemy)
     out=[]
     quiet_cantrips=tactical_cantrips.quiet_actions(updated,ops)
     from engine import downtime_parallel
@@ -176,7 +180,59 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
             units=effects.all_units(updated)
             subjects=[op.get("actor","hero"),op.get("target")]
             if isinstance(op.get("targets"),list):subjects.extend(op["targets"])
+            if kind=="change_shape":
+                from engine import high_magic
+                key=op.get("actor","hero")
+                card=checks.actor(updated,key)
+                checks.require(forms.shapechanged(card) and card.get("concentration")=="形体变化","需要维持形体变化")
+                initiative.spend(updated,key,"action")
+                high_magic.transform(updated,key,op,"形体变化",0,out)
+                continue
+            if kind=="leave_stomach":
+                key=op.get("actor","hero")
+                card=checks.actor(updated,key)
+                owner=card.get("stomach",{}).get("owner")
+                checks.require(owner and checks.actor(updated,owner)["status"]=="dead","吞咽者须已死亡")
+                budget=initiative.turn_budget(updated,key)
+                if budget is not None:
+                    checks.require(budget["feet"]>=20,"爬出尸体需20尺移动")
+                    budget["feet"]-=20
+                card.pop("stomach")
+                for status in ("目盲","束缚"):conditions.clear(updated,key,status,{"origin":owner},out)
+                conditions.apply_condition(updated,key,"倒地",{},out)
+                continue
+            if kind in {"break_dance","eyebite"}:
+                key=op.get("actor","hero")
+                card=checks.actor(updated,key)
+                if kind=="break_dance":
+                    fx=next((e for e in card["effects"] if e.get("source")=="奥图迷舞"),None)
+                    checks.require(fx,"目标当前未受奥图迷舞影响")
+                    initiative.spend(updated,key,"action")
+                    if checks.d20(updated,out,"结束迷舞",checks.save_bonus(updated,key,"wis"),fx["save_dc"],actor_key=key,save_ability="wis")[0]:
+                        effects.remove(updated,key,lambda e:e is fx)
+                else:
+                    from engine import high_magic
+                    checks.require(card.get("concentration")=="摄心目光","需要维持摄心目光")
+                    initiative.spend(updated,key,"action")
+                    high_magic.control(updated,op,out,key,"摄心目光",6,card["eyebite_dc"])
+                continue
+            if kind=="escape_maze":
+                key=op.get("actor","hero")
+                card=checks.actor(updated,key)
+                checks.require(card.get("in_maze"),"角色当前未陷入迷宫")
+                initiative.spend(updated,key,"action")
+                if checks.d20(updated,out,"迷宫脱困智力检定",checks.mod(card,"int"),20,actor_key=key,ability="int")[0]:
+                    effects.remove(updated,key,lambda effect:effect.get("source")=="迷宫术")
+                continue
+            checks.require(not any(isinstance(k,str) and units.get(k,{}).get("in_maze") for k in subjects),"迷宫中的生物与原场景隔离，可用escape_maze尝试脱困")
             checks.require(not any(isinstance(k,str) and units.get(k,{}).get("banished") for k in subjects),"放逐期间不能与原场景交互")
+        stopped=updated["combat"].get("stopped_time")
+        if stopped and kind not in {"turn","end_combat"}:
+            owner=stopped["actor"]
+            targets=[op.get("target"),*(op.get("targets") or []),*(op.get("allocations") or {})]
+            if any(isinstance(t,str) and t!=owner and t in effects.all_units(updated) for t in targets):
+                updated["combat"].pop("stopped_time")
+                out.append("其他生物受到影响，时间恢复流动。")
         if kind=="contest" and not op.get("contest_kind") and op_index+1<len(ops):
             follow=ops[op_index+1]
             if follow.get("when")=="success" and follow.get("target")==(op["opponent"].get("actor") if isinstance(op.get("opponent"),dict) else None) and follow.get("op")=="ruling":

@@ -101,7 +101,7 @@ def greater_restore(state,target,op,out):
     choices=set(rules_conditions.all_names(c))&{"石化","魅惑"}
     if rules_conditions.fatigue(c):choices.add("力竭")
     curses=rules_hex.owners(state,target)
-    effects={e["name"]:e for e in c.get("effects",[]) if e.get("curse") or e.get("ability_reduction") or e.get("max_hp_reduction")}
+    effects={e["name"]:e for e in c.get("effects",[]) if e.get("source")=="弱智术" or e.get("curse") or e.get("ability_reduction") or e.get("max_hp_reduction")}
     choices.update(effects)
     if curses:choices.add("脆弱诅咒")
     cure=op.get("cure") or (next(iter(choices)) if len(choices)==1 else None)
@@ -113,7 +113,6 @@ def greater_restore(state,target,op,out):
     elif cure in effects:
         fx=effects[cure]
         for stat,loss in fx.get("ability_reduction",{}).items():c["abilities"][stat]+=loss
-        c["max_hp"]+=fx.get("max_hp_reduction",0)
         rules_effects.remove(state,target,lambda e:e is fx)
     else:rules_conditions.clear(state,target,cure,{},out)
     out.append(c["name"]+"的"+cure+"得到复原。")

@@ -171,8 +171,9 @@ def update_appearance(c,fx,op,out):
 
 
 def casting_restriction(card):
+    if "弱智术" in effects.effect_names(card):return "弱智术阻止施法。"
     if rage.active(card):return "狂暴持续期间无法施展法术。"
-    if forms.active(card) and not forms.wild(card):return "变形术形态无法施法"
+    if forms.active(card) and not forms.wild(card) and not forms.shapechanged(card):return "变形术形态无法施法"
     return ""
 
 
@@ -181,18 +182,34 @@ _casting_magic=ContextVar("casting_magic",default=False)
 
 def cast(state,op,out,**kwargs):
     token=_casting_magic.set(True)
+    maximized=checks.maximized_spell_damage.set(False)
     try:return _cast(state,op,out,**kwargs)
-    finally:_casting_magic.reset(token)
+    finally:
+        checks.maximized_spell_damage.reset(maximized)
+        _casting_magic.reset(token)
 
 
 def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer=False):
     from books.catalog import spell_details
     from engine import rules_spells
     key=op.get("actor","hero"); c=checks.actor(state,key)
+    from engine.rules_statblocks import antimagic
+    from engine.high_magic import auras
+    checks.require(not any(auras(state,"反魔法力场",key)),"施法者处于反魔法力场")
+    checks.require(not antimagic(state,key),"施法者处于反魔法锥域")
     if restriction:=casting_restriction(c):raise ValueError(restriction)
     npc=key in state["enemies"]
     checks.require(not npc or op.get("spell") in c.get("monster_spells",{}),"怪物仅能施放数据块列出的法术")
     s=characters.SPELL_ALIAS.get(op.get("spell"),op.get("spell"))
+    casting_spell=s
+    duplicate=op.get("duplicate_spell")
+    if duplicate is not None:
+        checks.require(s=="祈愿术" and isinstance(duplicate,str),"duplicate_spell仅用于祈愿术")
+        s=characters.SPELL_ALIAS.get(duplicate,duplicate)
+        ranks=[table[s] for table in tables()[0].values() if s in table]
+        checks.require(ranks and min(ranks)<=8,"duplicate_spell须指定八环或以下的法术")
+        copy_rank=min(ranks)
+        checks.require(not op.get("ritual"),"祈愿术复制使用一个动作")
     for target in op.get("targets") or ([op["target"]] if op.get("target") else []):
         cover=op.get("cover")
         if isinstance(cover,dict):cover=cover.get(target)
@@ -217,12 +234,12 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
         if wizard:op={**op,"spell_class":"法师"}
         elif other:op={**op,"spell_class":other}
         elif build.ritual_entry(c,s) or c.get("gift_spells",{}).get(s,{}).get("source")=="链之魔契":op={**op,"innate":True}
-    device=book_actions.casting_item(c,op,s)
+    device=book_actions.casting_item(c,op,casting_spell)
     if device:
         checks.require(not op.get("ritual"),"物品施法不能仪式施放")
         level,ability,owner,book,gift=device["level"],device["ability"],op["item"],None,None
-    elif npc:level,ability,owner,book,gift=c["monster_spells"][s],c["casting_ability"],"数据块",None,None
-    else:level,ability,owner,book,gift=build.spell_context(c,op,s)
+    elif npc:level,ability,owner,book,gift=c["monster_spells"][casting_spell],c["casting_ability"],"数据块",None,None
+    else:level,ability,owner,book,gift=build.spell_context(c,op,casting_spell)
     if s=="护盾术" and not shield_trigger and not device:
         c["shield_policy"]=True
         out.append(f"{c['name']}将在下一次被攻击命中或成为魔法飞弹目标时尝试以反应施放护盾术。")
@@ -231,6 +248,16 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
     if s=="雷鸣波":
         affected,corner=rules_spells.thunderwave_targets(state,key,op)
         op={**op,"targets":affected,"cube_min":corner}
+        op.pop("target",None)
+    if s in {"流星爆","欧提路克冰封法球","阳炎爆"} and ("points" in op or "point" in op):
+        cap,reach,radius={"流星爆":(4,5280,40),"欧提路克冰封法球":(1,300,60),"阳炎爆":(1,150,60)}[s]
+        points=op.get("points") or [op.get("point")]
+        checks.require(isinstance(points,list) and 1<=len(points)<=cap,"cast.points的爆心数量不符")
+        points=[exploration_magic.location_point(p) for p in points]
+        here=divination.where(state,key)
+        checks.require(here is not None and all(exploration_magic.separation(here,p)<=reach for p in points),"爆心超过施法距离")
+        targets=[uid for uid in effects.all_units(state) if (pos:=divination.where(state,uid)) is not None and any(exploration_magic.separation(pos,p)<=radius for p in points)]
+        op={**op,"targets":targets,"points":points}
         op.pop("target",None)
     if s=="火球术" and "point" in op:
         point=exploration_magic.location_point(op["point"])
@@ -320,7 +347,7 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
         checks.require("仪式" in meta.get("school","") and (owner in {"法师","吟游诗人","德鲁伊","牧师","仪式施法者"} or s==familiars.NAME and owner=="链之魔契"),"无法仪式施法")
         if owner=="法师":checks.require(c["inventory"].get("法术书",0)>0,"法师仪式施法需要自己的法术书（PHB 第114页）。")
     racial=gift is not None and not (s==familiars.NAME and owner=="链之魔契")
-    timing=meta.get("time","1 动作")
+    timing="1 动作" if duplicate else meta.get("time","1 动作")
     subtle=op.get("metamagic")=="精妙法术"
     if subtle:
         checks.require("精妙法术" in c.get("choices",{}).get("超魔法",[]),"施法者尚未习得精妙法术。")
@@ -331,7 +358,7 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
         checks.require(s!=web.NAME,"蛛网术以一片区域为目标，不能用于战地施法者的单体借机反应。")
         checks.require("战地施法者" in c["feats"] and action=="action" and len(set(targets))==1,"战地施法者反应只可指定引发借机的生物")
         action="reaction"
-    if s==alarm.NAME and (state["combat"].get("active") or c.get("long_cast",{}).get("spell")==s):
+    if not duplicate and s==alarm.NAME and (state["combat"].get("active") or c.get("long_cast",{}).get("spell")==s):
         checks.require(not opportunity,"警报术的施法时间不能用于借机反应。")
         return alarm.long_start(state,key,op,out,owner,racial,meta,level)
     if s==silence.NAME and ritual and state["combat"].get("active"):
@@ -339,17 +366,17 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
     if s==silence.NAME and ritual and c.get("long_cast",{}).get("spell")==s:
         checks.require(silence.center(state,op,key)==c["long_cast"]["target"],"持续仪式需要保持原来选择的源点。")
         return long_cast.advance(state,key,out)
-    if s in long_cast.SUPPORTED and not completed_prayer and (state["combat"].get("active") or c.get("long_cast") and c["long_cast"]["spell"]==s):
+    if not duplicate and s in long_cast.SUPPORTED and not completed_prayer and (state["combat"].get("active") or c.get("long_cast") and c["long_cast"]["spell"]==s):
         checks.require(not opportunity,"长时间施法不能作为借机反应。")
         if state["combat"].get("active"):return long_cast.start(state,key,op,out,duration_minutes(timing))
         checks.require(long_cast.identity(state,op,key)==c["long_cast"]["target"],"如要改换目标，请先结束先前施法的专注。")
         return long_cast.advance(state,key,out)
     checks.require(completed_prayer or not state["combat"].get("active") or (not ritual and not duration_minutes(timing)),"此法术需要较长施法时间，请在战斗外完成")
     item=op.get("item")
-    if s==message_spell.NAME:item=message_spell.material(c,item,owner)
-    if s==mending.NAME:
+    if not duplicate and s==message_spell.NAME:item=message_spell.material(c,item,owner)
+    if not duplicate and s==mending.NAME:
         item=mending.materials(c,item)
-    used_item=None if device or npc else check_spell_components(c,owner,meta,item,racial,consume=True,spell=s,materials=op.get("materials"),subtle=subtle)
+    used_item=None if device or npc else check_spell_components(c,owner,spell_details()[casting_spell] if duplicate else meta,item,racial,consume=True,spell=casting_spell,materials=op.get("materials"),subtle=subtle)
     if subtle and not completed_prayer:spend_subtle(c)
     if not completed_prayer:initiative.spend(state,key,action)
     shillelagh.turn_spell(state,key,s,level,action)
@@ -361,13 +388,13 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
             if level>max([i for i,v in enumerate(c.get("slot_max",[]),1) if v]+[0]):
                 if not checks.d20(state,out,"卷轴施法检定",checks.mod(c,ability),10+level,actor_key=key,ability=ability)[0]:return
         else:book_actions.update_charges(state,{"actor":key,"amount":device["cost"],"source":device["source"]},c,item,device["body"],out)
-    elif npc and s in c.get("innate_uses",{}):
+    elif npc and casting_spell in c.get("innate_uses",{}):
         rank=next((pool[s] for pool in tables()[0].values() if s in pool),level)
-        cap=c["innate_uses"][s]
+        cap=c["innate_uses"][casting_spell]
         if cap is not None:
             usage=c.setdefault("innate_daily",{});day=int(state["minutes"]//1440)
-            spent=usage.get(s,[day,0]);count=spent[1] if spent[0]==day else 0
-            checks.require(count<cap,"该法术的每日次数已用尽");usage[s]=[day,count+1]
+            spent=usage.get(casting_spell,[day,0]);count=spent[1] if spent[0]==day else 0
+            checks.require(count<cap,"该法术的每日次数已用尽");usage[casting_spell]=[day,count+1]
     elif npc and level:
         rank=checks.integer(op.get("rank",level),level,9,"怪物法术位")
         slots=c["monster_slots"];checks.require(slots.get(str(rank),0)>0,"数据块法术位用尽");slots[str(rank)]-=1
@@ -381,6 +408,31 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
             checks.require(res["remaining"]>=cost,"此法术的特性次数或所需资源不足")
             res["remaining"]-=cost
     elif not level: checks.require(op.get("rank",0)==0,"戏法不使用有环法术位")
+    if duplicate:
+        level=rank=copy_rank
+        out.append(f"祈愿术复制{s}，无需该法术的材料。")
+    if targets and all(isinstance(t,str) and t in effects.all_units(state) for t in targets):
+        wards=[]
+        for target_id in targets:
+            ward=antimagic(state,target_id) or any(auras(state,"反魔法力场",target_id))
+            for center,zone in auras(state,"法术无效结界",target_id):
+                if attacks.distance(state,key,center)>zone["aura_radius"] and level<=zone["rank"]-1:ward=True
+            if ward:wards.append(target_id)
+        if wards:
+            out.append("目标受反魔法区域保护，此次法术对其无效。")
+            targets=[t for t in targets if t not in wards]
+            if not targets:return
+            op={**op,"targets":targets}
+            op.pop("target",None)
+    if op.get("overchannel"):
+        checks.require(owner=="法师" and images.has(c,"超限导能") and 1<=rank<=5,"超限导能需要已解锁特性及一至五环法师伤害法术")
+        checks.require(s in (rules_spells.SAVE_DAMAGE.keys() | rules_spells.ROLL_ATTACK.keys() | {"魔法飞弹","马友夫强酸箭"}),"该法术没有可极效化的伤害骰")
+        times=c.get("overchannel_uses",0)
+        c["overchannel_uses"]=times+1
+        if times:
+            harm=attacks.damage_roll(state,f"{(times+1)*rank}d12",out,"超限导能反噬")
+            damage_rules.harm(state,key,harm,out,key,damage_type="黯蚀",unmitigated=True)
+        checks.maximized_spell_damage.set(True)
     if s in spell_d4.REF:spell_d4.eligible(state,op,key,s,rank)
     effects.break_invisibility(state,key)
     if completed_prayer:pass
@@ -415,7 +467,7 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
     if "evocation_ray" in op:
         checks.require(s=="灼热射线" and evocation>0,"指定射线需要可用的强效塑能加值。")
     distance_factor=2 if "法术射手" in c["feats"] and s in feat_rules.ATTACK_SPELLS else 1
-    centered=s=="群体疗伤术" or s in {"粉碎音波","火球术"} and "point" in op
+    centered=s in {"流星爆","欧提路克冰封法球","阳炎爆"} and "points" in op or s=="群体疗伤术" or s in {"粉碎音波","火球术"} and "point" in op
     if target and s!=message_spell.NAME and not centered:
         dst=checks.actor(state,target)
         reach=re.match(r"(\d+)\s*尺",meta.get("distance",""))

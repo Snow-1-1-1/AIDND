@@ -90,18 +90,19 @@ def printed_bonuses(body):
 
 
 @lru_cache(maxsize=160)
-def profile(name,*,elemental=False,pact=False):
+def profile(name,*,elemental=False,pact=False,any_creature=False):
     parsed=block(name)
     checks.require(parsed,"没有查到该形态的完整数据块")
     m,ref,header,cr,body=parsed
     size=re.match(r"(超巨型|巨型|大型|中型|小型|微型)\s*(野兽|元素生物|元素|邪魔|龙|妖精)(?:\s|[,，;(（]|$)",header)
-    allowed=size and (size[2]=="野兽" or elemental and m["name"] in {"气元素","土元素","火元素","水元素"} or pact and m.get("english") in {"Imp","Pseudodragon","Quasit","Sprite"})
+    if any_creature:size=re.match(r"(超巨型|巨型|大型|中型|小型|微型)\s*([^\s,，;(（]+)",header)
+    allowed=size and (any_creature or size[2]=="野兽" or elemental and m["name"] in {"气元素","土元素","火元素","水元素"} or pact and m.get("english") in {"Imp","Pseudodragon","Quasit","Sprite"})
     checks.require(allowed and not any(v in header+m["name"]+m.get("english","").lower() for v in ("集群","群集","虫群","swarm")),"须选单只合法野兽；月亮结社的元素形态只允许书列四种元素")
     checks.require(all(a in m for a in _ATTR.values()),"该野兽缺少六项属性资料")
     skills,saves=printed_bonuses(body)
     actions=[]
     for attack in m.get("attacks",[]):
-        detail=attack_detail(name,attack["name"])
+        detail=attack_detail(name,attack.get("qualifier",attack["name"]))
         reach=re.search(r"触及\s*(\d+)",detail)
         data={**attack,"text":detail,"reach":int(reach[1]) if reach else 5}
         hit=unicodedata.normalize("NFKC",detail).partition("*命中:*")[2].strip()
@@ -129,6 +130,10 @@ def profile(name,*,elemental=False,pact=False):
 def active(card):
     layers=card.get("form_state",{}).get("layers")
     return layers[-1]["profile"] if layers else None
+
+
+def shapechanged(card):
+    return bool(active(card) and card["form_state"]["layers"][-1]["kind"]=="形体变化")
 
 
 def wild(card):
@@ -348,6 +353,7 @@ def after_natural_hit(state,key,target,attack,out):
 
 def guard(card,op):
     if not active(card):return
+    if shapechanged(card):return
     if wild(card):
         from engine.rules_wild_shape import guard
         return guard(card,op)

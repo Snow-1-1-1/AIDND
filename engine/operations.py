@@ -78,6 +78,7 @@ def process(state,op,out,sources,*,ki_movement=False):
         if c.get("monster_spells"):c.update(feats=[],inventory={},hands={"main":"","off":""},class_levels={},choices={})
         stabilization.death_policy(c,op,sources)
         c["statblock_actions_v2"]=True
+        c["printed_actions_version"]=1
         if c.get("legendary_max"):c["legendary_remaining"]=c["legendary_max"]
         state["enemies"][sid]=c
         if state.get("scene_location"):c["location"]=state["scene_location"]

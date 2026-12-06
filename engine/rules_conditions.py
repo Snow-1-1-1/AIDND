@@ -53,6 +53,13 @@ def sees_unit(state,observer,target,distance):
     hidden=all_names(unit)
     blind=blindsight(viewer,vision)
     by_sense=any(n and distance<=n for n in (blind,rules_images.truesight(viewer)))
+    if not (blind and distance<=blind) and state.get("spell_areas"):
+        pos=state["combat"].get("positions",{})
+        if observer in pos and target in pos:
+            low,high=sorted((pos[observer],pos[target]))
+            for area in state["spell_areas"].values():
+                obscure=area["spell"]=="焚云术" or area["spell"]=="复仇风暴" and area["round"]>=5
+                if obscure and low<=area["point"]+area["radius"] and high>=area["point"]-area["radius"]:return False
     unseen=hidden&{"隐形","隐形术","高等隐形术"} and not (by_sense or "妖火" in hidden or vision&{"识破隐形","识破隐形术","真实目光"})
     return bool(not unit.get("concealed") and not unseen and ("目盲" not in vision or blind and distance<=blind)
                 and not rules_exploration_magic.dark_line(state,observer,target))
@@ -424,10 +431,20 @@ def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
     elif budget:
         budget.pop("last_move",None)
         budget.pop("jump_approach",None)
+    if c.get("stomach") and not forced:
+        owner=checks.actor(state,c["stomach"]["owner"])
+        checks.require(owner["status"]=="dead","须先脱离吞咽才能移动")
     if forced:
         passage_cost(state,key,current,current+feet)
         rules_web.walk(state,key,current,current+feet,out,True)
     state["combat"]["positions"][key]=current+feet
+    if state.get("spell_areas"):
+        from engine import spell_areas
+        spell_areas.enter(state,key,current,current+feet,out)
+    stopped=combat.get("stopped_time")
+    if stopped and stopped["actor"]==key and abs(current+feet-stopped["origin"])>1000:
+        combat.pop("stopped_time")
+        out.append("施法者离开千尺范围，时间恢复流动。")
     if forced:blade_wall.blade_wall_trigger(state,key,out,travel=(current,current+feet))
     rider=rules_feat_support.rider_of(state,key)
     if rider:

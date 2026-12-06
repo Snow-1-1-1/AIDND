@@ -60,6 +60,11 @@ def distance(state,a,b):
 
 def damage_roll(state,expr,out,reason,critical=False,*,caster=None,element=None,affinity=0,evocation=0,reroll_low=False,weapon_actor=None):
     amount,faces=checks.roll_expr(expr,critical)
+    if checks.maximized_spell_damage.get() and faces:
+        sides=int(re.match(r"\d+d(\d+)",expr)[1])
+        amount+=sides*len(faces)-sum(faces)
+        faces=[sides]*len(faces)
+        reason+="（超限导能）"
     if reroll_low and any(face<=2 for face in faces):
         match=re.fullmatch(r"\d+d(\d+)([+-]\d+)?",expr)
         old=faces
@@ -184,7 +189,8 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
     natural=bool(forms.active(me) and not (forms.wild(me) and weapon and weapon in me.get("hands",{}).values()))
     if a in state["enemies"] or beasts.owner_of(state,a) or familiar_strike or natural:
         actions=[act for act in me.get("attacks",[]) if act["name"] not in me.get("disarmed_weapons",[]) or me.get("inventory",{}).get(act["name"],0)>0]
-        choice=next((v for v in actions if not weapon or weapon==v["name"]),None)
+        selected=statblocks.weapon(me,weapon) if weapon else None
+        choice=next((v for v in actions if not weapon or selected==v["name"]),None)
         checks.require(choice is not None,"请查阅怪物动作，特殊动作使用有来源的 ruling")
         bonus,expr=choice["attack_bonus"],choice["damage"]
         weapon=choice["name"];traits=choice.get("text") or me.get("stat_traits",{}).get(weapon) or forms.attack_detail(me.get("species"),weapon)
@@ -321,6 +327,15 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
         melee=long_range<=10
         if a in state["enemies"] or beasts.owner_of(state,a) or familiar_strike or natural:
             melee=bool(printed and reach==long_range and "近战" in traits) if traits else long_range<=10
+        if melee and spell_hits.current_creature_type(me) in {"不死生物","亡灵","邪魔"}:
+            from engine.high_magic import auras
+            for owner,zone in auras(state,"圣洁灵光",b):
+                if b not in zone["members"]:continue
+                dc=zone["dc"]
+                if not checks.d20(state,out,"圣洁灵光体质豁免",checks.save_bonus(state,a,"con"),dc,actor_key=a,save_ability="con",context={"spell_caster":owner})[0]:
+                    conditions.apply_condition(state,a,"目盲",{"source":"圣洁灵光","origin":owner,"minutes":1},out)
+                    for fx in me["effects"]:
+                        if fx.get("source")=="圣洁灵光" and fx.get("name")=="目盲":fx["until"]=zone["until"];fx["concentration"]=True
         frost=vigor.frost(foe) if melee else 0
         actual_adv=next((row["advantage"] for row in reversed(state["rolls"]) if "advantage" in row),adv)
         critical=face>=critical_at or conditions.critical_near(state,a,b)
@@ -344,19 +359,25 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
                 if spec["extra"] and creature==spec["extra"][0] and (not spec["lit_only"] or me.get("lit_weapon")==weapon):
                     _,dice_expr,kind=spec["extra"]
                     damage_rules.harm(state,b,damage_roll(state,dice_expr,out,weapon,critical),out,a,damage_type=kind)
+            if (a in state["enemies"] or natural or familiar_strike or beasts.owner_of(state,a)) and choice.get("extra_weapon_dice"):
+                amount+=damage_roll(state,choice["extra_weapon_dice"],out,weapon,critical)
             amount+=maneuvers.on_hit(state,op,critical,out)
             if command_die:amount+=damage_roll(state,f"1d{command_die}",out,"指挥官奇袭卓越骰",critical)
             amount+=power+rules_combat.physical_riders(state,op,weapon,actual_adv,critical,out)
             amount+=dmg_options.hate_bonus(state,a,long_range<=10 and weapon!="徒手")
             is_weapon_attack=not (a in state["enemies"] or natural or beasts.owner_of(state,a) or familiar_strike) or "法术攻击" not in traits
-            hit_token=damage_rules._weapon_hit.set({"actors":(a,b),"remainder":0})
+            fatal=False
+            if me.get("class_levels",{}).get("游荡者",0)>=17 and me.get("subclasses",{}).get("游荡者",me.get("subclass"))=="刺客" and b in state["combat"].get("surprised",[]):
+                dc=8+checks.proficiency(me)+checks.mod(me,"dex")
+                fatal=not checks.d20(state,out,foe["name"]+"抵抗死亡袭击",checks.save_bonus(state,b,"con"),dc,actor_key=b,save_ability="con")[0]
+            hit_token=damage_rules._weapon_hit.set({"actors":(a,b),"remainder":0,"double":fatal})
             try:
                 rider=me.get("stat_traits",{}).get(weapon,"")
                 if re.search(r"专注(?:状态)?.{0,5}(?:打破|中断)",rider):effects.stop_concentration(state,b,out)
-                damage_rules.harm(state,b,amount,out,a,critical,op.get("nonlethal",False),damage_type=dmg_type,nonmagical_weapon=not magical and is_weapon_attack,weapon_name=weapon,attack_hit=True,melee_hit=melee,weapon_attack=is_weapon_attack,attack_roll_start=attack_roll_start)
+                primary_dealt=damage_rules.harm(state,b,amount,out,a,critical,op.get("nonlethal",False),damage_type=dmg_type,nonmagical_weapon=not magical and is_weapon_attack,weapon_name=weapon,attack_hit=True,melee_hit=melee,weapon_attack=is_weapon_attack,attack_roll_start=attack_roll_start)
                 maneuvers.apply_hit(state,op,attack_roll,face,critical_at,dmg_type,magical,out)
                 if a in state["enemies"] and weapon in me.get("stat_traits",{}):
-                    monster_rider(state,a,b,me["stat_traits"][weapon],critical,out)
+                    monster_rider(state,a,b,me["stat_traits"][weapon],critical,out,primary_dealt)
                 elif natural and forms.active(me) or beasts.owner_of(state,a):forms.after_natural_hit(state,a,b,choice,out)
                 if familiar_strike:familiars.after_strike(state,a,b,choice,out)
                 dmg_options.after_weapon_hit(state,op,long_range<=10,weapon,critical,out)
@@ -378,11 +399,24 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
     return hit
 
 
-def monster_rider(state,key,target,text,critical,out):
+def monster_rider(state,key,target,text,critical,out,primary_dealt=0):
     victim=checks.actor(state,target)
     if victim["status"]=="dead":return
+    if "吞下" in text and "强酸" in text:statblocks.swallow(state,key,target,text,out)
     extra=re.search(r"(?:加上|外加)(?:\d+点?\()?\s*(\d+d\d+)\)?点?(\w{2})(?:伤害|damage)",re.sub(r"\s+","",text))
-    if extra:damage_rules.harm(state,target,damage_roll(state,extra[1],out,extra[2],critical),out,key,damage_type=extra[2])
+    dealt=primary_dealt
+    if extra:
+        dealt=damage_rules.harm(state,target,damage_roll(state,extra[1],out,extra[2],critical),out,key,damage_type=extra[2])
+    if dealt and "生命值上限" in text and "长休" in text and re.search(r"等[于同量]|等值",text):
+        resist=re.search(r"DC\s*(\d+)的体质豁免[^。]*否则其?生命值上限",text)
+        if resist and checks.d20(state,out,victim["name"]+"抵抗生命上限减损",checks.save_bonus(state,target,"con"),int(resist[1]),actor_key=target,save_ability="con")[0]:
+            return
+        loss=min(victim["max_hp"],dealt)
+        victim["max_hp"]-=loss
+        victim["hp"]=min(victim["hp"],victim["max_hp"])
+        victim["effects"].append({"name":"生命上限减损","max_hp_reduction":loss,"until_long_rest":True})
+        if not victim["max_hp"]:victim.update(status="dead",died_at=state["minutes"])
+        if "回复等量" in text or "恢复等量" in text:damage_rules.heal(checks.actor(state,key),dealt,out)
     check=re.search(r"DC\s*(\d+)的(力量|敏捷|体质|感知)豁免",text)
     if not check or not any(word in text for word in ("击倒地","击倒在地","麻痹状态","震慑状态","中毒状态","豁免失败则受到")):return
     if "不是精灵" in text and victim.get("race") in {"木精灵","高等精灵","卓尔","精灵"}:return
@@ -407,6 +441,27 @@ def multiattack_combo(unit,option=1):
 def monster_action(state,op,out):
     key=op.get("actor");unit=checks.actor(state,key);name=op.get("name");target=op.get("target")
     checks.require(key in state["enemies"] and state["combat"].get("active"),"需由参战怪物使用数据块动作")
+    body=unit.get("stat_traits",{}).get(name,"")
+    if "锥状区域的反魔法" in body:
+        checks.require(state["combat"]["order"][state["combat"]["index"]]==key,"只能在自己的回合调整锥域")
+        direction=op.get("direction")
+        checks.require(direction in (-1,0,1),"direction须为-1、0（关闭）或1")
+        reach=re.search(r"(\d+)尺",body)
+        unit["antimagic_cone"]={"direction":direction,"reach":int(reach[1])} if direction else {}
+        return
+    if "吞下" in body and "强酸" in body and name not in [a["name"] for a in unit.get("attacks",[])]:
+        checks.require(any(row.get("caster_id")==key and row.get("name")=="擒抱" for row in checks.actor(state,target).get("condition_sources",[])+checks.actor(state,target).get("effects",[])),"吞咽需要该怪物已经擒抱目标")
+        if attack(state,{"actor":key,"target":target,"weapon":statblocks.weapon(unit,body) or statblocks.weapon(unit,"啃咬")},out):
+            statblocks.swallow(state,key,target,body,out)
+        return
+    if "凝视" in name and "回合" in body and "石化" in body:
+        raise ValueError("该凝视在目标回合开始时结算")
+    if "束缚" in body and "石化" in body and "豁免" in body:
+        initiative.spend(state,key,"action")
+        return statblocks.resolve_save_action(state,key,name,body,op,out)
+    if name in unit.get("random_actions",{}):
+        initiative.spend(state,key,"action")
+        return statblocks.resolve_random(state,key,name,op,out)
     if name=="多重攻击":
         combo=multiattack_combo(unit,op.get("option",1))
         checks.require(combo,"数据块未明确此组合")
@@ -414,6 +469,10 @@ def monster_action(state,op,out):
         checks.require(isinstance(targets,list) and len(targets)==len(combo),"须为组合中的每次攻击指定目标")
         initiative.spend(state,key,"action")
         budget=initiative.turn_budget(state,key)
+        intro=unit["stat_traits"]["多重攻击"].split("次攻击")[0]
+        for action,body in unit["stat_traits"].items():
+            if action in intro and action in unit.get("save_actions",{}) and targets:
+                statblocks.resolve_save_action(state,key,action,body,{"target":targets[0]},out)
         for index,(weapon,target) in enumerate(zip(combo,targets)):
             if checks.actor(state,target)["status"]=="dead":continue
             budget["attacks"]=1

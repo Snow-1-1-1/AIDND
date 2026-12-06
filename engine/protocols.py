@@ -49,6 +49,14 @@ rest(kind:short/long,hit_dice:{角色ID:数量})。隐藏威胁用plan.concealed
 BUILD = """roll_abilities(actor)，create(actor,name,race,class,background,abilities,skills,spells,prepared,subclass,equipment,choices,feat_choices)，custom_background:{base,skill_base,feature_from,languages,tools}。level(actor,class,hp_method,asi,feat,spells,subclass)，兼职需满足属性前提。"""
 BATTLE = """spawn(id,monster,name)，start_combat(actors,positions)，turn，end_combat。按先攻轮转，每人一个动作、一个附赠动作、一次反应和速度范围内移动。monster_action(actor,name,target,targets,option,point)。"""
 FEATURES = (
+    ("圣武士",14,"净化之触用feature(name:净化之触,target,spell,willing:true)。"),
+    ("武僧",18,"空灵体用feature(name:空灵体)花4气获得一分钟隐形及力场以外伤害抗性。"),
+    ("法师",18,"法术精通需保持准备；以基础环阶cast免位，升环照常扣位。"),
+    ("法师",20,"招牌法术以三环cast，每项短休或长休恢复一次免位使用。"),
+    ("邪术师",11,"玄奥秘法用cast(spell,innate:true)，限已选法术，每项长休恢复。"),
+    ("邪术师",20,"魔能掌控用feature(name:魔能掌控)恢复契约位。"),
+    ("武僧",14,"金刚魂由引擎在失败豁免后询问是否花1气重掷。"),
+    ("德鲁伊",20,"大德鲁伊使用既有荒野形态操作，次数不受限制。"),
     ("野蛮人",2,rules_barbarian_attack.SCHEMA),
     ("术士",2,"灵活施法 feature(name:灵活施法,mode:create/convert,rank)。"),
     ("游荡者",2,"灵巧动作 use(name:疾走/撤离/躲藏,action:bonus)。"),
@@ -65,14 +73,20 @@ FEATURES = (
     ("法师",1,"奥术回想用feature(name:奥术回想,ranks)，抄录用scribe(actor,spell,item,ritual)。"),
 )
 SUBCLASS_FEATURES = (
+    ("武僧","散打宗",17,"颤栗掌须在徒手命中后用feature(name:颤栗掌,target)，激发用mode:release。"),
     ("牧师","生命领域",2,"维持生命用feature(name:维持生命,allocations:{角色ID:治疗量})。"),
     ("牧师","生命领域",6,"神佑医者用blessed_healer:false可放弃自己的治疗。"),
     ("法师","塑能学派",2,"法术塑形通过cast.sculpt_targets指定获保护的生物。"),
+    ("法师","塑能学派",14,"超限导能用cast.overchannel:true，重复使用自动承受反噬。"),
     ("法师","塑能学派",10,"强效塑能用empowered_evocation:false放弃加值。"),
     ("术士","龙族血脉",6,"元素亲和用affinity_bonus、affinity_resistance与affinity_ray。"),
     ("术士","龙族血脉",14,"龙翼用feature(name:龙翼,mode:extend/dismiss)。"),
 )
 SPECIAL = {
+    "流星爆":"cast.points至多四个爆心，每个40尺半径，重叠只受一次伤害。",
+    "欧提路克冰封法球":"cast.point指定60尺半径爆心。",
+    "阳炎爆":"cast.point指定60尺半径爆心。",
+    "祈愿术":"复制八环或更低法术用cast(spell:祈愿术,duplicate_spell:法术名)并按复制法术填写目标；其他愿望依原文裁定。",
     "治疗祷言":"治疗祷言 cast.targets 至多六人；持续施法十分钟，每回合用 continue_cast。",
     "护盾术":"护盾术由cast预设命中反应，取消用cancel_shield。",
     "加速术":"加速术指定target；额外动作使用action:haste。",
@@ -104,6 +118,8 @@ def spell_contracts():
         if isinstance(refs,dict):by_id.update({sid:n for n,sid in refs.items() if isinstance(sid,str)})
         elif isinstance(refs,str) and len(names)==1:by_id[refs]=next(iter(names))
         by_name.update(getattr(module,"CONTRACTS",{}))
+    from engine.high_magic import CONTRACTS
+    by_name.update(CONTRACTS)
     by_name.update(SPECIAL)
     return by_name, by_id
 

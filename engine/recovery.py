@@ -80,6 +80,11 @@ def rest(state,op,out):
         c.pop("healer_treated",None);c.pop("leader_inspired",None)
         c.pop("relentless_dc",None)
         if kind=="long":
+            c.pop("overchannel_uses",None)
+            for effect in list(c.get("effects",[])):
+                if effect.get("until_long_rest") and effect.get("max_hp_reduction"):
+                    c["max_hp"]+=effect["max_hp_reduction"]
+                    c["effects"].remove(effect)
             c.pop("temp_hp",None)
             c.pop("temp_hp_source",None)
             conditions.rest_meal(state,key,op,out)

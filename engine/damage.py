@@ -49,6 +49,8 @@ def mitigated_damage(state,unit,amount,out,killer,damage_type,nonmagical_weapon=
         out.append(f"重甲大师抵减 {amount-remaining} 点非魔法武器伤害：{amount} 点{damage_type}减至 {remaining} 点。")
         amount=remaining
     resisted=set(unit.get("resistances",[]))|restoration.resistances(unit)|{d for spec in book_actions.active_worn(unit) for d in spec.get("resists",[])}
+    if damage_type and damage_type!="力场" and any(f.get("source")=="空灵体" for f in unit.get("effects",[])):
+        resisted.add(damage_type)
     spell_resistant=spell and dmg_options.has(unit,"法术抗性")
     from engine.rules_spells import active_affinity
     if affinity:=active_affinity(unit,state["minutes"]):resisted.add(affinity["element"])
@@ -154,7 +156,7 @@ def turn_undead(state,key,out):
             out.append(victim["name"]+"被驱散，持续一分钟或直到受到伤害。")
 
 
-def harm(state,target,amount,out,killer=None,critical=False,nonlethal=False,damage_type="",*,nonmagical_weapon=False,spell=False,bypass_resistance=False,trap=False,weapon_name="",attack_hit=False,melee_hit=False,delivery=None,weapon_attack=False,attack_roll_start=None,disintegrate=False):
+def harm(state,target,amount,out,killer=None,critical=False,nonlethal=False,damage_type="",*,nonmagical_weapon=False,spell=False,bypass_resistance=False,trap=False,weapon_name="",attack_hit=False,melee_hit=False,delivery=None,weapon_attack=False,attack_roll_start=None,disintegrate=False,hp_floor=0,unmitigated=False):
     unit=checks.actor(state,target)
     if unit["status"]=="dead": return 0
     if attack_hit and damage_type:amount+=maneuvers.feint_damage(state,killer,target,critical,out)
@@ -184,7 +186,12 @@ def harm(state,target,amount,out,killer=None,critical=False,nonlethal=False,dama
         first=min(amount,blocked) if primary else 0
         second=min(extra,blocked-first) if rider else 0
         amount-=first;extra-=second;poison=max(0,poison-(blocked-first-second))
-    amount=mitigated_damage(state,unit,amount,out,killer,damage_type,nonmagical_weapon,spell,bypass_resistance,trap,weapon_name,weapon_attack)
+    packet=_weapon_hit.get()
+    if packet and packet.get("double") and packet["actors"]==(killer,target):
+        amount*=2
+        extra*=2
+        poison*=2
+    if not unmitigated:amount=mitigated_damage(state,unit,amount,out,killer,damage_type,nonmagical_weapon,spell,bypass_resistance,trap,weapon_name,weapon_attack)
     if extra:amount+=mitigated_damage(state,unit,extra,out,killer,"黯蚀",spell=True)
     if poison:amount+=mitigated_damage(state,unit,poison,out,killer,"毒素")
     if attack_hit and amount and killer and levels.get("游荡者",0)>=5 and conditions.sees_unit(state,target,delivery or killer,attacks.distance(state,target,delivery or killer)) and optional_reaction(state,target,"直觉闪避",f"这次攻击将造成 {amount} 点伤害。使用直觉闪避？"):
@@ -198,7 +205,24 @@ def harm(state,target,amount,out,killer=None,critical=False,nonlethal=False,dama
         amount,packet["remainder"]=divmod(accumulated,2)
     if amount and "驱散" in effects.effect_names(unit):effects.remove(state,target,lambda fx:fx["name"]=="驱散")
     was=unit["hp"]
+    if hp_floor:
+        amount=min(amount,max(0,was-hp_floor)+unit.get("temp_hp",0))
     suffered=amount
+    suppression=unit.get("regeneration",{}).get("suppressed_by",[])
+    if suffered and (damage_type in suppression or weapon_name in suppression):
+        unit["regeneration_suppressed"]=True
+    stomach=effects.all_units(state).get(killer,{}).get("stomach",{}) if killer else {}
+    if suffered and stomach.get("owner")==target and stomach.get("threshold"):
+        tally=unit.setdefault("stomach_damage",{"amount":0,"threshold":stomach["threshold"],"dc":stomach["dc"]})
+        tally["amount"]+=suffered
+    if suffered and unit.get("effects"):
+        for fx in list(unit["effects"]):
+            name=fx.get("source")
+            if name=="摄心目光" and fx["name"]=="昏迷" or name=="群体暗示术" and killer==fx.get("caster_id"):
+                effects.remove(state,target,lambda e:e is fx)
+            elif name=="支配怪物":
+                if checks.d20(state,out,"受伤后抵抗支配",checks.save_bonus(state,target,"wis"),fx["save_dc"],actor_key=target,save_ability="wis",context={"spell_caster":fx.get("caster_id")})[0]:
+                    effects.remove(state,target,lambda e:e is fx)
     if suffered>0:rage.note(state,target,"damaged")
     if suffered and killer:social_magic.harmed(state,killer,[target],out,damage=True)
     if suffered>0:familiars.awaken(state,target,out)

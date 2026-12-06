@@ -54,7 +54,7 @@ def rider_of(state,key):
 
 
 def friendly(state,key):
-    return key in state["party"] or bool(rules_beasts.owner_of(state,key) or rules_familiar.own(state,key) or checks.actor(state,key).get("allied_mount"))
+    return key in state["party"] or checks.actor(state,key).get("controller") in state["party"] or bool(rules_beasts.owner_of(state,key) or rules_familiar.own(state,key) or checks.actor(state,key).get("allied_mount"))
 
 
 def mount(state,key,op,out,sources):

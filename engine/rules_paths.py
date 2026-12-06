@@ -171,6 +171,49 @@ def feature(state,op,out):
         res=c["resources"].get(resource)
         checks.require(res and res["remaining"]>=n,f"{resource}不足，需要{n}")
         res["remaining"]-=n
+    if name=="净化之触":
+        target=op.get("target",key)
+        recipient=checks.actor(state,target)
+        source=op.get("spell")
+        checks.require(c.get("class_levels",{}).get("圣武士",0)>=14,"净化之触需要14级圣武士")
+        checks.require(target==key or op.get("willing") is True and attacks.distance(state,key,target)<=5,"目标须自愿且在触及范围")
+        checks.require(source in spell_details() and any(e.get("source")==source for e in recipient["effects"]),"feature.spell须指定目标身上的一个法术")
+        cap=max(1,checks.mod(c,"cha"))
+        c["resources"].setdefault(name,{"max":cap,"remaining":cap,"rest":"long"})
+        consume(name)
+        initiative.spend(state,key,"action")
+        rules_effects.remove(state,target,lambda fx:fx.get("source")==source)
+        out.append(f"{recipient['name']}身上的{source}被解除。")
+        return
+    if name in {"颤栗掌","渗透劲"}:
+        target=op.get("target")
+        victim=checks.actor(state,target)
+        mark=next((e for e in victim["effects"] if e.get("vibrations")==key),None)
+        if op.get("mode")=="release":
+            checks.require(mark and victim.get("plane")==c.get("plane"),"目标须在同一位面且带有震劲")
+            initiative.spend(state,key,"action")
+            victim["effects"].remove(mark)
+            dc=8+checks.proficiency(c)+checks.mod(c,"wis")
+            passed=checks.d20(state,out,"震劲体质豁免",checks.save_bonus(state,target,"con"),dc,actor_key=target,save_ability="con")[0]
+            if passed:damage.harm(state,target,attacks.damage_roll(state,"10d10",out,name),out,key,damage_type="黯蚀")
+            else:damage.harm(state,target,victim["hp"]+victim.get("temp_hp",0),out,key)
+        else:
+            last=state["combat"].get("last_weapon_attack",{})
+            checks.require(last.get("hit") and (last.get("actor"),last.get("target"),last.get("weapon"),last.get("at"))==(key,target,"徒手",state["minutes"]) and not last.get("vibrations"),"需要刚以徒手攻击命中该目标")
+            consume("气",3)
+            last["vibrations"]=True
+            for card in rules_effects.all_units(state).values():
+                card["effects"]=[e for e in card.get("effects",[]) if e.get("vibrations")!=key]
+            victim["effects"].append({"name":name,"vibrations":key,"until":state["minutes"]+1440*feature_rules.monk_level(c)})
+        return
+    if name=="空灵体":
+        checks.require(feature_rules.monk_level(c)>=18,"空灵体需要18级武僧")
+        consume("气",4)
+        initiative.spend(state,key,"action")
+        rules_effects.remove(state,key,lambda fx:fx.get("source")==name)
+        c["effects"].append({"source":name,"name":"隐形","until":state["minutes"]+1})
+        out.append(c["name"]+"进入空灵体，一分钟内隐形并获得除力场外的伤害抗性。")
+        return
     if name=="维持生命":
         import math
         from engine.rules_spells import life_domain_level

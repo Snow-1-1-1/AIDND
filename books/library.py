@@ -30,7 +30,7 @@ DB = ROOT / ".aidm" / "library.sqlite3"
 PATTERNS = {"phb": "*玩家手册*.pdf", "dmg": "*城主指南*.pdf",
             "monster": "怪物手册*.md", "campaign": "凡戴尔的失落矿坑.md"}
 LABELS = {"phb": "玩家手册", "dmg": "城主指南", "monster": "怪物手册", "campaign": "凡戴尔的失落矿坑"}
-VERSION = 11
+VERSION = 15
 _lock = threading.Lock()
 _ready = None
 
@@ -221,6 +221,7 @@ def _parse_monster(lines, source):
     header=re.search(r"^>\*([^\s*]*型)\s+([^\s,(]+)",text,re.M)
     if header:record.update(size=header[1],creature_type=header[2])
     body=text.split("> #####")[0]
+    from books.monster_text import action_name
     record["stat_traits"]={}
     record["charged_actions"]={}
     damages={"钝击","穿刺","挥砍","闪电","雷鸣","强酸","火焰","冷冻","寒冷","力场","死灵","黯蚀","光耀","心灵","毒素"}
@@ -232,13 +233,28 @@ def _parse_monster(lines, source):
                 field=("damage_immunities" if word in damages else "condition_immunities") if "免疫" in label else "resistances" if "抗性" in label else "vulnerabilities"
                 record.setdefault(field,[]).append(word)
     for title,detail in re.findall(r"^>\*\*\*([^*]+?)[.。]\*\*\*\s*([^\n]+)",body,re.M):
-        record["stat_traits"][title]=detail.strip()
+        record["stat_traits"][action_name(title)]=detail.strip()
         charged=re.fullmatch(r"(.+?)\s*\(充能\s*(\d)(?:[–—~-](\d))?\)",title)
         if charged:record["charged_actions"][charged[1].strip()]={"low":int(charged[2]),"high":int(charged[3] or charged[2]),"text":detail}
-    from books.monster_text import save_profile
+    # Unlabelled continuation paragraphs belong to the preceding printed action.
+    for title,extra in re.findall(r"^>\*\*\*([^*]+?)[.。]\*\*\*[^\n]*\n((?:^>(?![#*|>-])[^\n]*\n)+)",body,re.M):
+        key=action_name(title)
+        if key in record["stat_traits"] and record["stat_traits"][key] and "吞下" in record["stat_traits"][key]:
+            record["stat_traits"][key]+=" "+extra.replace(">","").strip()
+    from books.monster_text import regeneration,save_profile
+    if recovery:=regeneration(record["stat_traits"].get("再生","")):
+        record["regeneration"]=recovery
+    flight=re.search(r"飞行\s*(\d+)\s*(?:英)?尺",body)
+    if flight:record["flight_speed"]=int(flight[1])
     action_section=body.partition(">### 动作")[2].split(">### ")[0]
     record["save_actions"]={name:True for name,detail in record["stat_traits"].items()
         if name in action_section and "(充能" not in name and "命中" not in detail and save_profile(detail)}
+    for action,detail in record["stat_traits"].items():
+        if "随机" not in detail:continue
+        section=body.partition(detail)[2].split(">***",1)[0]
+        entries=re.findall(r"^>\s*-\s*\*(\d+)\.\s*([^*]+)\*\s*(.+)",section,re.M)
+        if entries:
+            record.setdefault("random_actions",{})[action]=[{"index":int(i),"name":n,"text":v} for i,n,v in entries]
     resistance=re.search(r"传奇抗性\s*\((\d+)/日\)",body)
     if resistance:record["legendary_resistance"]=int(resistance[1])
     legend=body.partition(">### 传奇动作")[2].split(">### ")[0]
@@ -246,8 +262,10 @@ def _parse_monster(lines, source):
         cap=re.search(r"传奇动作次数\s*:\s*(\d+)",legend)
         record["legendary_max"]=int(cap[1]) if cap else 3
         record["legendary_actions"]={}
-        for title,cost,detail in re.findall(r"^>- \*\*([^(*.]+?)(?:\(消耗(\d+)次动作\))?[.。]\*\*\s*(.+)",legend,re.M):
-            record["legendary_actions"][title.strip()]={"cost":int(cost or 1),"text":detail.strip()}
+        for title,detail in re.findall(r"^>\s*-\s*\*\*(.+?)[.。]\*\*\s*(.+)",legend,re.M):
+            price=re.search(r"\s*\(\s*(?:消耗|花费)\s*(\d+)\s*(?:次|个)?\s*动作\s*\)\s*$",title)
+            label=title[:price.start()] if price else title
+            record["legendary_actions"][label.strip()]={"cost":int(price[1]) if price else 1,"text":detail.strip()}
     for name,spec in record["charged_actions"].items():
         if "选择以下选项之一" in spec["text"]:
             section=body.split(spec["text"],1)[1].split(">###",1)[0]
@@ -276,10 +294,12 @@ def _parse_monster(lines, source):
         if hit is None:
             continue
         damage = re.search(r"\((\d+\s*d\s*\d+(?:\s*[+-]\s*\d+)?)\)", line, re.I)
+        combined = re.search(r"\((\d+d\d+(?:\s*[+-]\s*\d+)?)\s*(?:外加|加上)\s*(\d+d\d+)\)",line,re.I)
+        if combined:damage=combined
         flat = re.search(r"\*命中[:：]\*\s*(?:造成)?\s*(\d+)\s*点",line)
         attack = re.match(r">\*\*\*([^*.。]+)", line)
         if attack and (damage or flat):
-            attacks.append({"name":attack[1], "attack_bonus":int(hit[1].replace(" ","")),
+            attacks.append({"name":action_name(attack[1]), **({"extra_weapon_dice":combined[2]} if combined else {}), **({"qualifier":attack[1]} if action_name(attack[1])!=attack[1] else {}), "attack_bonus":int(hit[1].replace(" ","")),
                             "damage":(damage or flat)[1].replace(" ","")})
     if attacks:
         record.update(attack_bonus=attacks[0]["attack_bonus"], damage=attacks[0]["damage"], attacks=attacks)

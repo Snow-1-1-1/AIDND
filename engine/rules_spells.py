@@ -87,6 +87,8 @@ def heal_targets(caster,targets,amount,rank,op,out):
 
 # Spell ability save, base dice, per upcast level dice, die size, dmg type, half on save.
 SAVE_DAMAGE={
+"欧提路克冰封法球":("con",10,1,6,"冷冻",True),
+"流星爆":("dex",20,0,6,"火焰",True),
 "燃烧之手":("dex",3,1,6,"火焰",True),"雷鸣波":("con",2,1,8,"雷鸣",True),"不谐低语":("wis",3,1,6,"心灵",True),
 "粉碎音波":("con",3,1,8,"雷鸣",True),"火球术":("dex",8,1,6,"火焰",True),"闪电束":("dex",8,1,6,"闪电",True),
 "毒气喷溅":("con",1,0,12,"毒素",False),"酸液飞溅":("dex",1,0,6,"强酸",False),"恶言相加":("wis",1,0,4,"心灵",False),
@@ -337,6 +339,9 @@ def disintegrate_gear(state,key,out):
 
 def effect(state, op, out, key, s, level, rank, bonus,affinity=0,evocation=0):
     c=checks.actor(state,key);dc=8+bonus
+    from engine import high_magic
+    if s in high_magic.SPELLS:
+        return high_magic.resolve(state,op,out,key,s,rank,dc)
     if s=="枯萎术" and "plant" in op:
         wither_plant(state,op,key,rank,dc,out)
         return
@@ -348,7 +353,7 @@ def effect(state, op, out, key, s, level, rank, bonus,affinity=0,evocation=0):
         ids,place,point=rules_shatter.area(state,key,op)
         field=(place,point)
         rules_conditions.check_hostility(state,key,ids)
-    checks.require(isinstance(ids,list) and (bool(ids) or field is not None or s=="雷鸣波" or s=="火球术" and "point" in op),"需要传入实际受到影响的 target 或 targets")
+    checks.require(isinstance(ids,list) and (bool(ids) or field is not None or s=="雷鸣波" or s=="火球术" and "point" in op or s in {"流星爆","欧提路克冰封法球","阳炎爆"} and "points" in op),"需要传入实际受到影响的 target 或 targets")
     if s!="灼热射线":checks.require(len(set(ids))==len(ids),"目标不能重复")
     targets=[checks.actor(state,k) for k in ids]
     scale=1+sum(c["level"]>=n for n in (5,11,17))
@@ -384,6 +389,7 @@ def effect(state, op, out, key, s, level, rank, bonus,affinity=0,evocation=0):
             out.append(f"枯萎术对植物的{count}d{sides}伤害取最大值 {amount}。")
         else:
             amount=attacks.damage_roll(state,f"{count}d{sides}+{flat}",out,s,caster=key,element=dmg,affinity=affinity,evocation=evocation)
+        impact = attacks.damage_roll(state,"20d6",out,"流星撞击") if s=="流星爆" else 0
         if s=="火球术" and "point" in op:rules_web.ignite_fireball(state,key,op["point"],out)
         if field is not None:rules_shatter.damage_objects(state,*field,amount,out)
         for t,v in zip(ids,targets):
@@ -401,13 +407,25 @@ def effect(state, op, out, key, s, level, rank, bonus,affinity=0,evocation=0):
                 out.append(f"{v['name']}处于耳聋状态，对不谐低语的感知豁免自动成功。")
             else:
                 if s=="不谐低语":checks.require(rules_silence.sound_reaches(state,key,t),"低语无法传到目标的位置。")
-                passed,_=checks.d20(state,out,reason,checks.save_bonus(state,t,ability),dc,op.get("save_advantage",0),actor_key=t,save_ability=ability,disadvantage=inorganic or plant,context={"cover":op.get("cover","none"),"spell_caster":key,"single_target":single,**seen})
+                passed,_=checks.d20(state,out,reason,checks.save_bonus(state,t,ability),dc,op.get("save_advantage",0),actor_key=t,save_ability=ability,disadvantage=inorganic or plant or s in {"阳炎射线","阳炎爆"} and rules_spell_hits.current_creature_type(v) in {"泥怪","不死生物","亡灵"},context={"cover":op.get("cover","none"),"spell_caster":key,"single_target":single,**seen})
             reduced=(amount//2 if half else 0) if passed else amount
             if passed and potent:out.append(f"{v['name']}豁免成功，强力戏法使伤害减半。")
             if half and ability=="dex":
-                reduced=rules_feat_support.half_damage(state,t,passed,amount,out,area=s in {"燃烧之手","火球术","闪电束","火焰风暴"})
+                reduced=rules_feat_support.half_damage(state,t,passed,amount,out,area=s in {"燃烧之手","火球术","闪电束","火焰风暴","流星爆"})
             prior_hp=v["hp"]
             damage_module.harm(state,t,reduced,out,key,damage_type=dmg,spell=True,disintegrate=s=="解离术" and not passed)
+            if impact:
+                bludgeoning=rules_feat_support.half_damage(state,t,passed,impact,out,area=True)
+                damage_module.harm(state,t,bludgeoning,out,key,damage_type="钝击",spell=True)
+            if s in {"阳炎射线","阳炎爆"} and not passed and v["status"]!="dead":
+                n=len(v["effects"])
+                rules_conditions.apply_condition(state,t,"目盲",{"source":s,"origin":key,"minutes":1},out)
+                if len(v["effects"])>n:
+                    if s=="阳炎爆":v["effects"][-1]["monster_repeat_save"]=["con",dc]
+                    else:v["effects"][-1]["turn_limit"]=[key,"start"]
+            if s=="死亡一指" and prior_hp>0 and v["status"]=="dead" and rules_charm._humanoid(state,t):
+                v["rise_as"]={"monster":"丧尸","controller":key}
+                out.append(v["name"]+"将在施法者下回合开始时作为受控僵尸起身。")
             if s=="解离术" and not passed and prior_hp>0 and v["hp"]==0:
                 v.update(status="dead",disintegrated=True,died_at=state["minutes"])
                 v.pop("death_due",None)
