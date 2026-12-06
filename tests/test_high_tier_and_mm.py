@@ -322,3 +322,58 @@ class ManualCoverage(unittest.TestCase):
         with patch("engine.checks.dice",return_value=6), self.assertRaisesRegex(ValueError,"重量"):
             rules_statblocks.resolve_random(state,"m","眼波射线",{"object":"铁箱","feet":1},[],count=1)
         self.assertEqual(state["ground_items"][0]["position"],35)
+
+    def test_high_spells_through_cast_and_resource_ledger(self):
+        from copy import deepcopy
+        from unittest.mock import patch
+        from books.catalog import tables
+        from engine import spell_areas
+        base=self.arena("地精")
+        cases=[
+            ("流星爆",{"points":[0,5]},"damage",None),
+            ("欧提路克冰封法球",{"point":5},"damage",None),
+            ("阳炎爆",{"point":5},"condition","目盲"),
+            ("阳炎射线",{"target":"m"},"condition","目盲"),
+            ("奥图迷舞",{"target":"m"},"condition","奥图迷舞"),
+            ("怪影杀手",{"point":0},"condition","恐慌"),
+            ("摄心目光",{"target":"m","mode":"panic"},"condition","恐慌"),
+            ("支配怪物",{"target":"m"},"condition","魅惑"),
+            ("群体暗示术",{"targets":["m"],"suggestion":"回营休息"},"condition","暗示"),
+            ("石化术",{"target":"m"},"condition","束缚"),
+            ("律令震慑",{"target":"m"},"condition","震慑"),
+            ("弱智术",{"target":"m"},"condition","弱智术"),
+            ("重伤术",{"target":"m"},"damage",None),
+            ("预警术",{"target":"hero"},"friendly","预警术"),
+            ("心灵屏障",{"target":"hero"},"friendly","心灵屏障"),
+            ("圣洁灵光",{"targets":["hero"],"item":"圣物箱（价值1000gp，内含圣遗物）"},"friendly","圣洁灵光"),
+            ("法术无效结界",{},"friendly","法术无效结界"),
+            ("反魔法力场",{},"friendly","反魔法力场"),
+            ("形体变化",{"form":"地精","item":"玉环（价值1500gp）"},"form","hero"),
+            ("完全变形术",{"target":"m","form":"地精","willing":True},"form","m"),
+        ]
+        cases.extend((name,{"point":5},"area",None) for name in spell_areas.AREAS if name!="海啸术")
+        for name,params,kind,expected in cases:
+            with self.subTest(spell=name):
+                state=deepcopy(base)
+                state["combat"]["index"]=state["combat"]["order"].index("hero")
+                hero=state["party"]["hero"]
+                mon=state["enemies"]["m"]
+                mon.update(hp=150,max_hp=150)
+                level=next(pool[name] for pool in tables()[0].values() if name in pool)
+                hero["gift_spells"][name]={"rank":level,"cast_rank":level,"ability":"wis","source":"赐福","resource":"本次赐福"}
+                hero["resources"]["本次赐福"]={"max":1,"remaining":1,"rest":"long"}
+                if params.get("item"):hero["inventory"][params["item"]]=1
+                if kind=="area":state["combat"]["positions"]["hero"]=-400 if name=="复仇风暴" else -100
+                if name=="预警术":state["combat"]["active"]=False
+                with patch("engine.checks.dice",return_value=1):
+                    rules.apply(state,[{"op":"cast","spell":name,"innate":True,**params}])
+                unit=state["enemies"]["m"]
+                hero=state["party"]["hero"]
+                if kind=="form":
+                    who=hero if expected=="hero" else unit
+                    self.assertEqual(who["form_state"]["layers"][-1]["kind"],name)
+                elif kind=="area":self.assertEqual(state["spell_areas"]["hero"]["spell"],name)
+                elif kind=="condition":self.assertIn(expected,rules.conditions.all_names(unit))
+                elif kind=="friendly":self.assertIn(expected,rules.conditions.all_names(hero))
+                else:self.assertLess(unit["hp"],150)
+                self.assertEqual(hero["resources"]["本次赐福"]["remaining"],0)
