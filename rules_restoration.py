@@ -15,6 +15,7 @@ SUMMARY={
     ENERGY:"接触一个自愿生物，选择强酸、冷冻、火焰、闪电、雷鸣之一；所选伤害抗性最多一小时，随专注中断解除。",
 }
 SCHEMA=("次级复原术 cast.target=角色ID，cure=目盲/耳聋/麻痹/中毒 或 disease=实际病名，二选一；有多个选项交还玩家。"
+        "高等复原术以 cast.target 指定目标，cast.cure 指定要解除的一项现有效果（如石化）或力竭。cast.item 填背包中价值至少100gp的钻石粉名称；仅有一种合格材料时可省略。"
         "防护毒素 cast.target=角色ID；多毒默认引擎随机，只可用 poison 指明角色亲历已知的一种。"
         "防护能量伤害 cast.target=一个自愿生物，element=强酸/冷冻/火焰/闪电/雷鸣之一；除本人外 willing_targets=[该角色ID]。"
         "这些法术统一由cast施加和维护，不另写ruling、effect、book_binding。针对中毒状况的豁免用 check.save:true,against_condition:'中毒'。")

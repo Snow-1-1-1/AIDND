@@ -2,6 +2,8 @@
 import rules as r
 
 SPELLS={"任意门","放逐术"}
+SCHEMA=("任意门用 point 指定500尺内落点。携带一名自愿同行者时传 targets:[同行角色ID] 和 willing_targets:[同行角色ID]。"
+        "放逐术用 target 指定单个目标，或用 targets 列出目标ID；四环一个目标，每升一环可多选一个。")
 
 def positions(state):
     battle=state["combat"]
@@ -19,7 +21,8 @@ def cast(state,key,spell,op,rank,dc,out):
         riders=[t for t in members if t!=key]
         r.require(len(riders)<=1,"只能携带一名生物")
         for t in riders:
-            r.require(t in op.get("willing_targets",[]) and r.feat_support.size(r.actor(state,t))<=r.feat_support.size(r.actor(state,key)),"乘客须自愿且不大于施法者")
+            r.require(t in op.get("willing_targets",[]),"自愿同行者的角色ID须列入 willing_targets")
+            r.require(r.feat_support.size(r.actor(state,t))<=r.feat_support.size(r.actor(state,key)),"同行者体型不能大于施法者")
             p=r.divination.where(state,t)
             r.require(p is not None and r.exploration_magic.separation(here,p)<=5,"乘客须在5尺内")
         if dest in [p for t,p in pos.items() if t not in [key,*riders]]:
@@ -33,7 +36,9 @@ def cast(state,key,spell,op,rank,dc,out):
     for t in targets:
         c=r.actor(state,t);p=r.divination.where(state,t)
         r.require(p is not None and r.exploration_magic.separation(here,p)<=60 and r.conditions.sees_unit(state,key,t,r.distance(state,key,t)),"放逐目标须可见且在60尺内")
-        if r.d20(state,out,"放逐术",r.save_bonus(state,t,"cha"),dc,actor_key=t,save_ability="cha",context={"spell":True})[0]:continue
+        if r.d20(state,out,f"{c['name']} 放逐术魅力豁免",r.save_bonus(state,t,"cha"),dc,actor_key=t,save_ability="cha",context={"spell":True})[0]:
+            out.append(f"{c['name']}豁免成功，未被放逐。")
+            continue
         r.effects.stop_concentration(state,t,out)
         c.setdefault("effects",[]).append({"name":"失能","source":spell,"caster_id":key,"concentration":True,"until":state["minutes"]+1,"return_point":p,"place":state.get("scene_location","")})
         c["banished"]=True

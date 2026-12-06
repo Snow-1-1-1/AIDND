@@ -2629,6 +2629,10 @@ def check_spell_components(c,owner,meta,item, racial=False, *, consume=False,spe
         comp=re.sub(r"[VS]", "", comp, flags=re.I)
     require("V" not in comp.upper() or "沉默" not in conditions.all_names(c),"沉默中无法提供这个法术的言语成分。")
     main,off=c["hands"]["main"],c["hands"]["off"]
+    if spell==restoration.GREATER:
+        powders=[name for name,count in c["inventory"].items() if count>0 and "钻石" in name and "粉" in name and mixed_materials.worth_at_least(name,100)]
+        if item is None and len(powders)==1:item=powders[0]
+        require(item in powders,"请在 cast.item 指定背包中价值至少100gp的钻石粉名称")
     if owner=="仪式施法者":
         require(c["inventory"].get("仪式书",0)>0,"仪式施法者须持书施法")
         if "仪式书" not in (main,off):
@@ -2671,8 +2675,6 @@ def check_spell_components(c,owner,meta,item, racial=False, *, consume=False,spe
     elif spell in mixed_materials.MIXED:
         mixed_materials.apply(c,spell,materials,consume)
     elif spell==restoration.GREATER:
-        material(c,item,100)
-        require("钻石" in item and "粉" in item,"需要价值至少100金币的钻石粉")
         if consume:mixed_materials.spend(c,spell,item,1)
     elif priced:
         material(c,item,int(priced[1].replace(",","")))

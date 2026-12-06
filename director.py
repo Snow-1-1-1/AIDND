@@ -671,7 +671,8 @@ def plan_ops(ctx, feedback=""):
         if named & rules.divination.SPELLS:protocol+="\n"+rules.divination.SCHEMA
         if rules.shillelagh.NAME in named:protocol+="\n"+rules.shillelagh.SCHEMA
         if rules.mage_hand.NAME in named:protocol+="\n"+rules.mage_hand.SCHEMA
-        if named & rules.restoration.REF.keys():protocol+="\n"+rules.restoration.SCHEMA
+        if named & rules.restoration.ALL_REF.keys():protocol+="\n"+rules.restoration.SCHEMA
+        if named & rules.planar.SPELLS:protocol+="\n"+rules.planar.SCHEMA
         if rules.aid.NAME in named:protocol+="\n"+rules.aid.SCHEMA
         if named & rules.tactical_cantrips.REF.keys():protocol+="\n"+rules.tactical_cantrips.SCHEMA
         if rules.sleep_magic.NAME in named:protocol+="\n"+rules.sleep_magic.SCHEMA
@@ -693,6 +694,8 @@ def plan_ops(ctx, feedback=""):
     if "魔宠" in question:protocol+="\n"+rules.familiars.SCHEMA
     if "坚强防御" in question:
         protocol+="\n武僧明确使用坚强防御时，提交单个 feature(name:坚强防御)。引擎同时扣1气、附赠动作并施加回避。普通动作回避用 use(name:回避)。"
+    if "心如止水" in question:
+        protocol+="\n使用心如止水时提交 feature(name:'心如止水', condition:'魅惑'或'恐慌')，由引擎消耗动作并结束所选状态。"
     if "震慑拳" in question:
         protocol+="\n攻击时声明命中后用震慑拳，在该 attack 上填 stunning_strike:true。刚已命中并选择花气时，仅提交 feature(name:震慑拳,target:命中目标)。引擎掷体质豁免并管理时限。"
     if "疾风连击" in question:
