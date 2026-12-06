@@ -21,7 +21,7 @@ def disadvantage(card,name):
 
 
 def profile(card,name):
-    base,bonus=r.enchanted(name,r.ARMOR)
+    base,bonus=r.enchanted(name,r.ARMOR,card)
     category="盾牌" if shield(name) else r.build.armor_category(base)
     if not category:return None
     skilled=category in (card["armor_training"] if "armor_training" in card else r.build.armor_types(card))
@@ -216,7 +216,7 @@ def checkpoint(text,state,world):
             if off and current.get("off")!=name:continue
             if not off and current.get("off") and current["off"]!=name:continue
             op["off"]="" if off else name
-        elif r.enchanted(name,r.ARMOR)[0]:
+        elif r.enchanted(name,r.ARMOR,c)[0]:
             if off and c.get("armor")!=name:continue
             if m["help"]:
                 if not off:continue

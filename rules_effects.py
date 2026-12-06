@@ -30,7 +30,9 @@ def speed(card):
     names=effect_names(card)
     fatigue=r.conditions.fatigue(card)
     if names & r.conditions.NO_MOVE or fatigue>=5 or card.get("status") in {"dead","escaped"}:return 0
-    base=max(0,r.build.walk_speed(card)+10*("大步奔行" in names)-10*("冷冻射线" in names))
+    base=max(0,r.book_actions.magic_bonus(card,"speed")+r.build.walk_speed(card)+10*("大步奔行" in names)-10*("冷冻射线" in names))
+    if any(f.get("speed_zero") for f in card.get("effects",[])):return 0
+    if any(f.get("half_speed") for f in card.get("effects",[])):base//=2
     return base*(2 if "加速术" in names else 1)//(2 if fatigue>=2 else 1)
 
 
@@ -83,6 +85,7 @@ def remove(state, key, predicate, *, ended_at=None):
     for e in card.get("effects",[]):
         (removed if predicate(e) else retained).append(e)
     card["effects"]=retained
+    r.planar.restore(state,key,removed)
     r.social_magic.removed(state,key,removed,ended_at)
     if old_grant and not any(e.get("grants_temp_hp") and e.get("source")==origin for e in card["effects"]):
         card.pop("temp_hp_source",None)
@@ -143,6 +146,7 @@ def tick(state):
             if "suspended_left" in e:return False
             if e.get("quiet_turn") and r.tactical_cantrips.interval_open(state,key):return False
             if active and (e.get("next_turn_start") or e.get("end_turns") or e.get("anchor") in state["combat"].get("order",[])):return False
+            if active and e.get("turn_limit"):return False
             return e["until"]<=now
         if any(expired(e) for e in c.get("effects",[])):
             remove(state,key,expired)

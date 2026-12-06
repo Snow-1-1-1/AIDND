@@ -47,6 +47,13 @@ def worn_properties(hit,need):
         if bonus[1]:spec["save"]=int(bonus[2])
     spec["unarmored"]="没有穿着护甲也没有使用盾牌" in compact
     if save:=re.search(r"豁免(?:检定)?(?:获得|具有|得到)\+(\d+)加值",compact):spec["save"]=int(save[1])
+    if speed:=re.search(r"速度(?:增加|提高|加快)(\d+)(?:英)?尺",compact):spec["speed"]=int(speed[1])
+    spec["resists"]=re.findall(r"(心灵|光耀|毒素|寒冷|火焰|力场|死灵|雷鸣|闪电|强酸)(?:伤害)?(?:具有|获得|拥有)?抗性",compact)
+    from rules_statblocks import STATS
+    if save:=re.search(r"((?:(?:力量|敏捷|智力|体质|感知|魅力)[、和或,]*)+)豁免检定上?具有优势",compact):
+        spec["save_stats"]=[v for n,v in STATS.items() if n in save[1]]
+    if "豁免检定" in compact and "避免或结束" in compact and "优势" in compact:
+        spec["save_conditions"]=[n for n in ("麻痹","束缚","恐慌","中毒") if n in compact.replace("限制","束缚")]
     return spec
 
 
@@ -71,6 +78,7 @@ def check_requirement(card,requirement,out):
     import rules
     jobs=card.get("class_levels") or {card.get("class"):card.get("level",0)}
     device=jobs.get("游荡者",0)>=13 and card.get("subclasses",{}).get("游荡者")=="盗贼"
+    requirement=requirement.replace("魔契师","邪术师")
     applicable=[j for j in rules.CLASS if j in requirement]
     if "诗人" in requirement:applicable.append("吟游诗人")
     if applicable and not device:rules.require(any(j in jobs for j in applicable),"不满足该物品的职业先决条件")
@@ -388,9 +396,9 @@ def casting_item(card,op,spell):
     body=norm(hit["text"]).replace("*","")
     r.require(spell in body,"物品条文未授予该法术")
     r.require(item in card.get("hands",{}).values(),"须持握施法物品")
-    if "需同调" in body:r.require(item in card.get("attuned",[]),"须先与物品同调")
+    if "同调" in body.split("---")[0]:r.require(item in card.get("attuned",[]),"须先与物品同调")
     if "职业" in body and "列表" in body:r.require(jobs,"法术不在职业列表内")
-    fixed=re.search(re.escape(spell)+r"\((?:消耗)?(\d+)(?:次|发)?充能(?:,.*?dc(\d+).*?)?\)",body)
+    fixed=re.search(re.escape(spell)+r"\((?:消耗)?(\d+)(?:次|发)?充能(?:[,;，；][^)]*?dc(\d+).*?)?\)",body)
     rank=r.integer(op.get("rank",level),level,9,"物品施法环阶")
     scaling="每多消耗1发充能" in body
     r.require(fixed or scaling and ("施展法术"+spell in body or "施展"+spell in body),"未找到该法术的充能费用")
@@ -470,3 +478,53 @@ def update_charges(state,op,card,item,compact,out):
                 out.append(f"{item}耗尽充能后毁坏。");return
     out.append(f"{item}剩余充能 {charge['remaining']}/{cap}。")
 
+
+from functools import lru_cache
+
+@lru_cache(maxsize=2048)
+def named_equipment(name,db_path,signature):
+    """Only indexed item headings establish an equipment identity."""
+    import library
+    import rules as r
+    import sqlite3
+    from contextlib import closing
+    if not name or not db_path.is_file():return {}
+    with closing(sqlite3.connect(db_path)) as db:
+        rows=db.execute("SELECT id FROM passages WHERE kind='campaign' AND title LIKE ? UNION ALL SELECT id FROM records WHERE kind='dmg' AND title LIKE ?",(("% · "+name+"%"),)*2).fetchall()
+    for sid, in rows:
+        hit=library.read(sid)
+        if not hit:continue
+        lines=hit["text"].splitlines()
+        if hit["kind"]=="campaign":
+            if not library.adventure_item_entry(hit) or not re.match(r"^#+\s*"+re.escape(name)+r"(?:\s|$)",lines[0]):continue
+        elif not r.divination.item_record(hit) or r.divination.heading(hit)!=name:continue
+        desc=norm("".join(lines[:5])).replace("*","")
+        base=re.search(r"(武器|护甲|轻甲|中甲|重甲)\(([^)]+)\)",desc)
+        if not base:continue
+        text=norm(hit["text"])
+        bonus=re.search(r"(?:攻击(?:检定)?和伤害(?:掷骰|骰|检定)?|ac)[^。]{0,18}\+(\d+)(?:的)?加值",text)
+        types=r"(异怪|不死生物|植物|龙类|邪魔)"
+        extra=re.search(types+r"[^。]{0,15}额外(?:的|造成)?(\d+d\d+)点?(..)(?:伤害|damage)",text)
+        maximum=re.search(r"攻击"+types+r"[^。]+最大伤害",text)
+        return {"base":base[2],"bonus":int(bonus[1]) if bonus else 0,"need":"同调" in desc,
+                "extra":extra.groups() if extra else None,"maximum":maximum[1] if maximum else None,
+                "lit_only":"在发光时" in text,"dragon_breath":"吐息武器" in text and "豁免检定优势" in text}
+    return {}
+
+def equipment(name):
+    import library
+    return named_equipment(name,library.DB,library._ready)
+
+def active_worn(card):
+    for name,spec in card.get("worn_magic",{}).items():
+        if not card.get("inventory",{}).get(name) or spec.get("requires_attunement") and name not in card.get("attuned",[]):continue
+        if spec.get("unarmored") and (card.get("armor") or card.get("shield")):continue
+        yield spec
+
+def save_advantage(card,stat,context):
+    ctx=context or {}
+    if ctx.get("breath") and ctx.get("source_type") in ("龙","龙类"):
+        armor=card.get("armor")
+        spec=equipment(armor)
+        if spec.get("dragon_breath") and (not spec["need"] or armor in card.get("attuned",[])):return True
+    return any(stat in spec.get("save_stats",[]) or ctx.get("against_condition") in spec.get("save_conditions",[]) for spec in active_worn(card))

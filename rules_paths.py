@@ -122,6 +122,13 @@ def feature(state,op,out):
     allowed=feature_rules.owned(c)
     r.require(name in allowed,"该角色尚未获得此能力："+str(name))
     if name==r.message_spell.MIND:return r.message_spell.awakened_mind(state,op,out,key)
+    if name=="心如止水":
+        choices=r.conditions.all_names(c)&{"魅惑","恐慌"}
+        cure=op.get("condition") or (next(iter(choices)) if len(choices)==1 else None)
+        r.require(cure in choices and feature_rules.monk_level(c)>=7,"请选择自身正在承受的魅惑或恐慌")
+        r.spend(state,key,"action")
+        r.conditions.clear(state,key,cure,{},out)
+        return
     if name=="龙翼":
         mode=op.get("mode","extend")
         r.require(mode in {"extend","dismiss"},"龙翼请选择展开或收起。")

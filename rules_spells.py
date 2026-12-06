@@ -378,7 +378,7 @@ def effect(state, op, out, key, s, level, rank, bonus,affinity=0,evocation=0):
                 out.append(f"{v['name']}处于耳聋状态，对不谐低语的感知豁免自动成功。")
             else:
                 if s=="不谐低语":r.require(r.silence.sound_reaches(state,key,t),"低语无法传到目标的位置。")
-                passed,_=r.d20(state,out,reason,r.save_bonus(state,t,ability),dc,op.get("save_advantage",0),actor_key=t,save_ability=ability,disadvantage=inorganic or plant,context={"spell_caster":key,"single_target":single,**seen})
+                passed,_=r.d20(state,out,reason,r.save_bonus(state,t,ability),dc,op.get("save_advantage",0),actor_key=t,save_ability=ability,disadvantage=inorganic or plant,context={"cover":op.get("cover","none"),"spell_caster":key,"single_target":single,**seen})
             reduced=(amount//2 if half else 0) if passed else amount
             if passed and potent:out.append(f"{v['name']}豁免成功，强力戏法使伤害减半。")
             if half and ability=="dex":
@@ -452,7 +452,7 @@ def effect(state, op, out, key, s, level, rank, bonus,affinity=0,evocation=0):
                 out.append(f"{v['name']}免疫恐慌。");continue
             seen=r.barbarian_instinct.native(state,t,s) if ability=="dex" else {}
             reason=f"{v['name']}对{s}的{ABILITY_NAMES[ability]}豁免"
-            passed,_=r.d20(state,out,reason,r.save_bonus(state,t,ability),dc,op.get("save_advantage",0),actor_key=t,save_ability=ability,context={"spell_caster":key,**seen})
+            passed,_=r.d20(state,out,reason,r.save_bonus(state,t,ability),dc,op.get("save_advantage",0),actor_key=t,save_ability=ability,context={"cover":op.get("cover","none"),"spell_caster":key,**seen})
             if not passed:
                 duration=r.duration_minutes(spell_details().get(s,{}).get("duration","")) or 60
                 fx={"name":name,"until":state["minutes"]+duration,"source":s,"caster_id":key,"concentration":c.get("concentration")==s}

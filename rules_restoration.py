@@ -3,10 +3,13 @@ import re
 LESSER="次级复原术"
 POISON="防护毒素"
 ENERGY="防护能量伤害"
+GREATER="高等复原术"
 REF={LESSER:"phb:r255-379",POISON:"phb:r270-916",ENERGY:"phb:r270-501"}
+ALL_REF={**REF,GREATER:"phb:r246-1398"}
 CURABLE=("目盲","耳聋","麻痹","中毒")
 ELEMENTS=("强酸","冷冻","火焰","闪电","雷鸣")
 SUMMARY={
+    GREATER:"消耗至少100金币的钻石粉，移除一项魅惑、石化、诅咒、属性或生命上限减损，或降低一级力竭。",
     LESSER:"接触一个生物，立即结束其一项现有疾病或目盲、耳聋、麻痹、中毒中的一种。",
     POISON:"接触一名生物；中毒时只中和一种毒素，多毒选择已知的一种或随机。之后一小时对抗中毒的豁免有优势，毒素伤害减半。",
     ENERGY:"接触一个自愿生物，选择强酸、冷冻、火焰、闪电、雷鸣之一；所选伤害抗性最多一小时，随专注中断解除。",
@@ -85,6 +88,29 @@ def _restore(state,target,op,out):
         out.append(f"{card['name']}所患的一项疾病结束。")
 
 
+def greater_restore(state,target,op,out):
+    import rules as r
+    c=r.actor(state,target)
+    choices=set(r.conditions.all_names(c))&{"石化","魅惑"}
+    if r.conditions.fatigue(c):choices.add("力竭")
+    curses=r.hexes.owners(state,target)
+    effects={e["name"]:e for e in c.get("effects",[]) if e.get("curse") or e.get("ability_reduction") or e.get("max_hp_reduction")}
+    choices.update(effects)
+    if curses:choices.add("脆弱诅咒")
+    cure=op.get("cure") or (next(iter(choices)) if len(choices)==1 else None)
+    r.require(cure in choices,"请选择目标现有的一项可复原效果")
+    if cure=="脆弱诅咒":
+        owner=op.get("origin") or (curses[0] if len(curses)==1 else None)
+        r.require(owner in curses,"请指定要结束的诅咒来源")
+        r.effects.stop_concentration(state,owner,out)
+    elif cure in effects:
+        fx=effects[cure]
+        for stat,loss in fx.get("ability_reduction",{}).items():c["abilities"][stat]+=loss
+        c["max_hp"]+=fx.get("max_hp_reduction",0)
+        r.effects.remove(state,target,lambda e:e is fx)
+    else:r.conditions.clear(state,target,cure,{},out)
+    out.append(c["name"]+"的"+cure+"得到复原。")
+
 def resistances(card):
     latest={}
     for fx in card.get("effects",()):
@@ -125,7 +151,7 @@ def cast(state,op,out,caster,spell,shared=None):
     r.require(not set(op)&{"damage","heal","condition","resistance","immunity","duration","minutes","amount","temp_hp"},
               "法术效果须按书中的对象、类型与时限结算。")
     choices=set(op)&{"element","poison","disease","cure"}
-    r.require(choices<={ENERGY:{"element"},POISON:{"poison"},LESSER:{"disease","cure"}}[spell],
+    r.require(choices<={GREATER:{"cure"},ENERGY:{"element"},POISON:{"poison"},LESSER:{"disease","cure"}}[spell],
               "该选项不属于这项法术。")
     subject=r.actor(state,target)
     r.require(subject.get("status") not in ("dead","escaped"),"须为在场的生物。")
@@ -135,6 +161,8 @@ def cast(state,op,out,caster,spell,shared=None):
     recipients=[target]+([shared] if shared and op.get("share") is True else [])
     for who in recipients:
         card=r.actor(state,who)
+        if spell==GREATER:
+            greater_restore(state,who,op,out);continue
         if spell==LESSER:
             _restore(state,who,op,out);continue
         source=r.actor(state,caster)

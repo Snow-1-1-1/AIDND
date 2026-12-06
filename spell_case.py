@@ -153,7 +153,7 @@ def empty_cast(ctx,state):
 
 
 def has_resolver(name):
-    if name=="传讯术":return True
+    if name in {"传讯术","放逐术","任意门"}:return True
     if name=="法师之手":return True
     if name=="维生术":return True
     if name in {"剑刃防护","克敌机先","剑刃护壁"}:return True
@@ -165,7 +165,7 @@ def has_resolver(name):
     if name in {"获得魔宠","警报术"}:return True
     if name==rules_goodberry.NAME:return True
     if name in {"侦测思想","脆弱诅咒","修复术","交友术","魅惑人类"}:return True
-    return (name==rules_sleep.NAME or name in rules_restoration.REF or name in rules_vigor.REF or name in rules_images.SPELLS or name in rules_divination.SPELLS or name in rules_exploration_magic.SPELLS or name in {"变形术","虚假生命","蛛网术"} or
+    return (name==rules_sleep.NAME or name in rules_restoration.ALL_REF or name in rules_vigor.REF or name in rules_images.SPELLS or name in rules_divination.SPELLS or name in rules_exploration_magic.SPELLS or name in {"变形术","虚假生命","蛛网术"} or
             name in rules_effects.TARGETS or name in rules_spells.SAVE_DAMAGE or
             name in rules_spells.ROLL_ATTACK or name in rules_spells.SAVE_CONDITIONS or
             name in {"治愈真言","疗伤术","魔法飞弹","火焰箭","冷冻射线","电爪","冻寒之触","魔能爆",
@@ -178,7 +178,7 @@ def adjudicate(ctx,plan,spells):
         mage_hand_chat.require_control(ctx,plan,spells)
     # A native cast already writes its own effect. Preserve other objects'
     # consequences as well as explicit dismissals of prior effects.
-    managed=rules_images.SPELLS|rules_divination.SPELLS|rules_exploration_magic.SPELLS|set(rules_vigor.REF)|set(rules_restoration.REF)|{"虚假生命","变形术","蛛网术",rules_sleep.NAME}
+    managed=rules_images.SPELLS|rules_divination.SPELLS|rules_exploration_magic.SPELLS|set(rules_vigor.REF)|set(rules_restoration.ALL_REF)|{"任意门","放逐术","虚假生命","变形术","蛛网术",rules_sleep.NAME}
     managed.update({"侦测思想","脆弱诅咒","修复术","交友术","魅惑人类"})
     managed.add(rules_goodberry.NAME)
     managed.add("橡棍术")

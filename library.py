@@ -30,7 +30,7 @@ DB = ROOT / ".aidm" / "library.sqlite3"
 PATTERNS = {"phb": "*玩家手册*.pdf", "dmg": "*城主指南*.pdf",
             "monster": "怪物手册*.md", "campaign": "凡戴尔的失落矿坑.md"}
 LABELS = {"phb": "玩家手册", "dmg": "城主指南", "monster": "怪物手册", "campaign": "凡戴尔的失落矿坑"}
-VERSION = 8
+VERSION = 11
 _lock = threading.Lock()
 _ready = None
 
@@ -235,6 +235,25 @@ def _parse_monster(lines, source):
         record["stat_traits"][title]=detail.strip()
         charged=re.fullmatch(r"(.+?)\s*\(充能\s*(\d)(?:[–—~-](\d))?\)",title)
         if charged:record["charged_actions"][charged[1].strip()]={"low":int(charged[2]),"high":int(charged[3] or charged[2]),"text":detail}
+    from rules_statblocks import save_profile
+    action_section=body.partition(">### 动作")[2].split(">### ")[0]
+    record["save_actions"]={name:True for name,detail in record["stat_traits"].items()
+        if name in action_section and "(充能" not in name and "命中" not in detail and save_profile(detail)}
+    resistance=re.search(r"传奇抗性\s*\((\d+)/日\)",body)
+    if resistance:record["legendary_resistance"]=int(resistance[1])
+    legend=body.partition(">### 传奇动作")[2].split(">### ")[0]
+    if legend:
+        cap=re.search(r"传奇动作次数\s*:\s*(\d+)",legend)
+        record["legendary_max"]=int(cap[1]) if cap else 3
+        record["legendary_actions"]={}
+        for title,cost,detail in re.findall(r"^>- \*\*([^(*.]+?)(?:\(消耗(\d+)次动作\))?[.。]\*\*\s*(.+)",legend,re.M):
+            record["legendary_actions"][title.strip()]={"cost":int(cost or 1),"text":detail.strip()}
+    for name,spec in record["charged_actions"].items():
+        if "选择以下选项之一" in spec["text"]:
+            section=body.split(spec["text"],1)[1].split(">###",1)[0]
+            record.setdefault("charge_options",{})[name]=dict(re.findall(r"^>\*\*\*([^*]+?)[.。]\*\*\*\s*([^\n]+)",section,re.M))
+            for option in record["charge_options"][name]:
+                record["save_actions"].pop(option,None)
     spells={}
     for rank,slots,line in re.findall(r"^>(戏法|\d+环)\s*\((随意|\d+\s*法术位)\)\s*:\s*([^\n]+)",body,re.M):
         level=0 if rank=="戏法" else int(rank[:-1])

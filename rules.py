@@ -30,6 +30,8 @@ import rules_long_cast as long_cast
 import rules_vigor as vigor
 import rules_aid as aid
 import spell_material_story
+import rules_planar as planar
+import rules_statblocks as statblocks
 import rules_restoration as restoration
 import rules_sleep as sleep_magic
 import rules_alarm as alarm
@@ -112,7 +114,22 @@ def dice(sides):
     return parry.entropy(sides,lambda:bardic.entropy(sides,secrets.randbelow))
 
 
+def aura_bonus(state,key):
+    if key not in state["party"] and key not in beasts.units(state) and key not in familiars.units(state) and not state["enemies"].get(key,{}).get("allied_mount"):return 0
+    best=0
+    for owner,pal in state["party"].items():
+        level=pal.get("class_levels",{}).get("圣武士",0)
+        if level<6 or pal.get("status")!="alive" or conditions.all_names(pal)&conditions.INCAPACITATED:continue
+        if key!=owner:
+            a,b=divination.where(state,key),divination.where(state,owner)
+            if a is None or b is None or exploration_magic.separation(a,b)>(30 if level>=18 else 10):continue
+        best=max(best,1,mod(pal,"cha"))
+    return best
+
 def save_bonus(state,key,ability):
+    return _base_save_bonus(state,key,ability)+aura_bonus(state,key)
+
+def _base_save_bonus(state,key,ability):
     card=actor(state,key)
     bonus=mod(card,ability)+proficiency(card)*(ability in card.get("saves",[]))
     # d20 applies the ranger companion and Wild Shape adjustments once.
@@ -176,15 +193,21 @@ def d20(state, out, reason, bonus, dc, advantage=0, hidden=False, attack=False, 
     if save_ability=="dex" and actor_key:
         origin=target_key or (context or {}).get("cover_origin")
         if origin and blade_wall_cover(state,origin,actor_key):save_cover=max(save_cover,5)
-        bonus+=save_cover
+        cover=(context or {}).get("cover","none")
+        if isinstance(cover,dict):cover=cover.get(actor_key,"none")
+        bonus+=max(save_cover,{"half":2,"半身":2,"three_quarters":5,"四分之三":5}.get(cover,0))
     if attack and actor_key and target_key and context and "cover" in context:
         dc+=feat_rules.cover_bonus(state,actor_key,target_key,context)
     automatic=""
     if actor_key:
+        disadvantage=disadvantage or any(f.get("legendary_disadvantage") for f in actor(state,actor_key).get("effects",[]))
         if save_ability in {"str","dex"} and effects.effect_names(actor(state,actor_key))&{"麻痹","震慑","石化","昏迷"}:
             automatic="当前状态使力量和敏捷豁免自动失败"
         elif not attack and not save_ability:automatic=conditions.check_context(state,actor_key,target_key,context or {})
     if automatic:
+        if save_ability and statblocks.resistance(state["enemies"].get(actor_key,{}),state["minutes"]):
+            record(state,out,reason+"：消耗一次传奇抗性，自动失败的豁免改为成功。",[],False,success=True,dc=dc)
+            return True,0
         record(state,out,f"{reason}：{automatic}。",[],hidden,success=False,dc=dc,automatic=True)
         return False,0
     assistance=cooperation.consume(state,actor_key,target_key,attack,save_ability,ability,context)
@@ -197,6 +220,9 @@ def d20(state, out, reason, bonus, dc, advantage=0, hidden=False, attack=False, 
         disadvantage=disadvantage or any(value is True for value in
             (environment.get("direct_sunlight"),info.get("direct_sunlight"),actor(state,actor_key).get("direct_sunlight"),
              target_key and actor(state,target_key).get("direct_sunlight")))
+    if save_ability and actor_key and book_actions.save_advantage(actor(state,actor_key),save_ability,context):
+        disadvantage=disadvantage or advantage<0
+        advantage=1
     advantage,extra=effects.roll_adjustments(state,actor_key,target_key,attack,save_ability,advantage,one_shot,ability,disadvantage,context,helped=bool(assistance),reckless=bool(reckless))
     receipt={"assisted_by":assistance} if assistance else {}
     if reckless:
@@ -277,6 +303,9 @@ def d20(state, out, reason, bonus, dc, advantage=0, hidden=False, attack=False, 
         if save_ability=="death" and face in (1,20):return face==20
         return total>=dc
     success=save_passes(face,total) if not attack else (face>=critical_at or face!=1 and total>=dc)
+    if save_ability and not success and statblocks.resistance(state["enemies"].get(actor_key,{}),state["minutes"]):
+        success=True
+        out.append(reason+"：消耗一次传奇抗性，豁免改为成功。")
     saver=state["party"].get(actor_key) if save_ability and not success else None
     if saver and build.diamond_soul(saver) and saver.get("resources",{}).get("气",{}).get("remaining",0)>0 and parry.can_prompt():
         if parry.decide({"type":"diamond","actor":actor_key,"reason":reason,"total":total,"dc":dc},
@@ -339,7 +368,7 @@ SPELL_DEFAULT={"法师":"火焰箭 法师之手 魔法伎俩 魔法飞弹 护盾
 DOMAIN={"生命领域":"祝福术 疗伤术 次级复原术 灵体武器 希望信标 回生术 防死结界 信仰守卫 群体疗伤术 死者复活","知识领域":"命令术 鉴定术 卜筮术 暗示术 回避侦测 死者交谈 秘法眼 困惑术 通晓传奇 探知","光明领域":"燃烧之手 妖火 炽焰法球 灼热射线 昼明术 火球术 信仰守卫 火墙术 焰击术 探知","自然领域":"化兽为友 动物交谈 树肤术 荆棘丛生 植物滋长 风墙术 支配野兽 擒抱藤 疫病虫群 树跃术","风暴领域":"云雾术 雷鸣波 造风术 粉碎音波 召雷术 雪雨暴 操控水体 冰风暴 湮灭波 疫病虫群","诡术领域":"魅惑人类 易容术 镜影术 行踪无迹 闪现术 解除魔法 任意门 变形术 支配人类 篡改记忆","战争领域":"神恩 虔诚护盾 魔化武器 灵体武器 十字军披风 灵体卫士 行动自如 石肤术 焰击术 怪物定身术"}
 
 
-def enchanted(name,catalog):
+def enchanted(name,catalog,card=None):
     """Permanent fixed +1/+2/+3 PHB-base equipment, using the exact inventory key."""
     if not isinstance(name,str):return "",0
     if name in catalog:return name,0
@@ -348,10 +377,15 @@ def enchanted(name,catalog):
     if match:
         base=match[2] or match[3]
         if base in catalog:return base,int(match[1] or match[4])
+    if name and isinstance(catalog,dict):
+        spec=book_actions.equipment(name)
+        if spec.get("base") in catalog:
+            active=not spec["need"] or card and name in card.get("attuned",[])
+            return spec["base"],spec["bonus"] if active else 0
     return "",0
 
 
-def weapon_data(name):
+def weapon_data(name,card=None):
     weapons=tables()[1]
     if name in ("挽缆栓（短棒）", "挽索钉"):
         return {**weapons["短棒"], "base": "短棒", "bonus": 0}
@@ -360,7 +394,7 @@ def weapon_data(name):
         staff=weapons["长棍"]
         return {**staff,"base":"长棍","bonus":0,"magical":True,
                 "traits":re.sub(r"^\d+\s*磅",f"{weight} 磅",staff["traits"])}
-    base,bonus=enchanted(name,weapons)
+    base,bonus=enchanted(name,weapons,card)
     return {**weapons[base],"base":base,"bonus":bonus} if base else {}
 
 
@@ -407,7 +441,7 @@ def _ordinary_ac_components(card):
     feats = card.get("feats") or []
     effects = {effect["name"] for effect in card.get("effects",[])}
     if armor:
-        armor_base,enhancement=enchanted(armor,ARMOR)
+        armor_base,enhancement=enchanted(armor,ARMOR,card)
         base,cap = ARMOR[armor_base]
         parts = [(armor_base,base)]
         if enhancement:parts.append((armor+" · 魔法加值",enhancement))
@@ -780,6 +814,7 @@ def schema():
     core_features=mage_armor.SCHEMA+barbarian_attacks.SCHEMA+" 动作如潮仅限自己回合每回合一次。圣疗通过 feature,name:圣疗,target,amount:恢复HP数（可为0）,cures:[疾病或毒素名]；同名不同来源可在 cures 中用 {name,source或origin} 指定，每种额外消耗五点。"
     core_features+=" 升级保留各职业当日的自选准备清单。法师升级新学的两项法术填 level.spells，只记入书中。须调整已有准备清单时，在实际长休结束后用 prepare 指定完整名单并核算时间；首次获得准备施法的职业可主动拟定第一份清单。"
     core_features+=" 群体疗伤术用 point 指定60尺内的源点，targets 指定其30尺半径内至多六个生物。"
+    core_features+=" 任意门以point指定目的地，以targets及willing_targets指定自愿同行者；放逐术用targets，高等复原术用cure选择效果、item指定钻石粉。心如止水用feature及condition选择自身的魅惑或恐慌。"
     core_features+=" 完全复生术为已解离者重造身体时，revive传spoken_name（呼唤的死者姓名）、point（指定点）与space（其10尺内空位）。"
     core_features+=" fall(target,feet)结算坠落；feature(name:驱散不死生物)；场景明确进入直射阳光或离开时，用 scene_lighting(direct_sunlight:true/false) 更新当前地点；单个目标在阳光下传direct_sunlight:true，视觉察觉用sense:sight；contest的contest_kind填grapple或shove。"
     core_features+=' 维持生命使用 feature,name:维持生命,allocations（目标id到治疗点数），只扣一次引导神力；分配不明确时询问玩家。'
@@ -861,6 +896,7 @@ def resolve_check(updated,op,out,ranger_context=None,*,opposed=False):
     trained_terrain=related and skill and (skill in card.get("skills",[]) or (borrowed or {}).get("subject")==skill)
     if trained_terrain:
         bonus=max(bonus,mod(card,ability)+2*proficiency(card))
+    if op.get("save"):bonus+=aura_bonus(updated,op.get("actor","hero"))
     base=op.get("advantage",0)
     import rules_stonecunning
     stone=rules_stonecunning.applies(card,op)
@@ -1045,7 +1081,7 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
     thoughts.guard(ops,user_request)
     message_spell.guard(ops,user_request)
     recuperation.guard(ops,user_request)
-    require(not any(op.get("source") in restoration.REF.values() and op.get("op") in {"ruling","effect","book_binding","book_progress"}
+    require(not any(op.get("source") in restoration.ALL_REF.values() and op.get("op") in {"ruling","effect","book_binding","book_progress"}
                     and not (op.get("op")=="book_binding" and op.get("mode")=="end") for op in ops),"复原与防护法术须通过实际施法和目标状态结算。")
     require(not any(op.get("source") in vigor.REF.values() and op.get("op") in {"ruling","effect","book_binding","book_progress","item"}
                     and not (op.get("op")=="book_binding" and op.get("mode")=="end") for op in ops),"临时生命防护法术须通过施法、实际攻击和回合时钟结算。")
@@ -1055,10 +1091,11 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
     ram_ring.validate_batch(ops)
     updated=copy.deepcopy(state)
     for unit in updated.get("enemies",{}).values():
-        if "stat_traits" not in unit and unit.get("species"):
+        if unit.get("species") and ("stat_traits" not in unit or not unit.get("statblock_actions_v2")):
             from library import monster
             printed=monster(unit["species"]) or {}
-            for field in ("stat_traits","charged_actions","innate_uses","casting_dc","casting_ability","monster_slots","monster_spells","size","creature_type","condition_immunities","damage_immunities","resistances","vulnerabilities"):
+            unit["statblock_actions_v2"]=True
+            for field in ("save_actions","legendary_max","legendary_resistance","legendary_actions","charge_options","stat_traits","charged_actions","innate_uses","casting_dc","casting_ability","monster_slots","monster_spells","size","creature_type","condition_immunities","damage_immunities","resistances","vulnerabilities"):
                 if field in printed:unit.setdefault(field,printed[field])
             unit.setdefault("stat_traits",{})
             if unit.get("monster_spells"):
@@ -1102,6 +1139,11 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
             result=last if isinstance(last,str) else "success" if last else "failure"
             if cond!=result:continue
         kind=op.get("op")
+        if kind not in {"turn","advance","end_combat","end_concentration"}:
+            units=effects.all_units(updated)
+            subjects=[op.get("actor","hero"),op.get("target")]
+            if isinstance(op.get("targets"),list):subjects.extend(op["targets"])
+            require(not any(isinstance(k,str) and units.get(k,{}).get("banished") for k in subjects),"放逐期间不能与原场景交互")
         if kind=="contest" and not op.get("contest_kind") and op_index+1<len(ops):
             follow=ops[op_index+1]
             if follow.get("when")=="success" and follow.get("target")==(op["opponent"].get("actor") if isinstance(op.get("opponent"),dict) else None) and follow.get("op")=="ruling":
@@ -1221,7 +1263,7 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
             require(False,"法师护甲须用施法、穿甲或原施法者的解散动作结算。")
         if (kind=="staff_mage_armor" or kind=="cast" and op.get("spell")==mage_armor.NAME) and user_request is not None:
             mage_armor.verify(updated,op,user_request,travel_context)
-        if kind=="cast" and op.get("spell") in restoration.REF:
+        if kind=="cast" and op.get("spell") in restoration.ALL_REF:
             restoration.verify(updated,op,user_request,travel_context)
         if kind=="cast" and op.get("spell")=="树肤术" and user_request is not None:
             mage_armor.verify(updated,op,user_request,travel_context,"树肤术")
@@ -1452,7 +1494,7 @@ def mitigated_damage(state,unit,amount,out,killer,damage_type,nonmagical_weapon=
         remaining=max(0,amount-3)
         out.append(f"重甲大师抵减 {amount-remaining} 点非魔法武器伤害：{amount} 点{damage_type}减至 {remaining} 点。")
         amount=remaining
-    resisted=set(unit.get("resistances",[]))|restoration.resistances(unit)
+    resisted=set(unit.get("resistances",[]))|restoration.resistances(unit)|{d for spec in book_actions.active_worn(unit) for d in spec.get("resists",[])}
     spell_resistant=spell and dmg_options.has(unit,"法术抗性")
     from rules_spells import active_affinity
     if affinity:=active_affinity(unit,state["minutes"]):resisted.add(affinity["element"])
@@ -1718,6 +1760,7 @@ def turn_budget(state,key):
 
 def spend(state,key,kind):
     unit=actor(state,key)
+    if kind=="reaction":require(not any(f.get("no_reaction") for f in unit.get("effects",[])),"当前效果禁止反应")
     if kind=="reaction":require("驱散" not in effects.effect_names(unit),"受驱散时无法使用反应")
     if kind=="reaction":require("电爪" not in effects.effect_names(unit),"电爪使其本回合无法执行反应")
     require(unit["status"]=="alive" and not effects.effect_names(unit)&(effects.INCAPACITATED|{"加速倦怠"}),"失能或加速倦怠时不能主动行动")
@@ -1786,7 +1829,7 @@ def death_roll(state,key,out):
     unit=actor(state,key)
     require(unit["status"]=="dying","只有濒死角色进行死亡豁免")
     soul=build.diamond_soul(unit)
-    passed,face=d20(state,out,unit["name"]+" 死亡豁免"+("（金刚魂）" if soul else ""),proficiency(unit) if soul else 0,10,actor_key=key,save_ability="death")
+    passed,face=d20(state,out,unit["name"]+" 死亡豁免"+("（金刚魂）" if soul else ""),(proficiency(unit) if soul else 0)+aura_bonus(state,key),10,actor_key=key,save_ability="death")
     unit["death_due"]=round(state["minutes"]+.1,2)
     if face==20:
         healing=[]
@@ -1940,7 +1983,7 @@ def blade_wall_trigger(state,key,out,*,travel=None):
     harm(state,key,feat_support.half_damage(state,key,passed,amount,out,area=True),out,owner,damage_type="挥砍",spell=True)
 
 
-def next_turn(state,out):
+def next_turn(state,out,legendary_choices=None):
     c=state["combat"]; require(c.get("active"),"当前未进入战斗")
     order=c["order"]
     for _ in order:
@@ -1959,12 +2002,16 @@ def next_turn(state,out):
         if not pet_owner:effects.before_turn_end(state,previous,out)
         if previous in c.get("surprised",[]):
             c["surprised"].remove(previous);c["budgets"][previous]["reaction"]=1
+        statblocks.boundary(state,previous,"end",out)
+        statblocks.legendary_end(state,previous,out,legendary_choices or {})
         while True:
             c["index"]=(c["index"]+1)%len(order)
             if c["index"]==0:
                 c["round"]+=1; clock(state,0.1)
             if c.get("mount_turn_used",{}).pop(order[c["index"]],None)!=c["round"]:break
         key=order[c["index"]]; card=actor(state,key)
+        if card.get("banished"):continue
+        statblocks.boundary(state,key,"start",out)
         barbarian_attacks.begin_turn(state,key)
         rage.turn_start(state,key,out)
         message_spell.turn(state,key)
@@ -2103,8 +2150,7 @@ def stunning_strike(state,key,target,out):
             conditions.release_grapples(state)
 
 
-def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=None):
-    if op.get("weapon")=="徒手打击":op={**op,"weapon":"徒手"}
+def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=None,legendary=False):
     attack_roll_start=len(state["rolls"])
     a=op.get("actor","hero"); b=op.get("target")
     require(not familiars.own(state,a) or familiar_strike,"普通魔宠不能攻击。")
@@ -2115,6 +2161,8 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
         import adventure_kennel
         adventure_kennel.combat_attack(state,a,b)
     me,foe=actor(state,a),actor(state,b)
+    if op.get("weapon")=="徒手打击" and not any(row["name"]=="徒手打击" for row in me.get("attacks",[])):
+        op={**op,"weapon":"徒手"}
     if is_lost(state) and me.get("adventure_site")=="cragmaw-overpass" and op.get("weapon")=="标枪" and op.get("thrown"):
         require(me.get("inventory",{}).get("标枪",0)>0,"哨兵目前没有已登记可投掷的标枪。")
         me["inventory"]["标枪"]-=1
@@ -2147,7 +2195,7 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
             budget["attacks"]=0
             budget["flurry_second"]=True
             out.append(f"{me['name']}使用疾风连击，剩余 {ki['remaining']} 气。")
-    else:
+    elif not legendary:
         op=spend_attack(state,a,op)
     reach=5; long_range=5; dmg_type=""; use_strength=False; magical=False; enchanted_ability=None
     weapon=op.get("weapon")
@@ -2159,14 +2207,16 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
         choice=next((v for v in actions if not weapon or weapon==v["name"]),None)
         require(choice is not None,"请查阅怪物动作，特殊动作使用有来源的 ruling")
         bonus,expr=choice["attack_bonus"],choice["damage"]
-        weapon=choice["name"];traits=choice.get("text") or forms.attack_detail(me.get("species"),weapon)
-        dmg_type=next((t for t in ("钝击","挥砍","穿刺","火焰","寒冷","闪电","强酸","雷鸣","力场") if t in traits),weapon_data(weapon).get("type",""))
+        weapon=choice["name"];traits=choice.get("text") or me.get("stat_traits",{}).get(weapon) or forms.attack_detail(me.get("species"),weapon)
+        printed_type=re.search(statblocks.DAMAGE+r"(?:伤害|damage)",traits or "")
+        dmg_type=printed_type[1] if printed_type else next((t for t in ("钝击","挥砍","穿刺","火焰","寒冷","闪电","强酸","雷鸣","力场") if t in traits),weapon_data(weapon).get("type",""))
         magical="魔法武器" in traits or bool(me.get("magic_weapons"))
         tag=re.search(r"射程\s*(\d+)\s*/\s*(\d+)",traits)
         printed=re.search(r"触及\s*(\d+)",traits)
         if printed and (not tag or not op.get("thrown") and distance(state,a,b)<=int(printed[1])):
             reach=long_range=int(printed[1])
         elif tag: reach,long_range=map(int,tag.groups())
+        elif ranged_limit:=re.search(r"射程\s*(\d+)(?:英)?尺",traits):reach=long_range=int(ranged_limit[1])
         elif any(s in weapon for s in ("弓","弩","标枪","飞镖")): reach,long_range=(30,120) if "标枪" in weapon else (80,320)
         else: reach=long_range=choice.get("reach",5)
     else:
@@ -2199,7 +2249,7 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
                 stat+=1
                 magical=True
         else:
-            w=weapon_data(weapon);require(w and me["inventory"].get(weapon,0)>0,"没有可用的该武器")
+            w=weapon_data(weapon,me);require(w and me["inventory"].get(weapon,0)>0,"没有可用的该武器")
             magical=bool(w["bonus"] or w.get("magical"))
             dmg_type=w.get("type",""); traits=w["traits"]; expr=w["dice"]; ranged="远程" in w["category"]
             martial=feat_rules.martial_arts(me) and feat_rules.monk_weapon(weapon)
@@ -2304,6 +2354,16 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
             damage_label=f"天生武器（{dmg_type}）" if op.get("weapon")=="天生武器" and weapon=="徒手" else weapon
             melee_weapon=melee and "法术攻击" not in traits
             amount=barbarian_attacks.weapon_damage(state,me,op,expr,out,damage_label,critical,melee_weapon)
+            spec=book_actions.equipment(weapon) if a in state["party"] and weapon not in tables()[1] else {}
+            if spec and (not spec["need"] or weapon in me.get("attuned",[])):
+                creature=spell_hits.current_creature_type(foe)
+                if creature=="亡灵":creature="不死生物"
+                if creature==spec["maximum"]:
+                    die=re.fullmatch(r"(\d+)d(\d+)([+-]\d+)?",expr)
+                    if die:amount=int(die[1])*int(die[2])*(2 if critical else 1)+int(die[3] or 0)
+                if spec["extra"] and creature==spec["extra"][0] and (not spec["lit_only"] or me.get("lit_weapon")==weapon):
+                    _,dice_expr,kind=spec["extra"]
+                    harm(state,b,damage_roll(state,dice_expr,out,weapon,critical),out,a,damage_type=kind)
             amount+=maneuvers.on_hit(state,op,critical,out)
             if command_die:amount+=damage_roll(state,f"1d{command_die}",out,"指挥官奇袭卓越骰",critical)
             amount+=power+rules_combat.physical_riders(state,op,weapon,actual_adv,critical,out)
@@ -2311,6 +2371,8 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
             is_weapon_attack=not (a in state["enemies"] or natural or beasts.owner_of(state,a) or familiar_strike) or "法术攻击" not in traits
             hit_token=_weapon_hit.set({"actors":(a,b),"remainder":0})
             try:
+                rider=me.get("stat_traits",{}).get(weapon,"")
+                if re.search(r"专注(?:状态)?.{0,5}(?:打破|中断)",rider):effects.stop_concentration(state,b,out)
                 harm(state,b,amount,out,a,critical,op.get("nonlethal",False),damage_type=dmg_type,nonmagical_weapon=not magical and is_weapon_attack,weapon_name=weapon,attack_hit=True,melee_hit=melee,weapon_attack=is_weapon_attack,attack_roll_start=attack_roll_start)
                 maneuvers.apply_hit(state,op,attack_roll,face,critical_at,dmg_type,magical,out)
                 if a in state["enemies"] and weapon in me.get("stat_traits",{}):
@@ -2339,7 +2401,7 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
 def monster_rider(state,key,target,text,critical,out):
     victim=actor(state,target)
     if victim["status"]=="dead":return
-    extra=re.search(r"加上\d+点?\((\d+d\d+)\)点?(\w{2})伤害",text)
+    extra=re.search(r"(?:加上|外加)(?:\d+点?\()?\s*(\d+d\d+)\)?点?(\w{2})(?:伤害|damage)",re.sub(r"\s+","",text))
     if extra:harm(state,target,damage_roll(state,extra[1],out,extra[2],critical),out,key,damage_type=extra[2])
     check=re.search(r"DC\s*(\d+)的(力量|敏捷|体质|感知)豁免",text)
     if not check or not any(word in text for word in ("击倒地","击倒在地","麻痹状态","震慑状态","中毒状态","豁免失败则受到")):return
@@ -2359,18 +2421,7 @@ def monster_rider(state,key,target,text,critical,out):
 
 
 def multiattack_combo(unit,option=1):
-    body=unit.get("stat_traits",{}).get("多重攻击","")
-    names=[a["name"] for a in unit.get("attacks",[])]
-    if "或" in body:
-        alternatives=re.split(r"(?:或者|或是|或)",body)
-        choice=integer(option,1,len(alternatives),"多重攻击组合")
-        body=alternatives[choice-1]
-    counts={"一":1,"二":2,"两":2,"三":3,"四":4}
-    combo=[w for n,w in re.findall(r"([一二两三四1-4])次("+ "|".join(map(re.escape,names))+r")",body) for _ in range(counts[n] if n in counts else int(n))]
-    if not combo and (repeat:=re.search(r"([一二两三四1-4])次(?:近战|远程|武器)?攻击",body)) and len(names)==1:
-        count=counts[repeat[1]] if repeat[1] in counts else int(repeat[1])
-        combo=names*count
-    return combo
+    return statblocks.combo(unit,integer(option,1,9,"组合编号"))
 
 
 def monster_action(state,op,out):
@@ -2383,32 +2434,34 @@ def monster_action(state,op,out):
         require(isinstance(targets,list) and len(targets)==len(combo),"须为组合中的每次攻击指定目标")
         spend(state,key,"action")
         budget=turn_budget(state,key)
-        for weapon,target in zip(combo,targets):
+        for index,(weapon,target) in enumerate(zip(combo,targets)):
             if actor(state,target)["status"]=="dead":continue
             budget["attacks"]=1
-            attack(state,{"actor":key,"target":target,"weapon":weapon},out)
+            penalty=index==1 and "第二次攻击具有劣势" in unit["stat_traits"]["多重攻击"]
+            attack(state,{"actor":key,"target":target,"weapon":weapon,"advantage":-int(penalty)},out)
         return
     spec=unit.get("charged_actions",{}).get(name)
-    require(spec and name not in unit.get("spent_actions",[]),"没有该充能动作或尚未充能")
+    if spec is None:
+        body=unit.get("stat_traits",{}).get(name,"")
+        require(name in unit.get("save_actions",{}) and statblocks.save_profile(body),"没有此豁免动作")
+        spend(state,key,"action")
+        statblocks.resolve_save_action(state,key,name,body,op,out)
+        return
+    require(name not in unit.get("spent_actions",[]),"该动作尚未充能")
     pos=state["combat"]["positions"]
+    target=target or next(iter(op.get("targets") or []),None)
     require(target in pos and target!=key,"须指定参战目标")
     body=spec["text"];spend(state,key,"action");unit.setdefault("spent_actions",[]).append(name)
-    if cone:=re.search(r"(\d+)尺的(?:锥状|锥形|线形|线状)",body):
-        check=re.search(r"DC\s*(\d+)的(体质|敏捷)豁免",body)
-        dmg=re.search(r"\((\d+d\d+)\)点(\w{2})伤害",body)
-        require(check and dmg and distance(state,key,target)<=int(cone[1]),"须在模板范围内且有明确豁免与伤害")
-        sign=1 if pos[target]>=pos[key] else -1
-        amount=damage_roll(state,dmg[1],out,name)
-        stat={"体质":"con","敏捷":"dex"}[check[2]]
-        for t in pos:
-            if t!=key and 0<=(pos[t]-pos[key])*sign<=int(cone[1]):
-                ok=d20(state,out,name+"豁免",save_bonus(state,t,stat),int(check[1]),actor_key=t,save_ability=stat)[0]
-                harm(state,t,amount if not ok else amount//2 if "减半" in body else 0,out,key,damage_type=dmg[2])
-    else:
-        shot=re.search(r"命中\s*([+-]\d+).*?射程\s*(\d+)/(\d+)",body)
-        require(shot and "束缚" in body and distance(state,key,target)<=int(shot[3]),"无法按数据块结算此动作")
-        if d20(state,out,name,int(shot[1]),actor(state,target)["ac"],attack=True,actor_key=key,target_key=target,disadvantage=distance(state,key,target)>int(shot[2]))[0]:
-            conditions.apply_condition(state,target,"束缚",{"source":unit["source"],"origin":key},out)
+    if "选择以下选项之一" in body:
+        choices=unit.get("charge_options",{}).get(name,{})
+        selection=op.get("option") or next(iter(choices),None)
+        require(selection in choices,"请选择充能动作中的一项")
+        body=choices[selection]
+    if statblocks.resolve_save_action(state,key,name,body,op,out):return
+    shot=re.search(r"命中\s*([+-]\d+).*?射程\s*(\d+)/(\d+)",body)
+    require(shot and "束缚" in body and distance(state,key,target)<=int(shot[3]),"无法按数据块结算此动作")
+    if d20(state,out,name,int(shot[1]),actor(state,target)["ac"],attack=True,actor_key=key,target_key=target,disadvantage=distance(state,key,target)>int(shot[2]))[0]:
+        conditions.apply_condition(state,target,"束缚",{"source":unit["source"],"origin":key},out)
 
 
 def start_combat(state,op,out):
@@ -2617,6 +2670,10 @@ def check_spell_components(c,owner,meta,item, racial=False, *, consume=False,spe
         divination.identify_material(c,item,materials,allowed_focus)
     elif spell in mixed_materials.MIXED:
         mixed_materials.apply(c,spell,materials,consume)
+    elif spell==restoration.GREATER:
+        material(c,item,100)
+        require("钻石" in item and "粉" in item,"需要价值至少100金币的钻石粉")
+        if consume:mixed_materials.spend(c,spell,item,1)
     elif priced:
         material(c,item,int(priced[1].replace(",","")))
         require(any(v in comp and v in item for v in ("钻石","水晶","宝石","玛瑙","翡翠","锆石","珍珠","眼珠","金粉","银","香","镜","圣水","号角","雕像","塑像","杖","碗","袍","瓶","玉环","油","骨","龙鳞","草药","圣物箱","墨水","箱","模型","剑","短棒","金属","软膏","眼药膏","戒指","祭品","象征物")),"材料种类与条文不符")
@@ -2675,6 +2732,13 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
     npc=key in state["enemies"]
     require(not npc or op.get("spell") in c.get("monster_spells",{}),"怪物仅能施放数据块列出的法术")
     s=SPELL_ALIAS.get(op.get("spell"),op.get("spell"))
+    for target in op.get("targets") or ([op["target"]] if op.get("target") else []):
+        cover=op.get("cover")
+        if isinstance(cover,dict):cover=cover.get(target)
+        if isinstance(target,str) and target in effects.all_units(state) and target!=key and s not in {"火球术","粉碎音波","蛛网术","群体疗伤术","沉默术","剑刃护壁"}:
+            origin=familiars.origin(key,op)
+            spell_d4.clear_path(state,op,origin,target,divination.where(state,origin),divination.where(state,target))
+            require(cover!="全掩护","全身掩护阻挡直接指定目标的法术")
     if s=="变身术":
         require(op.get("target") in (None,key) and op.get("targets",[]) in ([],[key]),
                 "变身术的施法距离是自身，只能改变施法者的形态。")
@@ -2785,7 +2849,7 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
             require(dist<=int(meta["distance"].split("尺")[0]),"超出定身术施法距离")
             if s=="人类定身术":require(social_magic._humanoid(state,t),"人类定身术只能指定类人生物")
             spell_d4.clear_path(state,op,key,t,here,p)
-    if (s in {"动物信使","治愈真言","群体治愈真言","治疗祷言","变形术","圣火术","恶言相加","毒气喷溅","酸液飞溅","繁彩球","加速术","灾祸术","人类定身术","怪物定身术","魔法飞弹","枯萎术","解离术"} or op.get("requires_sight")) and targets:
+    if (s in {"放逐术","动物信使","治愈真言","群体治愈真言","治疗祷言","变形术","圣火术","恶言相加","毒气喷溅","酸液飞溅","繁彩球","加速术","灾祸术","人类定身术","怪物定身术","魔法飞弹","枯萎术","解离术"} or op.get("requires_sight")) and targets:
         require(all(conditions.sees_unit(state,key,t,distance(state,key,t))
                     and not hiding.hidden_from(state,t,key)
                     and not exploration_magic.dancing.naturally_unseen(state,key,t)
@@ -2950,7 +3014,8 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
         social_magic.cast(state,op,out,key,s,rank,8+bonus)
     elif s==thoughts.NAME:
         thoughts.cast(state,key,op,out,8+bonus)
-    elif s in restoration.REF:
+    elif s in planar.SPELLS:planar.cast(state,key,s,op,rank,8+bonus,out)
+    elif s in restoration.ALL_REF:
         restoration.cast(state,op,out,key,s,share)
     elif s==aid.NAME:
         aid.cast(state,op,out,key,rank,share)
@@ -3262,6 +3327,8 @@ def process(state,op,out,sources):
            "abilities":{a:m.get(a,10) for a in ABILITIES},"conditions":[],"effects":[],"awarded":False}
         if c.get("monster_spells"):c.update(feats=[],inventory={},hands={"main":"","off":""},class_levels={},choices={})
         stabilization.death_policy(c,op,sources)
+        c["statblock_actions_v2"]=True
+        if c.get("legendary_max"):c["legendary_remaining"]=c["legendary_max"]
         state["enemies"][sid]=c
         if state.get("scene_location"):c["location"]=state["scene_location"]
         if op.get("hidden"):c["concealed"]=True
@@ -3275,7 +3342,7 @@ def process(state,op,out,sources):
             import adventure_kennel
             adventure_kennel.mark_field(state)
         wild_shape.observe_combat(state,state["combat"]["actors"])
-    elif kind=="turn": next_turn(state,out)
+    elif kind=="turn": next_turn(state,out,op.get("legendary"))
     elif kind=="recover_ammo":
         require(not state["combat"].get("active"),"战斗结束后才能搜寻战场。")
         card=actor(state,key)
@@ -3480,6 +3547,14 @@ def process(state,op,out,sources):
     elif kind=="use":
         c=actor(state,key);name=string(op.get("name"),"行动名")
         require(not feat_support.rider_of(state,key) or name in {"疾走","疾行","撤离","撤退","闪避","回避"},"受控坐骑的动作只可疾走、撤离或闪避")
+        if name in {"点亮武器","熄灭武器"}:
+            weapon=op.get("item") or c["hands"]["main"]
+            spec=book_actions.equipment(weapon)
+            require(spec.get("lit_only") and weapon in c["hands"].values() and (not spec["need"] or weapon in c.get("attuned",[])),"当前没有可用命令点亮的武器")
+            spend(state,key,"action")
+            if name=="点亮武器":c["lit_weapon"]=weapon
+            else:c.pop("lit_weapon",None)
+            out.append(c["name"]+name+"："+weapon);return
         if name in {"起立","起身","站起来"}:return conditions.stand(state,key,out)
         kind_action=op.get("action","action")
         if name in {"回避","闪避"}:

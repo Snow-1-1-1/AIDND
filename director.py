@@ -777,7 +777,7 @@ def npc_actions(ctx, state, key, feedback):
     request=party_witnesses.npc_request(ctx,state,key,feedback)
     monster=state["enemies"].get(key,{})
     if monster.get("stat_traits"):
-        request["数据块动作"]={"条文":monster["stat_traits"],"已耗充能":monster.get("spent_actions",[]),"可施法术":monster.get("monster_spells",{}),"剩余法术位":monster.get("monster_slots",{}),"入口":"多重攻击及充能动作用monster_action(actor,name,target)，数据块施法用cast。"}
+        request["数据块动作"]={"条文":monster["stat_traits"],"已耗充能":monster.get("spent_actions",[]),"可施法术":monster.get("monster_spells",{}),"剩余法术位":monster.get("monster_slots",{}),"入口":"多重攻击及充能动作用monster_action(actor,name,target)，分支用option，选择多名用targets，区域中心用point，传送落点用destination，数据块施法用cast。"}
     if rules.barbarian_instinct.can_open(state,key):
         request["野性直觉"]={"规则":rules.primal.evidence(rules.barbarian_instinct.FERAL),
                          "选择":"接受突袭可提交空行动；若要在本回合行动，先以附赠动作进入狂暴。",
@@ -828,9 +828,13 @@ stabilize.target 是急救对象；help 指明协助对象与事项。可根据�
         indexes=[i for i,o in enumerate(ops) if o["op"]=="attack" and set(o)<={"op","actor","weapon","target"}]
         if len(indexes)>1 and indexes==list(range(indexes[0],indexes[-1]+1)):
             attacks=ops[indexes[0]:indexes[-1]+1]
-            if [o.get("weapon") for o in attacks]==rules.multiattack_combo(monster):
-                ops[indexes[0]:indexes[-1]+1]=[{"op":"monster_action","name":"多重攻击","actor":key,
-                                                "targets":[o["target"] for o in attacks]}]
+            for option in range(1,10):
+                try:combo=rules.multiattack_combo(monster,option)
+                except ValueError:break
+                if [o.get("weapon") for o in attacks]==combo:
+                    ops[indexes[0]:indexes[-1]+1]=[{"op":"monster_action","name":"多重攻击","actor":key,
+                        "option":option,"targets":[o["target"] for o in attacks]}]
+                    break
     return ops
 
 

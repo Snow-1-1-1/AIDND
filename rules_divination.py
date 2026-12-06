@@ -68,7 +68,7 @@ def paladin_checkpoint(text,state,world):
 def where(s,k):
     import rules as r
     c=r.effects.all_units(s).get(k)
-    if not c or c.get("status") in {"escaped","dead"}:return None
+    if not c or c.get("banished") or c.get("status") in {"escaped","dead"}:return None
     if c.get("bond_id") and "presence" in c and c.get("location")!=scene(s):return None
     if c.get("travel_separated") and c.get("travel_location")!=scene(s):return None
     if k in s.get("enemies",{}) and c.get("location",scene(s))!=scene(s):return None

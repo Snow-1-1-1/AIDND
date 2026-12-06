@@ -447,6 +447,7 @@ def public_combat(state):
     for key in lineup:
         card=rules.actor(state,key)
         ally=key in party or key in familiars or key in beasts or bool(card.get("allied_mount"))
+        if card.get("banished"):continue
         point=positions.get(key)
         distance=rules.distance(state,"hero",key) if "hero" in positions and point is not None else None
         if not ally:
