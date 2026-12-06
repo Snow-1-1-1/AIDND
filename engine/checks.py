@@ -46,7 +46,39 @@ def proficiency(card):
     return 2+(card.get("level",1)-1)//4
 
 
+class ActionUnavailable(ValueError):
+    def __init__(self, message, actor):
+        super().__init__(message)
+        self.actor=actor
+
+
+def slot_key(state, key):
+    if not isinstance(key,str):
+        return key
+    groups=(state["party"],state["enemies"],beasts.units(state),familiars.units(state))
+    if any(key in group for group in groups):
+        return key
+    return next((slot for group in groups for slot,unit in group.items() if unit.get("id")==key),key)
+
+
+def normalize_op(state, op):
+    result=dict(op)
+    for field in ("actor","target","defender","attacker"):
+        if field in result:
+            result[field]=slot_key(state,result[field])
+    for field in ("actors","targets","willing_targets"):
+        if isinstance(result.get(field),list):
+            result[field]=[slot_key(state,key) for key in result[field]]
+    for field in ("positions","allocations"):
+        if isinstance(result.get(field),dict):
+            result[field]={slot_key(state,key):value for key,value in result[field].items()}
+    if isinstance(result.get("opponent"),dict):
+        result["opponent"]=normalize_op(state,result["opponent"])
+    return result
+
+
 def actor(state, key):
+    key=slot_key(state,key)
     unit = state["party"].get(key) or state["enemies"].get(key) or beasts.units(state).get(key) or familiars.units(state).get(key)
     require(unit is not None, f"角色编号不存在：{key}")
     return unit
@@ -149,7 +181,7 @@ def d20(state, out, reason, bonus, dc, advantage=0, hidden=False, attack=False, 
         elif not attack and not save_ability:automatic=conditions.check_context(state,actor_key,target_key,context or {})
     if automatic:
         if save_ability and statblocks.resistance(state["enemies"].get(actor_key,{}),state["minutes"]):
-            record(state,out,reason+"：消耗一次传奇抗性，自动失败的豁免改为成功。",[],False,success=True,dc=dc)
+            record(state,out,reason+"：当前状态使豁免自动失败（原始未过，因传奇抗性改为成功）。",[],hidden,success=True,dc=dc,legendary_resistance=True)
             return True,0
         record(state,out,f"{reason}：{automatic}。",[],hidden,success=False,dc=dc,automatic=True)
         return False,0
@@ -259,7 +291,8 @@ def d20(state, out, reason, bonus, dc, advantage=0, hidden=False, attack=False, 
             reason+="（幸运一击）"
     if save_ability and not success and statblocks.resistance(state["enemies"].get(actor_key,{}),state["minutes"]):
         success=True
-        out.append(reason+"：消耗一次传奇抗性，豁免改为成功。")
+        receipt["legendary_resistance"]=True
+
     saver=state["party"].get(actor_key) if save_ability and not success else None
     if saver and build.diamond_soul(saver) and saver.get("resources",{}).get("气",{}).get("remaining",0)>0 and parry.can_prompt():
         if parry.decide({"type":"diamond","actor":actor_key,"reason":reason,"total":total,"dc":dc},
@@ -291,6 +324,7 @@ def d20(state, out, reason, bonus, dc, advantage=0, hidden=False, attack=False, 
         state["combat"].pop("melee_miss",None)
         if not success and context and context.get("ranged_attack") is False:state["combat"]["melee_miss"]=[actor_key,target_key]
     text=f"{reason}：d20 {faces} {bonus:+}{added} = {total}，目标 {dc}，{'成功' if success else '失败'}"
+    if receipt.get("legendary_resistance"):text+="（原始未过，因传奇抗性改为成功）"
     if attack and critical_at<20 and face>=critical_at:
         text+=f"（勇士武器重击，骰面 {critical_at}–20）"
     record(state,out,text,faces,hidden,total=total,modifier=bonus,extra=extra,dc=dc,success=success,advantage=advantage,**receipt)

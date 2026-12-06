@@ -640,9 +640,9 @@ def spend_slot(c,level,op):
     if pr>=level:options.add(pr)
     pearl=pact.get("pearl_slots",0)>0 and level<=3
     if pearl:options.add(3)
-    checks.require(options,"法术位用尽或缺少所需环阶")
+    if not options:raise checks.ActionUnavailable("法术位用尽或缺少所需环阶",op.get("actor","hero"))
     rank=op.get("rank",(3 if pearl else pr) if op.get("pact") and (pearl or pr) else min(options))
-    checks.require(rank in options,"缺少该环阶法术位")
+    if rank not in options:raise checks.ActionUnavailable("缺少该环阶法术位",op.get("actor","hero"))
     if pearl and rank==3 and (op.get("pact") or rank not in regular):
         pact["pearl_slots"]-=1
     elif (op.get("pact") or rank not in regular) and not standalone:

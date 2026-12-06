@@ -511,7 +511,7 @@ def _run(action_id, text):
             ctx["_prior_secrets"]={m["topic"]:m for m in world["memories"] if m["kind"]=="secret" and not m.get("sealed")}
             if lost and ck["plan"].get("risk"):
                 ck["plan"]["risk"]=adventure_hooks.for_campaign(world).adventure_bridge.public_risk(ctx,after,ck["plan"]["risk"])
-            ctx["_engine_settled"]=after!=state
+            ctx["_engine_settled"]=True
             if ck["plan"].get("concealed") and ck["plan"].get("observed_scene"):
                 threat=after["concealed_threats"][ck["plan"]["concealed"]["key"]]
                 name=threat["owner"]

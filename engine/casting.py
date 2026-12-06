@@ -52,8 +52,11 @@ from engine import recovery
 
 
 def duration_minutes(s):
-    m=re.search(r"(\d+)\s*(轮|分钟|小时|天)",s or "")
-    return float(m[1])*{"轮":0.1,"分钟":1,"小时":60,"天":1440}[m[2]] if m else 0
+    from engine.rules_mobility import number
+    match=re.search(r"(\d+|半|[零一二两三四五六七八九十]+)\s*(?:个)?(轮|分钟|小时|天|日)",s or "")
+    if not match:return 0
+    count=0.5 if match[1]=="半" else number(match[1])
+    return count*{"轮":0.1,"分钟":1,"小时":60,"天":1440,"日":1440}[match[2]]
 
 
 def casting_minutes(timing,ritual):

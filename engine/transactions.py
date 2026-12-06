@@ -71,6 +71,7 @@ def apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tra
 def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, travel_context=None):
     checks.require(isinstance(ops,list) and len(ops)<=64,"操作列表格式错误")
     checks.require(all(isinstance(o,dict) for o in ops),"操作需为对象")
+    ops=[checks.normalize_op(state,o) for o in ops]
     if any(o.get("op")=="wager" for o in ops):
         checks.require(sum(o.get("op")=="wager" for o in ops)==1 and all("when" not in o for o in ops if o.get("op")=="wager") and not any(o.get("op") in {"check","contest","item","trade"} for o in ops),"每回合对赌仅结算一次，双方骰子和钱款由 wager 一起处理。")
     if any(o.get("op")=="check" for o in ops):

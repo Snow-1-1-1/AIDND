@@ -42,7 +42,7 @@ from engine import rules_bardic as bardic
 from engine import rules_beasts as beasts
 from engine import rules_exploration_magic as exploration_magic
 
-CORE = """ops按顺序执行，actor为hero、companion或在场单位ID。move(actor,feet)，attack(actor,target,weapon,two_handed,nonlethal)，check(actor,ability,skill,dc,reason,save,hidden)，后续操作可填when:success/failure。
+CORE = """ops按顺序执行，actor/target 填槽位键（hero/companion/敌方编号），勿填32位id。move(actor,feet)，attack(actor,target,weapon,two_handed,nonlethal)，check(actor,ability,skill,dc,reason,save,hidden)，后续操作可填when:success/failure。
 拾取已登记地面物件用pickup；item(actor,item,quantity,reason)入账或交接，trade(actor,side,item,lots,merchant,quote_id)成交。equip(actor,main,off,armor,shield)，use(actor,name,action)，advance(minutes)，等待遇到已安排的事件时只推进到中断。
 cast(actor,spell,target或targets,rank,spell_class,ritual,pact,innate,item)，prepare(actor,spells,prepared)，end_concentration(actor)。持续裁定用book_binding/effect，注明source、target、minutes、reason。按书裁定的能力用feature(actor,name,source,target,action)。
 rest(kind:short/long,hit_dice:{角色ID:数量})。隐藏威胁用plan.concealed:{key,place,owner,object,truth,sign,inference,surface,consequence,dc或skill/modifier}，保密至察觉。对赌用wager(opponent,stake_cp,place,ignored,profile)，引擎一次结清双方骰、钱。"""

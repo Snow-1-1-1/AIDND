@@ -248,13 +248,13 @@ def legendary_end(state,previous,out,choices):
         if not actions or key==previous or c["status"]!="alive" or c.get("banished") or key in combat.get("surprised",[]) or rules_conditions.all_names(c)&rules_conditions.INCAPACITATED:continue
         budget=c.get("legendary_remaining",c["legendary_max"])
         enemies=[t for t in state["party"] if t in combat["positions"] and checks.actor(state,t)["status"]=="alive"]
-        choice=choices.get(key,{})
-        if not enemies or choice is None:continue
+        choice=choices.get(key)
+        if not enemies or not choice:continue
         checks.require(isinstance(choice,dict),"传奇动作须给出名称与目标")
         target=choice.get("target",min(enemies,key=lambda t:attacks.distance(state,key,t)))
         checks.require(target in combat["positions"],"传奇动作目标不在场上")
         for name,entry in actions.items():
-            if choice.get("name",name)!=name or budget<entry["cost"]:continue
+            if choice.get("name")!=name or budget<entry["cost"]:continue
             body=entry["text"];reach=re.search(r"(\d+)(?:英)?尺",body)
             if reach and attacks.distance(state,key,target)>int(reach[1]):continue
             if name in c.get("random_actions",{}):

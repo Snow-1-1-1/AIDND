@@ -208,7 +208,7 @@ def snapshot():
                 "combat":public_combat(state), "journal":[n["text"]+(" · 本次亲历 · "+n["place"] if n["place"] else "") for n in notes],
                 "active_rules":[{"label":r["public_label"],"until":r.get("until")} for r in state.get("book_bindings",{}).values()
                                 if r.get("viewer") and r["viewer"]==state["party"].get("hero",{}).get("id") and r.get("public_label")],
-                "notebook":notes,"messages":chat,"pending":persistence.pending(row) if row else None,"renown":renown.public(state,world)}
+                "notebook":notes,"messages":chat,"pending":persistence.pending(row,state,world) if row else None,"renown":renown.public(state,world)}
 
 
 def public_party(state):

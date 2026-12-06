@@ -113,23 +113,7 @@ def process(state,op,out,sources,*,ki_movement=False):
                 card.setdefault("inventory_history",[]).append({"item":item,"quantity":count,"source":"战后搜寻"})
         found="、".join(f"{item} × {n}" for item,n in stock.items() if n)
         out.append(f"{card['name']}花一分钟搜寻战场，"+("回收了"+found if found else "未找到可回收的弹药")+"。")
-    elif kind=="end_combat":
-        for card in state["party"].values():card.pop("mage_distraction",None)
-        checks.require(state["combat"].get("active"),"当前没有战斗")
-        location=state.get("scene_location","")
-        if location or location in state.get("scene_positions",{}):
-            state.setdefault("scene_positions",{}).setdefault(location,{}).update(state["combat"]["positions"])
-        state["combat"]["active"]=False
-        rage.leave_combat(state)
-        tactical_cantrips.leave_combat(state,out)
-        state["combat"].pop("group_checks",None)
-        for card in state["party"].values():
-            if card.get("long_cast"):card["long_cast"]["last_round"]=None
-        for c in effects.all_units(state).values():
-            c.pop("dodging",None);c.pop("mount_orders",None);c.pop("beast_help",None)
-        for pet in familiars.units(state).values():pet.pop("orders",None)
-        for c in beasts.units(state).values():c["speed"]=beasts.eligible(c["species"])["speed"]
-        out.append("战斗结束。")
+    elif kind=="end_combat":initiative.end_combat(state,out)
     elif kind=="move":
         forms.movement(state,key,op.get("mode") or ("walk" if familiars.own(state,key) else None))
         conditions.move(state,key,op,out)

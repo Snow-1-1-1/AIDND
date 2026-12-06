@@ -94,7 +94,7 @@ def spend_attack(state,a,op,*,sacrifice=False):
     if budget and not budget["action"] and not budget["attacks"] and not sacrifice and budget.get("haste") and op.get("action","action")=="action":
         op={**op,"action":"haste"}
     if budget and budget["attacks"] and op.get("action","action")=="action":
-        checks.require(beasts.on_turn(state,a),"还未轮到该角色")
+        if not beasts.on_turn(state,a):raise checks.ActionUnavailable("还未轮到该角色",a)
         budget["attacks"]-=1
     else:
         initiative.spend(state,a,op.get("action","action"))

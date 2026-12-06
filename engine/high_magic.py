@@ -13,7 +13,7 @@ CONTROL={
     "摄心目光":("wis",None,1),
 }
 AURAS={"圣洁灵光":30,"法术无效结界":10,"反魔法力场":10}
-SPELLS=spell_areas.AREAS.keys() | AURAS.keys() | HEALING | CONTROL.keys() | WORDS.keys() | {"重伤术","时间停止","预警术","心灵屏障","弱智术","石化术","圣言术","形体变化","完全变形术"}
+SPELLS=spell_areas.AREAS.keys() | AURAS.keys() | HEALING | CONTROL.keys() | WORDS.keys() | {"真知术","重伤术","时间停止","预警术","心灵屏障","弱智术","石化术","圣言术","形体变化","完全变形术"}
 CONTRACTS={
     **spell_areas.CONTRACTS,
     **{s:s+"以施法者为中心；圣洁灵光用targets指定范围内获得保护的生物。" for s in AURAS},
@@ -23,7 +23,7 @@ CONTRACTS={
     "奥图迷舞":"用target指定可见生物，目标可用break_dance动作进行感知豁免。",
     "摄心目光":"用target和mode:sleep/panic/sicken选择效果，维持时用eyebite动作选新目标。",
 
-    **{s:s+"用target指定目标。" for s in ("预警术","心灵屏障","弱智术","石化术")},
+    **{s:s+"用target指定目标。" for s in ("真知术","预警术","心灵屏障","弱智术","石化术")},
     **{s:s+"用form指定数据块，target指定生物，willing表明是否自愿。" for s in ("形体变化","完全变形术")},
     "形体变化":"form须为已见形态；专注期间用change_shape(form)花一个动作更换，新形态不额外回血。",
     "完全变形术":"生物变生物用target、form、willing；物件转换用mode:creature_to_object/object_to_creature、subject及原文绑定。",
@@ -94,6 +94,11 @@ def resolve(state,op,out,key,spell,rank,dc):
             restore(state,target,spell,amount,out)
         return
     target=checks.string(op.get("target"),"cast.target");card=checks.actor(state,target)
+    if spell=="真知术":
+        card["effects"][:]=[fx for fx in card["effects"] if fx.get("source")!=spell]
+        card["effects"].append({"source":spell,"name":spell,"caster_id":key,"truesight":120,"until":state["minutes"]+60})
+        out.append(card["name"]+"获得120尺真实视觉，持续一小时。")
+        return
     if spell in {"预警术","心灵屏障"}:
         from engine import rules_effects
         if spell=="预警术":

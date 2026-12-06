@@ -141,8 +141,17 @@ def last_observation(epoch,role,character_id):
     return json.loads(row[0]) if row else None
 
 
-def pending(row):
-    return {"id":row["id"],"text":row["input"],"can_discard":row["stage"] in ("new","retrieved")}
+def can_discard(row,state,world):
+    if row["stage"] in ("new","retrieved"):
+        return True
+    if row["stage"] not in ("initiative","rolled"):
+        return False
+    ck=json.loads(row["checkpoint"])
+    return ck.get("rolls")==[] and ck.get("state")==state and ck.get("world",world)==world
+
+
+def pending(row,state,world):
+    return {"id":row["id"],"text":row["input"],"can_discard":can_discard(row,state,world)}
 
 
 def call_totals(db,action_id):
@@ -173,9 +182,11 @@ def start(action_id, text):
 
 def cancel(action_id):
     with connection() as db:
-        cur = db.execute("DELETE FROM turns WHERE id=? AND stage IN ('new','retrieved')",(action_id,))
-        if not cur.rowcount:
+        db.execute("BEGIN IMMEDIATE")
+        row=db.execute("SELECT * FROM turns WHERE id=?",(action_id,)).fetchone()
+        if row is None or not can_discard(row,*game(db)):
             raise Conflict("行动已开始结算，请继续该回合。")
+        db.execute("DELETE FROM turns WHERE id=?",(action_id,))
 
 
 def advance(action_id, old, new, checkpoint):

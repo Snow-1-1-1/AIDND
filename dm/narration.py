@@ -694,7 +694,15 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         return {"observations":f"你们在{ctx['当前地点']}完成了这次休息。"+" ".join(public),
                 "minutes":elapsed,"location":ctx["当前地点"],"memories":[],"canonical_scene":True}
     if ctx.get("_engine_settled") or (ops and (public or rolls)):
-        return {"observations":"本轮行动已结算。你接下来怎么做？","minutes":0,
+        lines=[line.strip() for line in public if isinstance(line,str) and line.strip()]
+        guidance=plan.get("guidance") or ""
+        # Use the planner's emphasis without printing private instructions.
+        lines.sort(key=lambda line:line not in guidance)
+        if not lines and isinstance(guidance,str):
+            witnessed=[m.get("text","") for m in retrieval.witnessed_memories(ctx)]
+            lines=[line for line in witnessed if line and line in guidance]
+        summary=" ".join(dict.fromkeys(lines))
+        return {"observations":(summary or f"你仍在{ctx['当前地点']}。")+" 你接下来怎么做？","minutes":0,
                 "location":ctx["当前地点"],"memories":[],"canonical_scene":True}
     raise deepseek.ModelError("场景与记录未能对齐，已保留本轮结算，可继续此回合。")
 

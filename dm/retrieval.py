@@ -277,6 +277,12 @@ def look_up(text, recent, state, world):
         from engine.rules_dmg_options import references
         for h in references(text):
             hits[h["id"]]=h
+    if any(term in text for term in ("变成","变为","化为","变形")):
+        known={spell for card in state["party"].values() for book in (card,*card.get("spellbooks",{}).values())
+               for field in ("spells","known_spells","prepared","domain_spells","gift_spells","racial_spells")
+               for spell in book.get(field,[])}
+        for spell in sorted(known & {"完全变形术","形体变化"}):
+            for hit in handbook.spell_references(spell):hits[hit["id"]]=hit
     for h in handbook.spell_references(text):
         hits[h["id"]]=h
     if re.search("施放|施展|施法",text):

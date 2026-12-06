@@ -39,8 +39,8 @@ def spend(state,key,kind):
     checks.require(key not in state["combat"].get("surprised",[]),"受突袭者首回合结束前不能执行动作、附赠动作或反应")
     checks.require(kind in {"action","bonus","reaction","haste"},"行动类型无效")
     combat=state["combat"]
-    checks.require(kind=="reaction" or beasts.on_turn(state,key),"还未轮到该角色")
-    checks.require(budget.get(kind,0)>0,"本回合该类行动已用")
+    if kind!="reaction" and not beasts.on_turn(state,key):raise checks.ActionUnavailable("还未轮到该角色",key)
+    if budget.get(kind,0)<=0:raise checks.ActionUnavailable("本回合该类行动已用",key)
     budget[kind]-=1
 
 
@@ -137,9 +137,36 @@ def death_roll(state,key,out):
     out[-1]=roll["text"]
 
 
+def end_combat(state,out):
+    for card in state["party"].values():card.pop("mage_distraction",None)
+    checks.require(state["combat"].get("active"),"当前没有战斗")
+    location=state.get("scene_location","")
+    if location or location in state.get("scene_positions",{}):
+        state.setdefault("scene_positions",{}).setdefault(location,{}).update(state["combat"]["positions"])
+    state["combat"]["active"]=False
+    rage.leave_combat(state)
+    tactical_cantrips.leave_combat(state,out)
+    state["combat"].pop("group_checks",None)
+    for card in state["party"].values():
+        if card.get("long_cast"):card["long_cast"]["last_round"]=None
+    for c in effects.all_units(state).values():
+        c.pop("dodging",None);c.pop("mount_orders",None);c.pop("beast_help",None)
+    for pet in familiars.units(state).values():pet.pop("orders",None)
+    for c in beasts.units(state).values():c["speed"]=beasts.eligible(c["species"])["speed"]
+    out.append("战斗结束。")
+
+
 def next_turn(state,out,legendary_choices=None):
     c=state["combat"]; checks.require(c.get("active"),"当前未进入战斗")
     order=c["order"]
+    units=effects.all_units(state)
+    present={feat_support.friendly(state,key) for key in order if key in units
+             and units[key].get("status")=="alive" and not units[key].get("away")
+             and (key in c.get("positions",{}) or units[key].get("in_maze")) and not units[key].get("banished")}
+    if len(present)<2:
+        out.append("一方已无人能继续行动，先攻轮转结束。")
+        end_combat(state,out)
+        return
     for _ in order:
         previous=order[c["index"]]
         gnomes.toy_step(state,previous,out)
@@ -218,7 +245,7 @@ def next_turn(state,out,legendary_choices=None):
             out.append(f"第 {c['round']} 轮，轮到{card['name']}。")
             if key=="hero" and barbarian_instinct.can_open(state,key):out.append(barbarian_instinct.CHOICE)
             return
-    c["active"]=False
+    end_combat(state,out)
 
 
 def start_combat(state,op,out):

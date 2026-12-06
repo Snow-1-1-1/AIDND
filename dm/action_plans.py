@@ -186,6 +186,8 @@ def apply_plan(ctx, state, sources, *, world=None):
         ability_sources.supply(ctx,sources,[ref])
     if research.undertaking(request) and research.seeking_access(ctx) and check_request.intent(request)!="current":
         return {"ops":[],"seeking_research":True,"guidance":"玩家在寻找真实调查途径。演出本次寻找或申请会遇见谁、是否开放、需哪些实际条件，给玩家决定接下来怎么办。尚未取得的资料内容和调查发现仍未知。"},state,[],[]
+    from engine.rules_images import ImpossibleImage
+    prior_block=None
     errors=0
     lookups=0
     while errors<4:
@@ -198,6 +200,7 @@ def apply_plan(ctx, state, sources, *, world=None):
                       "verified":[dodge_proof],"citations":[dodge_ref]}
             else:
                 plan = (not feedback and rules_contests.escape_plan(request,state,sources)) or planning.plan_ops(ctx,feedback)
+            plan["ops"]=[checks.normalize_op(state,o) if isinstance(o,dict) else o for o in plan["ops"]]
             for op in plan["ops"]:
                 if isinstance(op,dict) and op.get("op")=="wager":
                     name=checks.string(op.get("opponent"),"对手名称",60)
@@ -486,7 +489,17 @@ def apply_plan(ctx, state, sources, *, world=None):
             if has_research and all(o.get("op")=="downtime" and o.get("mode")=="research" for o in plan["ops"]):
                 plan["risk"]=""
             return plan, new_state, public, rows
-        except encounters.WagerUnavailable as exc:
+        except checks.ActionUnavailable as exc:
+            card=state["party"].get(exc.actor,{})
+            labels=[card.get("name"),{"hero":"主角","companion":"同伴"}.get(exc.actor)]
+            labels.extend(o.get("spell") for o in plan["ops"] if o.get("actor","hero")==exc.actor)
+            block=(exc.actor,str(exc))
+            if block==prior_block and any(label and label in request for label in labels):
+                return {"ops":[],"unrolled":f"{card.get('name',exc.actor)}：{exc}。本次行动未执行。"},state,[],[]
+            prior_block=block
+            errors+=1
+            feedback=f"上一批动作全部未执行。{exc}。请核对行动者、回合与剩余资源。"
+        except (ImpossibleImage,encounters.WagerUnavailable) as exc:
             return {"ops":[],"unrolled":str(exc)},state,[],[]
         except check_request.MissingCheck as exc:
             errors+=1
