@@ -469,10 +469,14 @@ def monster_action(state,op,out):
         checks.require(isinstance(targets,list) and len(targets)==len(combo),"须为组合中的每次攻击指定目标")
         initiative.spend(state,key,"action")
         budget=initiative.turn_budget(state,key)
-        intro=unit["stat_traits"]["多重攻击"].split("次攻击")[0]
-        for action,body in unit["stat_traits"].items():
-            if action in intro and action in unit.get("save_actions",{}) and targets:
-                statblocks.resolve_save_action(state,key,action,body,{"target":targets[0]},out)
+        text=unit["stat_traits"]["多重攻击"]
+        opening=re.search(r"先(?:使用|发动|施展)([^。；;,，]+)",text)
+        if opening:
+            choices=[n for n in unit.get("save_actions",{}) if n in opening[1]]
+            selected=op.get("opening_action",choices[0] if choices else None)
+            if selected:
+                checks.require(selected in choices,"opening_action须选用数据块所列前置动作")
+                statblocks.resolve_save_action(state,key,selected,unit["stat_traits"][selected],{"target":targets[0]},out)
         for index,(weapon,target) in enumerate(zip(combo,targets)):
             if checks.actor(state,target)["status"]=="dead":continue
             budget["attacks"]=1

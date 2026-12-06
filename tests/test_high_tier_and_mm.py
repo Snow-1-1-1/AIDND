@@ -377,3 +377,19 @@ class ManualCoverage(unittest.TestCase):
                 elif kind=="friendly":self.assertIn(expected,rules.conditions.all_names(hero))
                 else:self.assertLess(unit["hp"],150)
                 self.assertEqual(hero["resources"]["本次赐福"]["remaining"],0)
+
+    def test_default_multiattack_executes_for_every_printed_species(self):
+        from unittest.mock import patch
+        text=library._files()["monster"].read_text(encoding="utf8")
+        names=set(re.findall(r"^>## ([^\n]+)",text,re.M))
+        tested=0
+        for name in sorted(names):
+            record=library.monster(name)
+            if not record or "多重攻击" not in record.get("stat_traits",{}):continue
+            with self.subTest(monster=name):
+                state=self.arena(name)
+                with patch("engine.checks.dice",return_value=3):
+                    rules.apply(state,[{"op":"monster_action","actor":"m","target":"hero","name":"多重攻击"}])
+                self.assertEqual(state["combat"]["budgets"]["m"]["action"],0)
+                tested+=1
+        self.assertEqual(tested,216)
