@@ -82,7 +82,7 @@ def resolve_save_action(state,key,name,body,op,out,*,reach=None):
             pos[t]=nearest(center,{p for k,p in pos.items() if k!=t})
         if "解离" in text and c["hp"]==0:
             c.update(status="dead",disintegrated=True,died_at=state["minutes"])
-        if "移动" in text and ("念力" in text or "心灵遥控" in name or "念动" in name):
+        if "移动" in text and ("念力" in text or "心灵遥控" in name or "念力" in name):
             move=re.search(r"移动(?:至多|最多)?(\d+)尺",text)
             if move:
                 feet=checks.integer(op.get("feet",0),-int(move[1]),int(move[1]),"射线位移尺数")
@@ -166,11 +166,19 @@ def release_swallowed(state,owner,out):
 def antimagic(state,target):
     positions=state.get("combat",{}).get("positions",{})
     if target not in positions:return False
+    return suppressed_point(state,positions[target],target)
+
+
+def suppressed_point(state,point,subject=None):
+    from engine import rules_exploration_magic as space
+    positions=state.get("combat",{}).get("positions",{})
     for key,card in rules_effects.all_units(state).items():
+        if key in positions and any(f.get("source")=="反魔法力场" and space.separation(point,positions[key])<=f.get("aura_radius",10) for f in card.get("effects",[])):return True
         cone=card.get("antimagic_cone",{})
         if not cone or key not in positions or card["status"]!="alive":continue
-        delta=(positions[target]-positions[key])*cone["direction"]
-        if key!=target and 0<=delta<=cone["reach"]:return True
+        xyz=space.coords(point)
+        delta=(xyz[0]-positions[key])*cone["direction"]
+        if key!=subject and 0<=delta<=cone["reach"] and (xyz[1]**2+xyz[2]**2)**0.5<=delta/2:return True
     return False
 
 
@@ -250,7 +258,7 @@ def legendary_end(state,previous,out,choices):
             body=entry["text"];reach=re.search(r"(\d+)(?:英)?尺",body)
             if reach and attacks.distance(state,key,target)>int(reach[1]):continue
             if name in c.get("random_actions",{}):
-                resolve_random(state,key,name,{"target":target},out,count=1)
+                resolve_random(state,key,name,{**choice,"target":target},out,count=1)
             elif "不利" in body or "劣势" in body:
                 if any(f.get("name")==name for f in checks.actor(state,target).get("effects",[])):continue
                 checks.actor(state,target).setdefault("effects",[]).append({"name":name,"legendary_disadvantage":True,"until":state["minutes"]+.2,"turn_limit":[target,"end"]})
@@ -281,6 +289,40 @@ def resolve_random(state,key,name,op,out,*,count=None):
     if count is None:
         quantity=re.search(r"([一两二三四五六七八九1-9])束",body)
         count=NUM.get(quantity[1],0) or int(quantity[1]) if quantity else 1
+    if op.get("object"):
+        from engine import rules_mage_hand as hand, rules_exploration_magic as space
+        row,point,place=hand.physical(state,key,op["object"],None,{})
+        checks.require(space.separation(state["combat"]["positions"][key],point)<=reach,"物件超出射程")
+        for _ in range(count):
+            entry=entries.pop(checks.dice(len(entries))-1)
+            out.append(f"{unit['name']}随机选中{entry['index']}号{entry['name']}。")
+            if suppressed_point(state,point) or antimagic(state,key):
+                out.append("射线被反魔法区域压制。")
+                continue
+            if "物件" not in entry["text"] or "磅" not in entry["text"]:
+                out.append("该射线没有适用于此物件的结算。")
+                continue
+            cap=int(re.search(r"(\d+)磅",entry["text"])[1])
+            checks.require(not row.get("holder") and not row.get("worn") and hand.weight(row)<=cap,"物件须未穿戴、未携带且符合重量限制")
+            mode=op.get("mode","move")
+            if mode=="move":
+                offset=checks.integer(op.get("feet"),-30,30,"射线位移尺数")
+                checks.require(place=="ground" and row.get("quantity",1)==1,"只能整体移动一件独立可移动实物")
+                pos=row["position"]
+                row["position"]=pos+offset if isinstance(pos,(int,float)) else [pos[0]+offset,*pos[1:]]
+                if obj:=state.get("light_objects",{}).get(row.get("light_object")):obj["point"]=row["position"]
+            elif mode in {"open","close"}:
+                checks.require(hand.DOOR.search(row["item"]) or hand.CONTAINER.search(row["item"]) or row.get("container"),"该物件不是门或容器")
+                checks.require(row.get("locked") is False or row.get("opened") is True,"门或容器须确认未上锁")
+                row["opened"]=mode=="open"
+                if obj:=state.get("light_objects",{}).get(row.get("light_object")):obj.setdefault("minor_facts",{})["open"]=row["opened"]
+            elif mode=="manipulate":
+                gesture=checks.string(op.get("gesture"),"gesture",40)
+                checks.require(gesture in row.get("gestures",[]),"请选择该实物记录的普通操作")
+                row["last_hand_gesture"]={"gesture":gesture,"minute":state["minutes"],"actor":key}
+            else:raise ValueError("mode须为move/open/close/manipulate")
+            out.append(row["item"]+"受到念力操控。")
+        return
     targets=op.get("targets") or [op.get("target")]
     checks.require(1<=len(targets)<=count and all(t in state["combat"]["positions"] and t!=key and attacks.distance(state,key,t)<=reach and rules_conditions.sees_unit(state,key,t,attacks.distance(state,key,t)) for t in targets),"射线目标须可见且在范围内")
     for i in range(count):

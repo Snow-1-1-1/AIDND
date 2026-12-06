@@ -309,3 +309,16 @@ class ManualCoverage(unittest.TestCase):
             rules_statblocks.resolve_save_action(state,"m",rays[8]["name"],rays[8]["text"],
                                                 {"target":"hero"},[],reach=120)
             self.assertTrue(state["party"]["hero"]["disintegrated"])
+
+    def test_ray_moves_unattended_300_pound_object(self):
+        from engine import rules_statblocks
+        from unittest.mock import patch
+        state=self.arena("眼魔")
+        state["ground_items"]=[{"item":"铁箱","quantity":1,"weight_lb":300,"position":5,"location":state.get("scene_location","")}]
+        with patch("engine.checks.dice",return_value=6):
+            rules_statblocks.resolve_random(state,"m","眼波射线",{"object":"铁箱","feet":30},[],count=1)
+        self.assertEqual(state["ground_items"][0]["position"],35)
+        state["ground_items"][0]["weight_lb"]=301
+        with patch("engine.checks.dice",return_value=6), self.assertRaisesRegex(ValueError,"重量"):
+            rules_statblocks.resolve_random(state,"m","眼波射线",{"object":"铁箱","feet":1},[],count=1)
+        self.assertEqual(state["ground_items"][0]["position"],35)
