@@ -1,8 +1,11 @@
 ﻿param([ValidateRange(1,65535)][int]$Port = 8766, [switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-$latestSource = Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.py' -File |
-    Where-Object { $_.Name -notmatch '^(test_|bench_|audit_|report_|book_audit)' } |
+$runtimeFiles = @(Get-Item -LiteralPath "$PSScriptRoot/app.py")
+foreach ($package in 'books','engine','dm','adventures') {
+    $runtimeFiles += Get-ChildItem -LiteralPath "$PSScriptRoot/$package" -Recurse -Filter '*.py' -File
+}
+$latestSource = $runtimeFiles |
     Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
 $latestMs = ([DateTimeOffset]$latestSource.LastWriteTimeUtc).ToUnixTimeMilliseconds()
 $ports = if ($PSBoundParameters.ContainsKey('Port')) { @($Port) } else { 8766..8799 }
@@ -59,7 +62,7 @@ if ($LASTEXITCODE) {
     if ($LASTEXITCODE) { throw '依赖安装失败，请检查 Python 的网络连接。' }
 }
 Write-Host "正在读取本地资料，跑团桌地址为 $url"
-& $runtime -X utf8 -c "import library;library.prepare()"
+& $runtime -X utf8 -c "from books import library;library.prepare()"
 if ($LASTEXITCODE) { throw '资料未能建立索引，请检查上面的提示。' }
 if (!$NoBrowser) {
     $job = Start-Job -ArgumentList $url -ScriptBlock {

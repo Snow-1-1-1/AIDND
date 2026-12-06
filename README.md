@@ -184,5 +184,5 @@
 - 正式存档位于 `.aidm/campaign.sqlite3`。退出服务后复制这个文件，可备份角色、聊天、世界秘密和未完成回合。秘密属于主持资料，直接查看存档会剧透。
 - 回复中断后在网页点击「继续此回合」。已记录的骰值和结算会复用。撤回按钮仅在可以撤回的阶段出现。
 - 浏览器连接本机。角色卡、可直接核对的法术字段和专长门槛在本机回答。需要在线主持或解释时，服务端从 `MODEX_REVIEWER_API_KEY`、`MODEX_REVIEWER_BASE_URL` 和 `MODEX_REVIEWER_MODEL_ID` 读取配置，并向 DeepSeek 发送当前输入、相关上下文和检索到的片段。耗时较长的回合会显示处理进度和已经报告的 token 用量。
-- 首次准备环境需要 Python 3.11、Poppler 的 `pdftotext` 和目录中的四份源书。索引由启动器生成。开发环境可用 `.venv\Scripts\python -m unittest discover -v` 运行测试；设置 `AIDM_SAVE` 可在独立存档试玩。
+- 首次准备环境需要 Python 3.11、Poppler 的 `pdftotext` 和目录中的四份源书。索引由启动器生成。开发环境可用 `.venv\Scripts\python -m unittest discover -s tests -t . -v` 运行测试；设置 `AIDM_SAVE` 可在独立存档试玩。
 

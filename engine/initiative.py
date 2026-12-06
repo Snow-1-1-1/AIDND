@@ -1,0 +1,307 @@
+from adventures import hooks as adventure_hooks
+from engine import rules_alarm as alarm
+from engine import rules_barbarian_attack as barbarian_attacks
+from engine import barbarian_instinct
+from engine import rules_bardic as bardic
+from engine import rules_beasts as beasts
+from engine import item_actions as book_actions
+from engine import rules_build as build
+from engine import rules_conditions as conditions
+from engine import rules_help as cooperation
+from engine import rules_dmg_options as dmg_options
+from engine import rules_effects as effects
+from engine import rules_exploration_magic as exploration_magic
+from engine import rules_familiar as familiars
+from engine import rules_feat_support as feat_support
+from engine import rules_gnomes as gnomes
+from engine import rules_goodberry as goodberry
+from engine import rules_hex as hexes
+from engine import rules_images as images
+from books.adventure_registry import is_lost
+from engine import rules_long_cast as long_cast
+from engine import rules_mage_hand as mage_hand
+from engine import rules_message as message_spell
+from engine import rules_minor_magic as minor_magic
+from engine import rules_mobility as mobility
+from engine import rules_precision as precision
+from engine import rules_rage as rage
+from engine import rules_supplies
+from engine import rules_silence as silence
+from engine import rules_stabilizing as stabilization
+from engine import rules_statblocks as statblocks
+from engine import rules_tactical_cantrips as tactical_cantrips
+from engine import rules_vigor as vigor
+from engine import rules_web as web
+from engine import blade_wall
+from engine import characters
+from engine import checks
+from engine import damage
+
+
+def turn_budget(state,key):
+    combat=state["combat"]
+    if not combat.get("active"): return None
+    checks.require(key in combat["budgets"],"该单位未参战")
+    return combat["budgets"][key]
+
+
+def spend(state,key,kind):
+    unit=checks.actor(state,key)
+    if kind=="reaction":checks.require(not any(f.get("no_reaction") for f in unit.get("effects",[])),"当前效果禁止反应")
+    if kind=="reaction":checks.require("驱散" not in effects.effect_names(unit),"受驱散时无法使用反应")
+    if kind=="reaction":checks.require("电爪" not in effects.effect_names(unit),"电爪使其本回合无法执行反应")
+    checks.require(unit["status"]=="alive" and not effects.effect_names(unit)&(effects.INCAPACITATED|{"加速倦怠"}),"失能或加速倦怠时不能主动行动")
+    budget=turn_budget(state,key)
+    if budget is None: return
+    checks.require(key not in state["combat"].get("surprised",[]),"受突袭者首回合结束前不能执行动作、附赠动作或反应")
+    checks.require(kind in {"action","bonus","reaction","haste"},"行动类型无效")
+    combat=state["combat"]
+    checks.require(kind=="reaction" or beasts.on_turn(state,key),"还未轮到该角色")
+    checks.require(budget.get(kind,0)>0,"本回合该类行动已用")
+    budget[kind]-=1
+
+
+def budget_for(card):
+    return {"action":1,"bonus":1,"reaction":1,"feet":effects.speed(card),"distance_moved":0,"attacks":0,"haste":int("加速术" in effects.effect_names(card))}
+
+
+def clock(state,minutes,out=None):
+    finish=round(state["minutes"]+minutes,2)
+    if out is None:out=[]
+    if minutes>0.1:
+        # Apply Aid's HP loss at its actual expiry, before later recovery from
+        # zero HP or the end of a long rest passed by a single clock advance.
+        limits={e["until"] for card in effects.all_units(state).values() for e in card.get("effects",[])
+                if "aid_amount" in e and state["minutes"]<e["until"]<finish}
+        for limit in sorted(limits):
+            stabilization.time_until(state,limit,out)
+    stabilization.time_until(state,finish,out)
+
+
+def _clock_step(state,minutes,out):
+    if minutes>0:long_cast.out_of_combat_time(state)
+    for c in effects.all_units(state).values():conditions.sync_ailments(c,state["minutes"])
+    start=state["minutes"]
+    state["minutes"]=round(start+minutes,2)
+    book_actions.service_attunement(state)
+    book_actions.recharge_items(state,start,out)
+    alarm.service(state)
+    gnomes.service(state)
+    familiars.tick(state)
+    rage.service(state,[])
+    effects.tick(state)
+    for card in effects.all_units(state).values():
+        if (card["status"]=="stable" and card.get("wakes_at",float("inf"))<=state["minutes"]
+                and "冻寒之触" not in effects.effect_names(card)):
+            damage.heal(card,1,out)
+    goodberry.service(state)
+    vigor.outside_rounds(state)
+    web.service(state,[])
+    silence.service(state)
+    minor_magic.service(state)
+    mage_hand.service(state,[])
+    exploration_magic.service(state,[])
+    images.service(state)
+    book_actions.expire_bindings(state)
+    rules_supplies.service(state,[])
+
+
+def end_attunement_on_death(card):
+    if card.get("attuned"):
+        card["attuned"].clear()
+        if "hands" in card:characters.recalc_ac(card)
+
+
+def death_roll(state,key,out):
+    unit=checks.actor(state,key)
+    checks.require(unit["status"]=="dying","只有濒死角色进行死亡豁免")
+    soul=build.diamond_soul(unit)
+    passed,face=checks.d20(state,out,unit["name"]+" 死亡豁免"+("（金刚魂）" if soul else ""),(checks.proficiency(unit) if soul else 0)+checks.aura_bonus(state,key),10,actor_key=key,save_ability="death")
+    unit["death_due"]=round(state["minutes"]+.1,2)
+    if face==20:
+        healing=[]
+        damage.heal(unit,1,healing)
+        outcome="死亡豁免掷出自然 20，尝试恢复 1 点生命值。"+"".join(healing)
+    else:
+        if passed: unit["death_success"]+=1
+        else: unit["death_fail"]+=2 if face==1 else 1
+        outcome=f"累计成功 {unit['death_success']} 次，失败 {unit['death_fail']} 次。"
+        if face==1:outcome="死亡豁免掷出自然 1，计为两次失败。"+outcome
+        if unit["death_success"]>=3:
+            stabilization.mark_stable(state,unit)
+            outcome+=stabilization.receipt(unit)
+        elif unit["death_fail"]>=3:
+            unit.update(status="dead",died_at=state["minutes"])
+            end_attunement_on_death(unit)
+            unit.pop("death_due",None)
+            outcome+=f"{unit['name']}死亡。"
+    roll=state["rolls"][-1]
+    roll["text"]+="。"+outcome
+    out[-1]=roll["text"]
+
+
+def next_turn(state,out,legendary_choices=None):
+    c=state["combat"]; checks.require(c.get("active"),"当前未进入战斗")
+    order=c["order"]
+    for _ in order:
+        previous=order[c["index"]]
+        gnomes.toy_step(state,previous,out)
+        rage.turn_end(state,previous,out)
+        minor_magic.turn_end(state,previous)
+        long_cast.end_turn(state,previous,out)
+        pet_owner=beasts.owner_of(state,previous)
+        beasts.end_turn(state,pet_owner or previous,out)
+        for fx in list(checks.actor(state,previous).get("effects",[])):
+            if retry:=fx.get("monster_repeat_save"):
+                stat,dc=retry
+                if checks.d20(state,out,"回合末再次豁免",checks.save_bonus(state,previous,stat),dc,actor_key=previous,save_ability=stat)[0]:
+                    effects.remove(state,previous,lambda e:e is fx)
+        if not pet_owner:effects.before_turn_end(state,previous,out)
+        if previous in c.get("surprised",[]):
+            c["surprised"].remove(previous);c["budgets"][previous]["reaction"]=1
+        statblocks.boundary(state,previous,"end",out)
+        statblocks.legendary_end(state,previous,out,legendary_choices or {})
+        while True:
+            c["index"]=(c["index"]+1)%len(order)
+            if c["index"]==0:
+                c["round"]+=1; clock(state,0.1)
+            if c.get("mount_turn_used",{}).pop(order[c["index"]],None)!=c["round"]:break
+        key=order[c["index"]]; card=checks.actor(state,key)
+        if card.get("banished"):continue
+        statblocks.boundary(state,key,"start",out)
+        barbarian_attacks.begin_turn(state,key)
+        rage.turn_start(state,key,out)
+        message_spell.turn(state,key)
+        if is_lost(state) and c.get("cragmaw_bridge"):
+
+            adventure_hooks.for_campaign(state).adventure_bridge.tick(state,out,initiative=key)
+            if not c.get("active"):return
+        cooperation.begin_turn(state,key)
+        familiars.tick(state,key)
+        if familiars.own(state,key):card.pop("beast_help",None);card.pop("dodging",None)
+        pet_owner=beasts.owner_of(state,key)
+        beasts.begin_turn(state,pet_owner or key)
+        hexes.turn(state)
+        web.turn_start(state,key,out)
+        blade_wall.blade_wall_trigger(state,key,out)
+        if pet_owner:continue
+        effects.before_turn_start(state,key)
+        damage.survivor_start(card,out)
+        long_cast.start_turn(state,key,out)
+        vigor.turn_start(state,key)
+        dmg_options.dread_start(state,key,out)
+        if card["status"]=="dying": death_roll(state,key,out)
+        if card["status"]=="alive":
+            for name in list(card.get("spent_actions",[])):
+                spec=card["charged_actions"][name]
+                face=checks.dice(6)
+                checks.record(state,out,f"{name}充能：d6 [{face}]",[face])
+                if spec["low"]<=face<=spec["high"]:card["spent_actions"].remove(name)
+            c["budgets"][key]=budget_for(card)
+            web.mark_turn_budget(state,key)
+            if key in c.get("surprised",[]):c["budgets"][key].update(action=0,bonus=0,reaction=0,feet=0,haste=0)
+            out.append(f"第 {c['round']} 轮，轮到{card['name']}。")
+            if key=="hero" and barbarian_instinct.can_open(state,key):out.append(barbarian_instinct.CHOICE)
+            return
+    c["active"]=False
+
+
+def start_combat(state,op,out):
+    ids=checks.names(op.get("actors"),"参战者")
+    ids=list(ids)
+    for uid,pet in familiars.units(state).items():
+        pet.pop("orders",None)
+        if pet["owner"] in ids and uid not in ids and pet["presence"]=="present" and pet.get("location")==state.get("scene_location","") and familiars.point(state,uid) is not None:ids.append(uid)
+    for key in ids[:]:
+        if owner:=beasts.owner_of(state,key):
+            if owner in ids:ids.remove(key)
+    controlled_mounts={}
+    for key in ids[:]:
+        rider=checks.actor(state,key);mount=feat_support.active_mount(state,rider)
+        if mount:
+            controlled_mounts[rider["mounted_on"]]=key
+            if rider["mounted_on"] not in ids:ids.append(rider["mounted_on"])
+    checks.require(not state["combat"].get("active"),"战斗已开始")
+    checks.require(any(k in state["party"] for k in ids) and any(k in state["enemies"] and not checks.actor(state,k).get("allied_mount") for k in ids),"须有敌我双方")
+    pos=op.get("positions",{})
+    checks.require(isinstance(pos,dict),"positions 应为对象")
+    order=[]
+    for key in ids:
+        unit=checks.actor(state,key); checks.require(unit["status"]=="alive","参战者已失能")
+        if key in controlled_mounts:continue
+        initiative_key=beasts.owner_of(state,key) or key
+        card=checks.actor(state,initiative_key)
+        feral=barbarian_instinct.level(card)>=7
+        adv,extra=effects.roll_adjustments(state,initiative_key,None,False,None,int(feral),False,"dex",False,op)
+        faces=[checks.dice(20) for _ in range(1+int(bool(adv)))]
+        value=min(faces) if adv<0 else max(faces)
+        from engine.knowledge_domain import check_bonus
+        training=check_bonus(card,"dex",None,None,False)
+        bonus=checks.mod(card,"dex")+training+5*int("警觉" in card.get("feats",[]))+sum(v for _,v in extra)
+        label="（野性直觉）" if feral else ""
+        if conditions.fatigue(card)>=1:
+            label+="（力竭使先攻检定具有劣势"+("，与优势抵消" if adv==0 else "")+"）"
+        if "警觉" in card.get("feats",[]):label+="（警觉 +5）"
+        if mobility.champion(card):label+=f"（含运动健将 +{training}）"
+        companion=unit.get("beast_companion")
+        if unit.get("mounted_on") in controlled_mounts:
+            label+=f"（坐骑{checks.actor(state,unit['mounted_on'])['name']}共用骑手先攻）"
+        if companion and companion["status"]=="alive":
+            label+=f"（{companion['name']}随行，共用此次先攻）"
+        checks.record(state,out,f"{unit['name']} 先攻：{faces} {bonus:+} = {value+bonus}{label}",faces,total=value+bonus,advantage=adv,
+               **({"instinct_ref":barbarian_instinct.FERAL} if feral else {}))
+        precision.initiative(unit,out)
+        for job,resource,amount,feature,source,field in (
+                ("吟游诗人","诗人激励",1,"先发激励",bardic.SUPERIOR_SOURCE,"superior_inspiration_source"),
+                ("武僧","气",4,"超凡入圣","phb:r79-879","perfect_self_source")):
+            pool=unit.get("resources",{}).get(resource)
+            if unit.get("class_levels",{}).get(job,0)>=20 and pool and pool["remaining"]==0:
+                pool["remaining"]=amount
+                state["rolls"][-1][field]=source
+                out.append(f"{unit['name']}的{feature}恢复 {amount} {'点' if resource=='气' else '次'}{resource}。")
+        order.append((value+bonus,card["abilities"]["dex"],key))
+    initiatives={k:total for total,_,k in order}
+    order=[v[2] for v in sorted(order,reverse=True)]
+    for mount,rider in controlled_mounts.items():
+        initiatives[mount]=initiatives[rider]
+        order.insert(order.index(rider)+1,mount)
+    scene_positions=state.get("scene_positions",{}).get(state.get("scene_location",""),{})
+    positions={}
+    for key in ids:
+        point=pos.get(key,scene_positions.get(key,0 if key in state["party"] else 5))
+        if isinstance(point,(list,tuple)):
+            point=exploration_magic.location_point(point)
+            checks.require(not isinstance(point,list),f"{checks.actor(state,key)['name']}偏离当前战线，请依据现场明确开战位置（沿战线的尺数）。")
+        positions[key]=checks.integer(point,-10000,10000,"位置")
+    state["combat"]={"active":True,"round":1,"actors":ids,"order":order,"index":0,
+          "positions":positions,
+          "budgets":{k:budget_for(checks.actor(state,k)) for k in ids}}
+    beasts.attach(state,pos)
+    for key,pet in beasts.units(state).items():
+        if key in state["combat"]["actors"] and pet["owner"] in initiatives:
+            initiatives[key]=initiatives[pet["owner"]]
+    state["combat"]["initiative_totals"]=initiatives
+    surprised=op.get("surprised",[])
+    positions=state["combat"]["positions"]
+    for mount,rider in controlled_mounts.items():
+        if rider in pos and mount in pos:
+            checks.require(positions[rider]==positions[mount],"骑乘中的骑手与坐骑应在同一位置")
+        use_mount=rider not in pos and (mount in pos or rider not in scene_positions and mount in scene_positions)
+        positions[mount]=positions[rider]=positions[mount if use_mount else rider]
+    checks.require(isinstance(surprised,list) and all(k in ids for k in surprised),"突袭对象须为本次参战生物")
+    for k in dict.fromkeys(surprised):
+        card=checks.actor(state,k)
+        if "警觉" in card.get("feats",[]) and "昏迷" not in effects.effect_names(card):
+            out.append(f"{card['name']}因警觉而免于突袭。");continue
+        state["combat"].setdefault("surprised",[]).append(k)
+        state["combat"]["budgets"][k].update(action=0,bonus=0,reaction=0,feet=0,haste=0)
+    out.append(f"轮到{checks.actor(state,order[0])['name']}。")
+    if order[0]=="hero" and barbarian_instinct.can_open(state,order[0]):out.append(barbarian_instinct.CHOICE)
+    familiars.tick(state,order[0])
+    hexes.turn(state)
+    web.turn_start(state,order[0],out)
+    blade_wall.blade_wall_trigger(state,order[0],out)
+    tactical_cantrips.start_turn(state,order[0])
+    damage.survivor_start(checks.actor(state,order[0]),out)
+    if not beasts.owner_of(state,order[0]):vigor.turn_start(state,order[0])
+    if beasts.owner_of(state,order[0]):next_turn(state,out)
