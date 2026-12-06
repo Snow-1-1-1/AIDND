@@ -121,3 +121,16 @@ dialog::backdrop{background:#14271f77}
 #lobby article{padding:1rem 0;border-bottom:1px solid #d4ceba}#lobby h2,#lobby h3{margin:.4rem 0}#lobby small{display:block;color:#536450}
 #lobby button,#switch-table{border:1px solid #929b83;border-radius:.35rem;background:#ecefe3;color:#233829;padding:.45rem .8rem;cursor:pointer}
 #lobby button{margin:.55rem .4rem 0 0}#lobby[data-working] button{opacity:.6;pointer-events:none}
+#tactics{flex:none;min-width:0;border-block:1px solid #c4b797;background:#f3eddb;color:var(--ink);margin-bottom:5px}
+#tactics summary{cursor:pointer;padding:5px 10px;color:var(--green);font:600 14px var(--serif)}
+.tactical-body{max-height:min(28dvh,250px);overflow:auto;overscroll-behavior:contain;padding:0 8px 4px}
+#tactics ol{display:flex;gap:5px;overflow-x:auto;list-style:none;padding:3px;margin:0}
+#tactics li{flex:none;border:1px solid #aab1a0;border-inline-start:3px solid #315a48;border-radius:4px;padding:3px 7px;font-size:11px}
+#tactics li.foe{border-inline-start-color:#854636}
+#tactics li strong{display:block;font-size:13px}
+#tactics li[aria-current]{outline:2px solid #b39564}
+#tactics li.out{color:#6d685f;border-style:dashed}
+.turn-budget{margin:3px 0;font-size:12px;color:var(--green)}
+.battle-map{overflow-x:auto;max-width:100%;background:linear-gradient(105deg,#f4efdf,#ece3cd 70%,#f2ecd9)}
+.battle-map svg{display:block;font:12px var(--sans);color:var(--ink)}
+@media(max-height:570px){.tactical-body{max-height:18dvh}}

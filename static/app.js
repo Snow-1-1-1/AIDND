@@ -390,10 +390,11 @@ function accept(snapshot, animateId = null) {
   $("#location").textContent = game.location || "冒险桌";
   $("#game-time").textContent = dayTime(game.minutes);
   const combat = game.combat || {};
+  renderTactics(combat,game.id);
   const combatBadge = $("#combat-badge");
   combatBadge.hidden = !combat.round;
   if (combat.round) {
-    const actor = game.party?.[combat.active]?.name || (combat.active==="mount" ? "友方坐骑" : combat.active ? "对手" : "");
+    const actor = combat.units?.find(u=>u.slot===combat.active_slot)?.name;
     combatBadge.textContent = "战斗 · 第 " + combat.round + " 轮" + (actor ? " · " + actor + "行动" : "");
   }
   renderMessages(true, animateId);

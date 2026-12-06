@@ -429,8 +429,63 @@ def public_combat(state):
     combat = state.get("combat") or {}
     if not combat.get("active"):
         return {}
-    key = combat["order"][combat["index"]]
-    return {"round":combat["round"], "active":key if key in state["party"] else "mount" if state["enemies"].get(key,{}).get("allied_mount") else "opponent"}
+    order=combat["order"]
+    current=order[combat["index"]]
+    party=state["party"]
+    familiars=rules.familiars.units(state)
+    beasts=rules.beasts.units(state)
+    positions=combat.get("positions",{})
+    rows=[]
+    sounds=set()
+    active=None
+    # Beast companions act on their owner's initiative without their own slot.
+    lineup=[]
+    for key in order:
+        lineup.append(key)
+        lineup.extend(p for p,beast in beasts.items() if p in combat.get("actors",[]) and
+                      p not in order and beast.get("owner")==key)
+    for key in lineup:
+        card=rules.actor(state,key)
+        ally=key in party or key in familiars or key in beasts or bool(card.get("allied_mount"))
+        point=positions.get(key)
+        distance=rules.distance(state,"hero",key) if "hero" in positions and point is not None else None
+        if not ally:
+            if "hero" not in party or distance is None:
+                continue
+            if (rules.hiding.hidden_from(state,key,"hero") or
+                    not rules.conditions.sees_unit(state,"hero",key,distance)):
+                if rules.hiding.hears_position(state,"hero",key):
+                    sounds.add(point)
+                continue
+        hp=card["hp"]
+        maximum=card["max_hp"]
+        out=hp<=0 or card.get("status") in {"escaped","dead"}
+        wound="倒地/出局" if out else "未受伤" if hp>=maximum else "重伤" if hp*2<=maximum else "轻伤"
+        role=(key if key in party else "familiar" if key in familiars
+              else "beast" if key in beasts else "mount" if ally else "opponent")
+        slot=role if role in ("hero","companion") else f"unit-{len(rows)+1}"
+        row={"slot":slot,"role":role,"ally":ally,"name":card["name"],"position":point,
+             "distance":distance,"wound":wound,"out":out,"surprised":key in combat.get("surprised",[]),
+             "conditions":sorted(rules.conditions.all_names(card)&(set(rules.conditions.PAGES)|{"驱散"}))}
+        if ally:
+            row.update(hp=hp,max_hp=maximum,temp_hp=card.get("temp_hp",0))
+            if "飞行术" in rules.conditions.all_names(card):row["conditions"].append("飞行术")
+            if card.get("dragon_wings"):row["conditions"].append("龙翼展开")
+        if isinstance(point,(list,tuple)):
+            xyz=rules.exploration_magic.coords(point)
+            row.update(position=xyz[0],height=xyz[2])
+        rows.append(row)
+        if key==current:active=slot
+    # Only count the hero's own initiative rolls to identify successive encounters.
+    prefix=party.get("hero",{}).get("name","")+" 先攻："
+    encounter=sum(r.get("text","").startswith(prefix) for r in state.get("rolls",[]))
+    view={"round":combat["round"],"encounter":encounter,"units":rows,"sounds":sorted(sounds),
+          "active_slot":active,"active":current if current in party else
+          "mount" if state["enemies"].get(current,{}).get("allied_mount") else "opponent" if active else None}
+    if current in party:
+        budget=combat.get("budgets",{}).get(current,{})
+        view["budget"]={k:budget[k] for k in ("action","bonus","reaction","feet","haste","attacks") if k in budget}
+    return view
 
 
 def npc_step(ctx, ck, recent=()):

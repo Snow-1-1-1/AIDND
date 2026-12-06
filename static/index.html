@@ -13,6 +13,7 @@
   <script defer src="/static/sheet.js"></script>
   <script defer src="/static/spells.js"></script>
   <script defer src="/static/journal.js"></script>
+  <script defer src="/static/tactical.js"></script>
   <script defer src="/static/app.js"></script>
   <script defer src="/static/lobby.js"></script>
 </head>
@@ -47,6 +48,13 @@
     <div class="desk">
       <section class="conversation" aria-labelledby="chat-title">
         <div class="section-head"><h2 id="chat-title">跑团对话</h2><span id="combat-badge" hidden></span><span class="thin-rule"></span><i class="head-icon" data-icon="feather"></i></div>
+        <div id="tactics" hidden>
+          <details><summary>战斗态势 · 先攻与方位</summary>
+            <div class="tactical-body"><ol aria-label="先攻顺位"></ol><p class="turn-budget"></p>
+              <div class="battle-map" tabindex="0" aria-label="战术尺图"></div>
+            </div>
+          </details>
+        </div>
         <div id="transcript" role="log" aria-label="跑团对话记录" tabindex="0"></div>
         <div id="notice" role="status" hidden></div>
         <form id="compose">
