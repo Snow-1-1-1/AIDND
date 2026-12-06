@@ -14,6 +14,10 @@ BUILTINS={
 }
 
 
+def is_lost(record):
+    return record.get("campaign_id",LOST)==LOST
+
+
 def registry(root):
     paths={p.name:p for folder in (root,root/"adventures") if folder.is_dir()
            for p in folder.iterdir() if p.is_file() and p.suffix.lower() in (".md",".pdf")}

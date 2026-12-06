@@ -103,6 +103,7 @@ function addButton(container, label, handler, secondary = false) {
   container.append(button);
 }
 function controls() {
+  $("#switch-table").disabled=busy;
   const pending = readPending();
   $("#input").disabled = !game || busy || !!pending;
   $("#send").disabled = $("#input").disabled || !$("#input").value.trim();

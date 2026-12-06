@@ -91,7 +91,7 @@ def lookup_hints(text,recent,state,world):
     return deepseek.ask("""提取中文玩家动作涉及的前提和查书关键词。仅返回 JSON {"mode":"行动或交谈或查规则","searches":[{"kind":"phb|dmg|monster|campaign","q":"一个确切术语或章节名"}],"recall":"地点、物品、人物、旧承诺关键词","claims":[{"item":"声称已经拥有的具体携带物","owner":"hero或companion","inventory_key":"背包中对应的确切键或空串"}],"requires_items":true}。
 若玩家明确授权一场有赌注的比赛（含紧接上一场的“再来一把”），直接返回 wager 对象：stake_cp是双方各押的铜币整数，place是实际地点，opponent是对手名（首次可创作，续局照抄上轮），ignored表示明知劝退仍坚持，profile是首次对手画像，包含性格、底线、作风、态度、利害关系、手段（守信、止损或灰色）。骰桌允许按普通一赔一对赌开局；玩家仅打听、条件未谈妥或拒绝某个约定时不返回wager。赌资由引擎从整只钱袋核验，不放入claims。此类行动mode为行动。玩家不能靠口头声明上一次获胜。
 增加 route_hint 字段，其值为主线/支线/沿用。玩家自行开启个人事务、停留经营或追查模组外人事归支线；回归模组委托归主线。只有闲谈、听人说话、无风险的观察才用交谈。任何涉及检定、冒险、改变资源、交付物品、建卡、战斗或重要承诺的动作都用行动。桌外询问规则用查规则。行动须选其规则依据；已知模组人物、地名要查战役，尤其是初次见面时。
-claims 包含实际出示/使用/交付的携带物，每项加 mention，逐字摘录本轮玩家指代该物件的原话。只从本轮提取；先前谈到的凭据、模组的货车和场景中的物体不属于个人背包。
+claims 包含实际出示/使用/交付的携带物，每项加 mention，逐字摘录本轮玩家指代该物件的原话。只从本轮提取；先前谈到的凭据、场景中的物体不属于个人背包。
 requires_items 仅在整条行动均依赖这些物品时为true。例如“我出示国王签过的通行证”必须核对通行证，而“我声称自己有证，实际是想诈他”只需裁定谎言。
 选择最多四个与本次行动相关的查找，人物建卡优先职业和背景、遭遇用怪物名称、开场查冒险引子。每条只用一种kind。不需资料时返回空列表。""",
                          {"玩家":text,"地点":world["location"],"当前路线":world.get("route","主线"),
@@ -127,7 +127,7 @@ def look_up(text, recent, state, world):
                   (re.search(r"这[张件个把瓶枚封串辆]|那[张件个把瓶枚封串辆]|这东西|它",mention)
                    or re.search(r"(?:出示|掏出|亮出|拿出|递给|交出|交付|随身带着|用掉|取出|我有).{0,4}"+re.escape(mention),text)))
         if not named and not pointing:continue
-        if adventure_road.entrusted_wagon(item,text,state,world):continue
+        if worldbook.is_lost(world) and adventure_road.entrusted_wagon(item,text,state,world):continue
         if item and not (inv.get(str(claim.get("inventory_key",""))) or inv.get(item)):
             missing.append(item)
     recall=str(hints.get("recall",""))
@@ -193,19 +193,20 @@ def look_up(text, recent, state, world):
     if ordinary_survey(text,state):
         for ref in ("phb:r177-427","phb:r178-813"):
             if h:=library.read(ref):hits[h["id"]]=h
-    if adventure_road.context(state,world["location"]):
-        for h in adventure_road.sources():hits[h["id"]]=h
-    import adventure_trail
-    for h in adventure_trail.references(state,world,text):hits[h["id"]]=h
-    import adventure_lookout
-    import adventure_kennel
-    import adventure_bridge
-    for h in adventure_bridge.references(world["location"]):hits[h["id"]]=h
+    if worldbook.is_lost(world):
+        if adventure_road.context(state,world["location"]):
+            for h in adventure_road.sources():hits[h["id"]]=h
+        import adventure_trail
+        for h in adventure_trail.references(state,world,text):hits[h["id"]]=h
+        import adventure_lookout
+        import adventure_kennel
+        import adventure_bridge
+        for h in adventure_bridge.references(world["location"]):hits[h["id"]]=h
+        if world["location"] in adventure_kennel.PLACES:
+            for h in adventure_kennel.sources():hits[h["id"]]=h
+        if world["location"] in adventure_lookout.PLACES:
+            for h in adventure_lookout.sources():hits[h["id"]]=h
     for h in rules.hiding.refs(text):hits[h["id"]]=h
-    if world["location"] in adventure_kennel.PLACES:
-        for h in adventure_kennel.sources():hits[h["id"]]=h
-    if world["location"] in adventure_lookout.PLACES:
-        for h in adventure_lookout.sources():hits[h["id"]]=h
     for h in rules.social.references(text):hits[h["id"]]=h
     for h in rules.images.references(state,text):hits[h["id"]]=h
     if image_request:
@@ -271,7 +272,7 @@ def look_up(text, recent, state, world):
         if not isinstance(item, dict) or item.get("kind") not in ("phb","dmg","monster","campaign"):
             continue
         for h in handbook.lookup(str(item.get("q",""))[:120], [item["kind"]], 2):
-            if item["kind"]=="campaign" and not worldbook.matches_scene(h,scene_refs) and not rules.rules_downtime.research.undertaking(text):continue
+            if item["kind"]=="campaign" and not worldbook.matches_scene(h,scene_refs,world) and not rules.rules_downtime.research.undertaking(text):continue
             hits[h["id"]] = h
     if hints.get("mode")!="交谈" and not any(h["kind"] in handbook.PUBLIC_BOOKS for h in hits.values()):
         for h in handbook.query_hits(text)[:3]: hits[h["id"]]=h
@@ -454,24 +455,26 @@ def context(text, recent, state, world, sources, recall):
     minor=rules.minor_magic.context(state,world["location"])
     if any(minor.values()):engine["现场小戏法"]=minor
     match=worldbook.prior_anchor(text,world.get("story",[])) if worldbook.recalling_terms(text,world.get("story")) else None
-    import adventure_road
-    engine.pop("adventure_sites",None)
-    site=adventure_road.context(state,world["location"])
-    import adventure_trail
-    import adventure_lookout
-    if lookout:=adventure_lookout.context(state,world["location"]):engine["洞口当前实况"]=lookout
-    import adventure_kennel
-    if den:=adventure_kennel.context(state,world["location"]):engine["东侧小室实况"]=den
-    import adventure_bridge
-    if passage:=adventure_bridge.context(state,world["location"]):engine["洞内溪道实况"]=passage
-    if trail:=adventure_trail.context(state,world["location"]):
-        engine["小径的实况"]=trail
     wagon={}
-    if "无冬城" in world["location"] and re.search(r"车|护送|缰绳|出发|问路|怎么走|路线",text):
-        wagon["受托货车仍可用"]=adventure_road.wagon_offered(world)
-        if anchor:=adventure_road._departure(world):wagon["已见证的原货车出发地"]=anchor["location"]
-    import adventure_delivery
-    if adventure_delivery.shop_location(world["location"]):wagon["商行规则"]=adventure_delivery.SCHEMA
+    site=None
+    engine.pop("adventure_sites",None)
+    if worldbook.is_lost(world):
+        import adventure_road
+        site=adventure_road.context(state,world["location"])
+        import adventure_trail
+        import adventure_lookout
+        if lookout:=adventure_lookout.context(state,world["location"]):engine["洞口当前实况"]=lookout
+        import adventure_kennel
+        if den:=adventure_kennel.context(state,world["location"]):engine["东侧小室实况"]=den
+        import adventure_bridge
+        if passage:=adventure_bridge.context(state,world["location"]):engine["洞内溪道实况"]=passage
+        if trail:=adventure_trail.context(state,world["location"]):
+            engine["小径的实况"]=trail
+        if "无冬城" in world["location"] and re.search(r"车|护送|缰绳|出发|问路|怎么走|路线",text):
+            wagon["受托货车仍可用"]=adventure_road.wagon_offered(world)
+            if anchor:=adventure_road._departure(world):wagon["已见证的原货车出发地"]=anchor["location"]
+        import adventure_delivery
+        if adventure_delivery.shop_location(world["location"]):wagon["商行规则"]=adventure_delivery.SCHEMA
     local_research={}
     if rules.rules_downtime.research.INTEREST.search(text) or any(c.get("downtime",{}).get("research") for c in state["party"].values()):
         local_research["当前地点已亲历的资料"]=[m["text"][-1200:] for m in recent if m.get("role")=="assistant" and m.get("scene_place")==world["location"]
@@ -479,7 +482,7 @@ def context(text, recent, state, world, sources, recall):
         for role,card in state["party"].items():
             local_research.setdefault("在场查阅见证",{})[role]=[m["text"][-1200:] for m in recent if m.get("role")=="assistant"
                 and m.get("scene_place")==world["location"] and m.get("witnessed_for",{}).get(role)==card["id"]][-4:]
-    ctx = {**wagon,**local_research,**check_request.retry_context(text,state,recent),**scene_position.guidance(text),**({"此处原模组与实际变化":site} if site else {}),"输入":text,"近期对话":compact_dialogue(recent),"权威角色与战局":engine,
+    ctx = {"campaign_id":world.get("campaign_id","lost_mine"),**wagon,**local_research,**check_request.retry_context(text,state,recent),**scene_position.guidance(text),**({"此处原模组与实际变化":site} if site else {}),"输入":text,"近期对话":compact_dialogue(recent),"权威角色与战局":engine,
             "当前地点":world["location"],"累计游戏分钟":world["elapsed"],
             "对照的旧委托":{k:v for k,v in match.items() if k!="turn"} if match else None,
             "当前主角视角编号":world["epoch"],
@@ -500,10 +503,10 @@ def context(text, recent, state, world, sources, recall):
     if witnesses:=rules_group_checks.scene_witnesses(recent,state,world["location"]):
         ctx["团体行动的在场见证"]=witnesses
     import adventure_opening
-    adventure_opening.frame(ctx,world)
+    if worldbook.is_lost(world):adventure_opening.frame(ctx,world)
     import player_languages
     player_languages.context(ctx,state,world)
-    return adventure_mine_route.guidance(adventure_threshold.frame(ctx,world),world)
+    return adventure_mine_route.guidance(adventure_threshold.frame(ctx,world),world) if worldbook.is_lost(world) else ctx
 
 
 def brief_wait(ctx):
@@ -647,7 +650,7 @@ def plan_ops(ctx, feedback=""):
                   "check(actor,ability,skill,dc,reason,hidden)。听觉或观察通常用 wis/察觉，可暗骰；"
                   "用实际查到的感知或躲藏等原文作 evidence。若当前办法无法分辨身份或位置，保留未知。"
                   "如有其他必须的具体操作，按原机制提出，不把叙述当结算。")
-    elif ("凡达林" in question and re.search(r"护送|赶车|驾.{0,3}车",question) and
+    elif (worldbook.is_lost(ctx) and "凡达林" in question and re.search(r"护送|赶车|驾.{0,3}车",question) and
           re.search(r"赶路|正常步调|行进|日程",question) and not re.search(r"战斗|攻击|施法|交易|购买|升级|觅食|绕道|强行军",question)):
         protocol=(rules.rules_travel.SCHEMA+" 本轮已选择沿道路行进，优先用单个 travel，road:true、destination:凡达林。驾驶受托车辆时 transport 填货车；徒步、留车、途中停下或另行探路依玩家所选。"
                   "整天数用 days 数值。引用 phb:r182-202 的旅行步调表连续原文以及 phb:r181-1244 的陆上载具原文。普通车辆无需骑术检定。"
@@ -756,7 +759,7 @@ def npc_actions(ctx, state, key, feedback):
     if rules.sleep_magic.sleeping(rules.actor(state,key)):return []
     import adventure_road
     import adventure_kennel
-    lost=state.get("campaign_id","lost_mine")=="lost_mine"
+    lost=worldbook.is_lost(state)
     if lost and not feedback and (kennel:=adventure_kennel.tactics(state,key)) is not None:return kennel
     import adventure_bridge
     if lost and not feedback and (bridge:=adventure_bridge.tactics(state,key)) is not None:return bridge
@@ -791,7 +794,7 @@ def npc_actions(ctx, state, key, feedback):
         request["实际察觉的精神探查"]={"施法者":probes,"可选行动":"可在自己回合用一个动作进行智力对抗。","操作":{"op":"thought","mode":"contest","actor":key,"caster":probes[0]}}
     if webs:=rules.web.areas(state,key):
         request["当地蛛网"]=[{k:w[k] for k in ("id","point","direction","anchor","burning","burned")} for w in webs]
-    if state["combat"].get("kennel") and state["enemies"].get(key,{}).get("species") in ("地精","熊地精"):
+    if lost and state["combat"].get("kennel") and state["enemies"].get(key,{}).get("species") in ("地精","熊地精"):
         request["本地释放动物动作"]=adventure_kennel.SCHEMA
     simple_monster=key in state["enemies"] and not feedback and not any(
         rules.actor(state,key).get(field) for field in ("spells","slots","resources","class_levels"))
@@ -925,17 +928,18 @@ def _validate_scene(draft, ctx, state=None):
         raise ValueError("请写出最终可见的完整场景")
     import renown
     renown.validate_scene(scene)
-    adventure_threshold.validate(draft,ctx,state)
-    import adventure_opening
-    adventure_opening.validate(draft,ctx)
-    import adventure_road
-    adventure_road.validate_journey(draft,ctx,state)
-    import wagon_observation
-    wagon_observation.validate(draft,ctx)
+    if worldbook.is_lost(ctx):
+        adventure_threshold.validate(draft,ctx,state)
+        import adventure_opening
+        adventure_opening.validate(draft,ctx)
+        import adventure_road
+        adventure_road.validate_journey(draft,ctx,state)
+        import wagon_observation
+        wagon_observation.validate(draft,ctx)
+        import adventure_mine_route
+        adventure_mine_route.validate(draft,ctx,state)
     import player_languages
     player_languages.validate(draft,ctx)
-    import adventure_mine_route
-    adventure_mine_route.validate(draft,ctx,state)
     scene_position.validate(draft,ctx,state)
     rows = draft.get("memories",[])
     if not isinstance(rows,list) or len(rows)>24:
@@ -1197,7 +1201,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         import mobility_chat
         if gesture:=mobility_chat.gesture_scene(ctx,plan,public,state):return gesture
     import adventure_bridge
-    if bridge_turn:=adventure_bridge.turn_scene(ctx,state,plan,public):return bridge_turn
+    if worldbook.is_lost(ctx) and (bridge_turn:=adventure_bridge.turn_scene(ctx,state,plan,public)):return bridge_turn
     import stonework_scene
     if stone_scene:=stonework_scene.resolve(ctx,plan,public,rolls,state,people,resolve):return stone_scene
     import familiar_chat
@@ -1234,11 +1238,11 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         return {"observations":line,"location":ctx["当前地点"],"minutes":state["minutes"]-ctx["权威角色与战局"]["minutes"],
                 "canonical_scene":True,"memories":[{"kind":"event","topic":"休整期间的进度","text":line,"witness":line,"source":"现场","audience":"hero"}]}
     import adventure_road
-    if any(op.get("op")=="travel" for op in plan.get("ops",[])) and (waypoint:=adventure_road.waypoint_scene(state,ctx)):
+    if worldbook.is_lost(ctx) and any(op.get("op")=="travel" for op in plan.get("ops",[])) and (waypoint:=adventure_road.waypoint_scene(state,ctx)):
         return waypoint
     if traced:=rules.rules_ranger.trace_scene(ctx,plan,state,public):return traced
     if lore:=rules.rules_ranger.ordinary_lore(ctx,plan,state):return lore
-    if plan.get("road_scene"):
+    if worldbook.is_lost(ctx) and plan.get("road_scene"):
         draft=plan["road_scene"]
         if any(line.startswith("路上再度安静下来。醒来时，") for line in public):
             ending=next(line for line in public if line.startswith("路上再度安静下来。醒来时，"))
@@ -1268,7 +1272,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             request["现场交谈"]["结算后双方相距（尺）"]=distance
         request["私语与本轮交谈"]="记录中发送者和接收者的方向必须保留。玩家当面提问时使用现场对白；只有本轮明确发动并成功结算了能力才能描述新的心灵传话。对方愿意复述时引用亲历原话，拒绝或转移话题时用可观察的言行表现。"
     import wagon_observation
-    if (authorized:=wagon_observation.permissions(ctx)) is not None:
+    if worldbook.is_lost(ctx) and (authorized:=wagon_observation.permissions(ctx)) is not None:
         request["受托货车旁的玩家选择"]={"已明确选择":sorted(authorized),"本轮边界":"照实描述玩家察看的牛、车和缰绳。亲自握缰、登车及驾车离开分别由玩家选择。"}
     secrets=[m["topic"] for m in ctx.get("世界档案",[]) if m["kind"]=="secret"]
     if secrets:
@@ -1358,7 +1362,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         if section:=request["权威行程"].get("road_section"):
             request["本段实际道路"]=section+"。大公路向南，转入三猪小径后才向东；按当前位置写作，途中可见的细节与下一处决策留给现场。"
     anchored_time=None
-    if ctx.get("当前地点")=="冒险启程前" and any(o.get("op")=="create" for o in ops):
+    if worldbook.is_lost(ctx) and ctx.get("当前地点")=="冒险启程前" and any(o.get("op")=="create" for o in ops):
         if all(o.get("op") in ("create","character_detail","equip","prepare") for o in ops) and not starts_adventure(ctx.get("输入","")):
             return {"observations":"\n".join(public+["角色卡已备好。准备好时，你可以告诉我从哪里开始冒险。"]),
                     "minutes":0,"location":ctx["当前地点"],"memories":[],"canonical_scene":True}
@@ -1419,10 +1423,11 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             rules_contests.verify_scene(draft,rolls)
             import rules_group_checks
             rules_group_checks.verify_scene(draft,rolls)
-            import adventure_kennel
-            adventure_kennel.validate_scene(ctx,draft,state,ops,rolls)
-            import adventure_bridge
-            adventure_bridge.validate(ctx,draft,state,ops,rolls)
+            if worldbook.is_lost(ctx):
+                import adventure_kennel
+                adventure_kennel.validate_scene(ctx,draft,state,ops,rolls)
+                import adventure_bridge
+                adventure_bridge.validate(ctx,draft,state,ops,rolls)
             rules.images.check_scene(draft,state,ops,ctx.get("输入",""))
             rules.inspiration.validate_awards(draft,state,ctx.get("输入",""))
             worldbook.validate(draft,ctx)
@@ -1544,45 +1549,3 @@ def narrate(draft, risk):
     if isinstance(risk,str) and risk.strip() and risk.strip() not in scene:
         return risk.strip() + "\n\n" + scene
     return scene
-
-def manuscript_turn(text,state,world,recent,turn):
-    """Adjudicate an independent manuscript using its actual scene and source references."""
-    if not world.get("story"):
-        reply=worldbook.opening(world)
-        state["scene_location"]=world["location"]
-        return {"state":state,"world":world,"plan":{},"outcomes":[],"sources":[],"fixed_reply":reply}
-    current=world["story"][-1]["id"]
-    rows=worldbook.manuscript_rows(world)
-    allowed={r.ref for r in rows}
-    here=next((i for i,r in enumerate(rows) if r.ref==current),0)
-    hits=[library.read(current),*worldbook.anchors(text,world),*library.lookup(text,["campaign"],4),
-          *(library.read(r.ref) for r in rows[here+1:here+3])]
-    refs={h["id"]:h for h in hits if h and h["id"] in allowed}
-    sources=[*refs.values(),*library.lookup(text,["phb","dmg"],3)]
-    ctx={"行动":text,"地点":world["location"],"锚点":current,"资料":[{"id":h["id"],"正文":h["text"][:1900]} for h in sources],
-         "近期对话":compact_dialogue(recent),"队伍":state["party"],"战斗":state["combat"],"在场生物":state["enemies"],
-         "既有人物":world.get("people",{}),"亲历":world.get("story",[])[-8:]}
-    plan=deepseek.ask("按本局模组与2014规则返回JSON {ops:[],anchor:本次抵达的资料id,location:实际地点}。可自由绕路，未抵达新锚点沿用原锚点。只规划玩家当前实际行动；资源、施法、经验、战斗、购物等须通过引擎。"+rules.schema(),ctx,stage="模组裁定")
-    ops=plan.get("ops",[])
-    rules.require(isinstance(ops,list) and len(ops)<=40,"本轮动作格式有误")
-    out=rules.apply(state,ops,sources,user_request=text)
-    anchor=plan.get("anchor") or current
-    if anchor not in refs:anchor=current
-    place=plan.get("location") or world["location"]
-    fight=state["combat"]
-    for _ in range(2*len(fight.get("order",[]))):
-        if not fight.get("active") or rules.parry.pending_type(state):break
-        key=fight["order"][fight["index"]]
-        if not any(state["enemies"].get(k,{}).get("status")=="alive" for k in fight["order"]):
-            out.extend(rules.apply(state,[{"op":"end_combat"}]));break
-        if key=="hero":break
-        npc_ctx={"输入":text,"当前地点":world["location"],"近期对话":compact_dialogue(recent),"资料摘录":sources}
-        moves=[] if rules.actor(state,key)["status"]!="alive" or key in fight.get("surprised",[]) else npc_actions(npc_ctx,state,key,"")
-        out.extend(rules.apply(state,[*moves,{"op":"turn"}],sources))
-        fight=state["combat"]
-    story=deepseek.ask("根据当前模组写出玩家可见的一轮对话与现场。只叙述已结算的结果，未发现的情报保密。返回JSON {observations:正文,memories:[],npc_updates:[]}。"+MEMORY_SCHEMA+worldbook.SCHEMA, {**ctx,"结算":out,"目的地":place},stage="模组叙事")
-    story.update(location=place,canonical_scene=False)
-    remember(world,story,max(0,state["minutes"]-world["elapsed"]),turn)
-    world.setdefault("story",[]).append({"id":anchor,"location":place,"cause":text[:160],"time":world["elapsed"]})
-    state["scene_location"]=place
-    return {"state":state,"world":world,"plan":plan,"outcomes":out,"sources":sources,"fixed_reply":story["observations"]}

@@ -443,7 +443,7 @@ def npc_step(ctx, ck, recent=()):
     key = c["order"][c["index"]]
     party_lives = any(state["party"][k]["status"] in ("alive","dying") for k in c["actors"] if k in state["party"])
     hostile_lives = any(state["enemies"][k]["status"]=="alive" and not state["enemies"][k].get("allied_mount") for k in c["actors"] if k in state["enemies"])
-    if adventure_road.defeat(state,ck["outcomes"]):return False
+    if worldbook.is_lost(state) and adventure_road.defeat(state,ck["outcomes"]):return False
     if not party_lives or not hostile_lives:
         ck["outcomes"].extend(rules.apply(state,[{"op":"end_combat"}],ck["sources"]))
         return False
@@ -821,7 +821,7 @@ def apply_plan(ctx, state, sources, *, world=None):
     if "休憩曲" in request:
         ability_sources.supply(ctx,sources,["phb:r54-88","phb:r186-1215"])
         ctx["休憩曲结算"]="在短休期间实际演奏或以话语施展休憩曲，需要在 rest 操作写 song_of_rest 为表演者 id。即便选择稍后再花生命骰，也要登记演奏。"
-    commission=adventure_road.preparing_commission(state,world,request)
+    commission=worldbook.is_lost(state) and adventure_road.preparing_commission(state,world,request)
     if commission:
         ability_sources.supply(ctx,sources,[rules.rules_travel.PACE,rules.rules_travel.MARCH])
         ctx["当前护送委托"]="玩家在已经见证的交车地点，车仍在这里。实际要求驾送时，travel 的车辆填货车，目的地为凡达林。依玩家对步调、时长和沿途事务的选择行进。"
@@ -1054,12 +1054,13 @@ def apply_plan(ctx, state, sources, *, world=None):
             new_state = copy.deepcopy(state)
             new_state["scene_location"]=ctx.get("当前地点",state.get("scene_location",""))
             rules.rules_downtime.research.review(ctx,state,sources,plan["ops"])
-            adventure_road.guard_spawns(new_state,plan["ops"],ctx)
-            adventure_lookout.guard_plan(new_state,plan["ops"],ctx)
-            adventure_kennel.guard_plan(new_state,plan["ops"],ctx)
-            adventure_bridge.guard_plan(new_state,plan["ops"],ctx)
-            import adventure_delivery
-            adventure_delivery.guard_plan(new_state,plan["ops"],ctx)
+            if worldbook.is_lost(state):
+                adventure_road.guard_spawns(new_state,plan["ops"],ctx)
+                adventure_lookout.guard_plan(new_state,plan["ops"],ctx)
+                adventure_kennel.guard_plan(new_state,plan["ops"],ctx)
+                adventure_bridge.guard_plan(new_state,plan["ops"],ctx)
+                import adventure_delivery
+                adventure_delivery.guard_plan(new_state,plan["ops"],ctx)
             start_index = len(new_state.get("rolls",[]))
             observation=[]
             if spec:=plan.get("concealed"):
@@ -1137,7 +1138,7 @@ def apply_plan(ctx, state, sources, *, world=None):
             if missing_checks>=2:return check_request.paused(),state,[],[]
             feedback=str(exc)
         except (KeyError, TypeError, ValueError) as exc:
-            if isinstance(exc,rules.rules_travel.VehicleUnavailable) and world and adventure_road.wants_reins(ctx["输入"]):
+            if worldbook.is_lost(state) and isinstance(exc,rules.rules_travel.VehicleUnavailable) and world and adventure_road.wants_reins(ctx["输入"]):
                 here=world["location"]
                 anchor=adventure_road._departure(world)
                 note=f"你现在位于{here}，这里还没有确认可供你驾驶的车辆。"
@@ -1220,7 +1221,7 @@ def road_checkpoint(choice,state,world,request=None):
 def inspect_scene(text,state,world,turn,recent=()):
     here=world["location"]
     active={k:v for k,v in state.get("concealed_threats",{}).items() if v["place"]==here and not v.get("exposed")
-            and (not v.get("road") or adventure_road.record(state).get("active_ambush"))}
+            and (not v.get("road") or worldbook.is_lost(world) and adventure_road.record(state).get("active_ambush"))}
     if not active:return None
     decision=director.observe_intent(text,active)
     method=decision.get("method")
@@ -1295,7 +1296,7 @@ def known_answer(text,state,world,recent,*,consult_book=True):
         r"(?:这里的|眼前的|这条|那条)?(?:干涸的|曲折的)?(?:通道|水渠|渠道)(?:到底|大约)?"
         r"(?:(?P<width>有多宽|多宽|宽几尺|宽多少尺)|(?P<depth>有多深|多深|底部比地面低多少尺)|"
         r"(?P<height>(?:离开房间后|出房间后|在房间内|在房间里)?(?:的)?(?:天花板|净高)(?:有多高|多高|是多少|有几尺)))[？?。]?",text.strip())
-    if consult_book and state["party"].get("hero") and passage_question:
+    if worldbook.is_lost(world) and consult_book and state["party"].get("hero") and passage_question:
         path=[part.strip() for part in re.split(r"[·/／]",world["location"])]
         place=path[-1]
         sites={"营房废墟":("campaign:L1710:1","一条狭窄曲折的通道向东穿过废墟。"),
@@ -1579,6 +1580,7 @@ def _run(action_id, text):
                 raise Conflict("行动已撤回。")
             state, world = game(db)
             recent = messages(db,world["epoch"],limit=9)
+        lost=worldbook.is_lost(world)
         text=rules.hexes.followup(text,recent)
         text=cast_identity_followup(text,recent,state["party"].get("hero") or {})
         stage, ck = row["stage"], json.loads(row["checkpoint"])
@@ -1607,9 +1609,9 @@ def _run(action_id, text):
             reply["before_adventure"]=True
             advance(action_id,stage,"resolved",reply)
             continue
-        if stage=="new" and world.get("campaign_id","lost_mine")!="lost_mine":
-            reply=rules.primal.checkpoint(text,state,world) if rules.parry.pending_type(state) else None
-            reply=reply or director.manuscript_turn(text,state,world,recent,action_id)
+        if stage=="new" and not lost and not world.get("story"):
+            reply={"state":state,"world":world,"plan":{},"sources":[],"outcomes":[],"fixed_reply":worldbook.opening(world)}
+            state["scene_location"]=world["location"]
             advance(action_id,stage,"resolved",reply)
             continue
         if stage=="new" and not state["combat"].get("active"):
@@ -1617,21 +1619,22 @@ def _run(action_id, text):
                 next_stage,data=inspected
                 advance(action_id,stage,next_stage,data)
                 continue
-            pending=state.get("pending_departure")
-            if (not pending and len(state["party"])>1 and recent and recent[-1]["role"]=="assistant"
-                    and recent[-1]["text"].endswith(adventure_road.FORMATION_PROMPT)
-                    and adventure_road.wagon_offered(world) and not state.get("road_journey")):
-                pending=state["pending_departure"]={"origin":world["location"],"positions":{},
-                    "members":{k:c["id"] for k,c in state["party"].items()},"request":"恢复原护送行程"}
-            if pending and (pending["origin"]!=world["location"] or pending.get("members")!={k:c["id"] for k,c in state["party"].items()}):
-                state.pop("pending_departure",None)
-                pending=None
-            site=adventure_road.record(state)
-            phase="formation" if pending else "ambush" if (world["location"]==adventure_road.SITE and site.get("active_ambush")) else None
-            if phase and (choice:=adventure_road.interpret_transition(text,state,world,recent,phase)):
-                advance(action_id,stage,"initiative",road_checkpoint(choice,state,world))
-                continue
-        if stage=="new" and state.get("trail_fall_choice"):
+            if lost:
+                pending=state.get("pending_departure")
+                if (not pending and len(state["party"])>1 and recent and recent[-1]["role"]=="assistant"
+                        and recent[-1]["text"].endswith(adventure_road.FORMATION_PROMPT)
+                        and adventure_road.wagon_offered(world) and not state.get("road_journey")):
+                    pending=state["pending_departure"]={"origin":world["location"],"positions":{},
+                        "members":{k:c["id"] for k,c in state["party"].items()},"request":"恢复原护送行程"}
+                if pending and (pending["origin"]!=world["location"] or pending.get("members")!={k:c["id"] for k,c in state["party"].items()}):
+                    state.pop("pending_departure",None)
+                    pending=None
+                site=adventure_road.record(state)
+                phase="formation" if pending else "ambush" if (world["location"]==adventure_road.SITE and site.get("active_ambush")) else None
+                if phase and (choice:=adventure_road.interpret_transition(text,state,world,recent,phase)):
+                    advance(action_id,stage,"initiative",road_checkpoint(choice,state,world))
+                    continue
+        if stage=="new" and lost and state.get("trail_fall_choice"):
             import adventure_trail
             advance(action_id,stage,"resolved",adventure_trail.resolve_fall(text,state,world))
             continue
@@ -1745,7 +1748,7 @@ def _run(action_id, text):
                 # A physical clue, private whisper or die receipt keeps its own
                 # audience and source. Only previously witnessed recruitment is eligible.
                 specific=(message_chat.recall(text,state,world)
-                          or (adventure_opening.checkpoint(text,state,world,witnessed_turn) if world["location"]!="冒险启程前" else None)
+                          or (adventure_opening.checkpoint(text,state,world,witnessed_turn) if lost and world["location"]!="冒险启程前" else None)
                           or known_answer(text,state,world,recent,consult_book=False))
                 if specific is not None:
                     advance(action_id,stage,"resolved",specific)
@@ -1759,7 +1762,7 @@ def _run(action_id, text):
                 elif personal_recall.VISIT_ORDER.search(query):answer["personal_recall_question"]=query
                 advance(action_id,stage,"resolved",answer)
                 continue
-        if stage in ("new","retrieved"):
+        if lost and stage in ("new","retrieved"):
             adventure_lookout.prepare(state,world["location"])
             adventure_kennel.prepare(state,world["location"])
             adventure_bridge.prepare(state,world["location"])
@@ -1819,7 +1822,7 @@ def _run(action_id, text):
             if reputation:=renown.checkpoint(text,state,world,recent,action_id):
                 advance(action_id,stage,"resolved",reputation)
                 continue
-            delivery=adventure_delivery.checkpoint(text,state,world,action_id)
+            delivery=adventure_delivery.checkpoint(text,state,world,action_id) if lost else None
             if delivery is not None:
                 advance(action_id,stage,"resolved",delivery)
                 continue
@@ -1929,51 +1932,52 @@ def _run(action_id, text):
                     director.remember(world,account["draft"],0,action_id)
                 advance(action_id,stage,"resolved",account)
                 continue
-            import adventure_trail
-            import adventure_opening
-            if opening:=adventure_opening.checkpoint(text,state,world,witnessed_turn):
-                advance(action_id,stage,"resolved" if opening.get("fixed_reply") else "initiative",opening)
-                continue
-            import adventure_mine_route
-            if approach:=adventure_mine_route.checkpoint(text,state,world,action_id):
-                advance(action_id,stage,"resolved",approach)
-                continue
-            if bridge:=adventure_bridge.local_intent(text,state,world):
-                roll_start=len(state["rolls"])
-                draft,outcomes=adventure_bridge.execute(bridge,state,world)
-                advance(action_id,stage,"initiative",{"sources":list(adventure_bridge.sources()),"recall":"","state":state,
-                    "plan":{"ops":[],"road_scene":draft},"outcomes":outcomes,"rolls":state["rolls"][roll_start:]})
-                continue
-            den=adventure_kennel.local_intent(text,state,world)
-            if den:
-                roll_start=len(state["rolls"])
-                draft,outcomes=adventure_kennel.execute(den,state,world)
-                accounts=draft.pop("_kennel_accounts",{})
-                advance(action_id,stage,"initiative",{"sources":list(adventure_kennel.sources()),"recall":"","state":state,
-                    "kennel_accounts":accounts,"plan":{"ops":[],"road_scene":draft},"outcomes":outcomes,"rolls":state["rolls"][roll_start:]})
-                continue
-            guard=adventure_lookout.local_intent(text,state,world)
-            if guard:
-                roll_start=len(state["rolls"])
-                draft,outcomes=adventure_lookout.execute(guard,state,world)
-                advance(action_id,stage,"initiative",{"sources":list(adventure_lookout.sources()),"recall":"","state":state,
-                    "plan":{"ops":[],"road_scene":draft},"outcomes":outcomes,"rolls":state["rolls"][roll_start:]})
-                continue
-            trail=adventure_trail.local_intent(text,state,world)
-            if trail:
-                roll_start=len(state["rolls"])
-                draft,outcomes=adventure_trail.execute(trail,state,world)
-                advance(action_id,stage,"initiative",{"sources":list(adventure_trail.sources()),"recall":"","state":state,
-                    "plan":{"ops":[],"road_scene":draft},"outcomes":outcomes,"rolls":state["rolls"][roll_start:]})
-                continue
-            road=adventure_road.local_intent(text,state,world)
-            if (not road and len(state["party"])>1 and adventure_road.wagon_offered(world)
-                    and not state.get("road_journey") and not adventure_road.record(state)
-                    and adventure_road._at_departure(world["location"],(adventure_road._departure(world) or {}).get("location"))):
-                road=adventure_road.interpret_transition(text,state,world,recent,"origin")
-            if road:
-                advance(action_id,stage,"initiative",road_checkpoint(road,state,world,request=text))
-                continue
+            if lost:
+                import adventure_trail
+                import adventure_opening
+                if opening:=adventure_opening.checkpoint(text,state,world,witnessed_turn):
+                    advance(action_id,stage,"resolved" if opening.get("fixed_reply") else "initiative",opening)
+                    continue
+                import adventure_mine_route
+                if approach:=adventure_mine_route.checkpoint(text,state,world,action_id):
+                    advance(action_id,stage,"resolved",approach)
+                    continue
+                if bridge:=adventure_bridge.local_intent(text,state,world):
+                    roll_start=len(state["rolls"])
+                    draft,outcomes=adventure_bridge.execute(bridge,state,world)
+                    advance(action_id,stage,"initiative",{"sources":list(adventure_bridge.sources()),"recall":"","state":state,
+                        "plan":{"ops":[],"road_scene":draft},"outcomes":outcomes,"rolls":state["rolls"][roll_start:]})
+                    continue
+                den=adventure_kennel.local_intent(text,state,world)
+                if den:
+                    roll_start=len(state["rolls"])
+                    draft,outcomes=adventure_kennel.execute(den,state,world)
+                    accounts=draft.pop("_kennel_accounts",{})
+                    advance(action_id,stage,"initiative",{"sources":list(adventure_kennel.sources()),"recall":"","state":state,
+                        "kennel_accounts":accounts,"plan":{"ops":[],"road_scene":draft},"outcomes":outcomes,"rolls":state["rolls"][roll_start:]})
+                    continue
+                guard=adventure_lookout.local_intent(text,state,world)
+                if guard:
+                    roll_start=len(state["rolls"])
+                    draft,outcomes=adventure_lookout.execute(guard,state,world)
+                    advance(action_id,stage,"initiative",{"sources":list(adventure_lookout.sources()),"recall":"","state":state,
+                        "plan":{"ops":[],"road_scene":draft},"outcomes":outcomes,"rolls":state["rolls"][roll_start:]})
+                    continue
+                trail=adventure_trail.local_intent(text,state,world)
+                if trail:
+                    roll_start=len(state["rolls"])
+                    draft,outcomes=adventure_trail.execute(trail,state,world)
+                    advance(action_id,stage,"initiative",{"sources":list(adventure_trail.sources()),"recall":"","state":state,
+                        "plan":{"ops":[],"road_scene":draft},"outcomes":outcomes,"rolls":state["rolls"][roll_start:]})
+                    continue
+                road=adventure_road.local_intent(text,state,world)
+                if (not road and len(state["party"])>1 and adventure_road.wagon_offered(world)
+                        and not state.get("road_journey") and not adventure_road.record(state)
+                        and adventure_road._at_departure(world["location"],(adventure_road._departure(world) or {}).get("location"))):
+                    road=adventure_road.interpret_transition(text,state,world,recent,"origin")
+                if road:
+                    advance(action_id,stage,"initiative",road_checkpoint(road,state,world,request=text))
+                    continue
             if receipt:=rules.bardic.jack_question(text,state,world) or hit_die_reply(text,state,world) or potion_reply(text,state,world) or pearl_reply(text,state,world) or staff_armor_reply(text,state,world) or flexible_casting_reply(text,state,world) or dragon_wings_reply(text,state,world) or affinity_duration_reply(text,state,world) or dragon_ancestor_reply(text,state,world) or draconic_resilience_reply(text,state,world):
                 advance(action_id,stage,"resolved",receipt)
                 continue
@@ -2020,7 +2024,7 @@ def _run(action_id, text):
         if stage=="retrieved" and ck.get("mode")=="行动" and not ck.get("missing"):
             # Old pending turns have retrieved sources but have not committed any
             # dice, time, cargo or position. Recover recognized departures under the same ID.
-            if (road:=adventure_road.local_intent(text,state,world)) in {"resume","journey"}:
+            if lost and (road:=adventure_road.local_intent(text,state,world)) in {"resume","journey"}:
                 advance(action_id,stage,"initiative",road_checkpoint(road,state,world,request=text))
                 continue
             if rules.rules_travel.relevant(text):
@@ -2101,7 +2105,7 @@ def _run(action_id, text):
                 ctx["权威角色与战局"] = {k:v for k,v in after.items() if k not in ("concealed_threats","rolls","fallen","message_threads")}
                 ctx["新主角入场"] = "世界档案中先前的可见标志只属于前任。当前主角第一次来到这里；只有该主角实际观察到的事，或见证者在本次叙述中真正告诉他的情报，才能成为他的知识。不能替他说话。"
             ctx["_prior_secrets"]={m["topic"]:m for m in world["memories"] if m["kind"]=="secret" and not m.get("sealed")}
-            if ck["plan"].get("risk"):
+            if lost and ck["plan"].get("risk"):
                 ck["plan"]["risk"]=adventure_bridge.public_risk(ctx,after,ck["plan"]["risk"])
             ctx["_engine_settled"]=after!=state
             if ck["plan"].get("concealed") and ck["plan"].get("observed_scene"):
@@ -2126,7 +2130,7 @@ def _run(action_id, text):
                 ck.update(draft=draft,world=world)
                 advance(action_id,stage,"resolved",ck)
                 continue
-            adventure_bridge.reconcile(after,draft,ck["outcomes"])
+            if lost:adventure_bridge.reconcile(after,draft,ck["outcomes"])
             if lore:=draft.pop("ranger_lore_evidence",None):
                 verified=rules.rules_ranger.ordinary_lore(ctx,ck["plan"],after)
                 if verified and verified["ranger_lore_evidence"]==lore:
@@ -2136,11 +2140,12 @@ def _run(action_id, text):
                 quote=ref["text"].split("面对某件事情时",1)[0].partition("Gaining Inspiration")[2].strip()
                 ck["evidence"]=[*ck["plan"].get("verified",[]),{"id":ref["id"],"title":ref["title"],"quote":quote}]
             rules.rules_travel.anchor_scene(draft,ctx,after,ck["plan"])
-            adventure_road.track_scene(after,ctx,ck["plan"],draft)
-            adventure_lookout.observe(after,ctx,draft)
-            if not ck["plan"].get("road_scene"):adventure_kennel.observe(after,ctx,draft)
-            import adventure_delivery
-            adventure_delivery.observe(after,ctx,draft)
+            if lost:
+                adventure_road.track_scene(after,ctx,ck["plan"],draft)
+                adventure_lookout.observe(after,ctx,draft)
+                if not ck["plan"].get("road_scene"):adventure_kennel.observe(after,ctx,draft)
+                import adventure_delivery
+                adventure_delivery.observe(after,ctx,draft)
             elapsed = max(0,after.get("minutes",0)-state.get("minutes",0))
             ck["witness_receipt"]=party_witnesses.settle(after,ck["plan"],draft,text)
             if "witnessed_for" in ck["witness_receipt"]:
@@ -2168,7 +2173,7 @@ def _run(action_id, text):
                 if unit.get("status")=="dead":
                     unit.setdefault("died_location",world["location"])
             for key,unit in after.get("enemies",{}).items():
-                if key not in state.get("enemies",{}) and unit.get("adventure_site") not in {adventure_lookout.KEY,adventure_kennel.KEY,adventure_bridge.KEY}:
+                if key not in state.get("enemies",{}) and (not lost or unit.get("adventure_site") not in {adventure_lookout.KEY,adventure_kennel.KEY,adventure_bridge.KEY}):
                     unit["location"] = world["location"]
             if world["elapsed"] > after.get("minutes",0):
                 rules.clock(after,world["elapsed"]-after.get("minutes",0))

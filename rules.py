@@ -65,6 +65,9 @@ from rules_catalog import (SPELL_NAMES, ABILITIES, BACKGROUND, BACKGROUND_GEAR, 
                            SUBCLASS, tables)
 
 
+from adventure_registry import is_lost
+
+
 def initial():
     return {"party": {}, "enemies": {}, "combat": {}, "fallen": [], "rolls": [], "minutes": 0}
 
@@ -160,7 +163,7 @@ def d20(state, out, reason, bonus, dc, advantage=0, hidden=False, attack=False, 
     if attack and target_key and (step:=state.get("combat",{}).get("footwork")) and step["actor"]==target_key:
         dc+=step["ac"]
     save_cover=(context or {}).get("save_cover_bonus",0) if save_ability=="dex" else 0
-    if state.get("combat",{}).get("lookout") and actor_key and target_key:
+    if is_lost(state) and state.get("combat",{}).get("lookout") and actor_key and target_key:
         import adventure_lookout
         if attack:context=adventure_lookout.attack_context(state,actor_key,target_key,context)
         if save_ability=="dex":
@@ -1965,7 +1968,7 @@ def next_turn(state,out):
         barbarian_attacks.begin_turn(state,key)
         rage.turn_start(state,key,out)
         message_spell.turn(state,key)
-        if c.get("cragmaw_bridge"):
+        if is_lost(state) and c.get("cragmaw_bridge"):
             import adventure_bridge
             adventure_bridge.tick(state,out,initiative=key)
             if not c.get("active"):return
@@ -2108,11 +2111,11 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
     b=feat_support.redirect(state,a,b,out)
     op={**op,"target":b}
     if command_die:op["_commanded"]=True
-    if state["combat"].get("kennel"):
+    if is_lost(state) and state["combat"].get("kennel"):
         import adventure_kennel
         adventure_kennel.combat_attack(state,a,b)
     me,foe=actor(state,a),actor(state,b)
-    if me.get("adventure_site")=="cragmaw-overpass" and op.get("weapon")=="标枪" and op.get("thrown"):
+    if is_lost(state) and me.get("adventure_site")=="cragmaw-overpass" and op.get("weapon")=="标枪" and op.get("thrown"):
         require(me.get("inventory",{}).get("标枪",0)>0,"哨兵目前没有已登记可投掷的标枪。")
         me["inventory"]["标枪"]-=1
     if op.get("precision"):precision.available(me)
@@ -3220,6 +3223,8 @@ def level_up(state,op,out):
 
 
 def process(state,op,out,sources):
+    if op.get("op") in {"bridge_notice","kennel","barthen_delivery"}:
+        require(is_lost(state),"此动作只属于失落矿坑")
     if op.get("op")=="release_shillelagh":return shillelagh.drop(state,op,out)
     if op.get("op")=="weapon_bond":return weapon_bond.action(state,op,out)
     if op.get("op")=="bridge_notice":
@@ -3233,7 +3238,6 @@ def process(state,op,out,sources):
     import book_actions
     if op["op"] in book_actions.OPS: return book_actions.apply(state,op,out,sources)
     kind=op["op"]; key=op.get("actor","hero")
-    if state.get("campaign_id","lost_mine")!="lost_mine":require(kind not in {"bridge_notice","kennel","barthen_delivery"},"此动作只属于失落矿坑")
     if kind in {"light_object","dismiss_light","read_magic"}:return exploration_magic.operate(state,op,out)
     if kind=="scene_lighting":
         require(type(op.get("direct_sunlight")) is bool,"须明确当前地点是否阳光直射")
@@ -3265,7 +3269,7 @@ def process(state,op,out,sources):
     elif kind=="familiar":familiars.apply(state,op,out)
     elif kind=="start_combat":
         start_combat(state,op,out)
-        if state.get("adventure_sites"):
+        if is_lost(state) and state.get("adventure_sites"):
             import adventure_lookout
             adventure_lookout.init_field(state)
             import adventure_kennel

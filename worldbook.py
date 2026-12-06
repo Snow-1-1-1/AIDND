@@ -4,6 +4,7 @@ import re
 
 import library
 import adventure_index
+from adventure_registry import is_lost
 import npc_identity
 
 
@@ -57,19 +58,27 @@ def anchors(query, world, route=None):
     trail=world.get("story",[])
     follow_module=(route or route_for(query,world,"沿用"))!="支线"
     refs=[]
-    if world["location"]=="冒险启程前" and follow_module:
+    if is_lost(world) and world["location"]=="冒险启程前" and follow_module:
         refs.extend(r.ref for r in rows if r.title=="在凡达林见我")
     if follow_module and recalling_terms(query,trail):
         refs.append(prior_anchor(query,trail)["id"])
     refs.extend(r.ref for r in adventure_index.sections_for(query,world["location"],trail,world.get("people",{}),rows,follow_module))
+    limit=4
+    if follow_module and trail and not is_lost(world):
+        current=":".join(trail[-1]["id"].split(":")[:2])
+        for index,row in enumerate(rows):
+            if row.ref==current:
+                refs=[row.ref,*refs[:4],*(r.ref for r in rows[index+1:index+3])]
+                limit=7
+                break
     result={}
     for ref in refs:
         hit=library.read(ref)
         if hit:result[hit["id"]]=hit
-    return list(result.values())[:4]
+    return list(result.values())[:limit]
 
 
-def matches_scene(hit, anchors):
+def matches_scene(hit, anchors, world):
     """Scope optional global-search room matches to the DM's actual scene."""
     rows=manuscript_rows(world)
     def section(ref):

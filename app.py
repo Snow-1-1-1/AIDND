@@ -114,7 +114,7 @@ def turn(turn: Turn):
     except campaign.Conflict as exc:
         raise HTTPException(409,str(exc)) from exc
     except deepseek.AccountError as exc:
-        raise HTTPException(getattr(exc.__cause__,"code",502),str(exc)) from exc
+        raise HTTPException(exc.status_code,str(exc)) from exc
     except (deepseek.ModelError, ValueError) as exc:
         raise HTTPException(502,str(exc)) from exc
     finally:
@@ -146,6 +146,7 @@ def table_call(save,operation,*args):
     try:return table_store.call(save,operation,*args)
     except ValueError as exc:raise HTTPException(422,str(exc)) from exc
     except campaign.Conflict as exc:raise HTTPException(409,str(exc)) from exc
+    except deepseek.AccountError as exc:raise HTTPException(exc.status_code,str(exc)) from exc
     except deepseek.ModelError as exc:raise HTTPException(502,str(exc)) from exc
 
 

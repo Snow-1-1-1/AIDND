@@ -26,6 +26,10 @@ class ModelError(RuntimeError):
 class AccountError(ModelError):
     """The account or its payment settings must change before retrying."""
 
+    def __init__(self,message,status_code=502):
+        super().__init__(message)
+        self.status_code=status_code
+
 
 def ask(system, payload, *, temperature=0.45, stage="主持", max_tokens=6500):
     for attempt in range(2):
@@ -77,9 +81,9 @@ def _request(system, payload, *, temperature, stage, max_tokens):
         return result
     except urllib.error.HTTPError as exc:
         if exc.code==402:
-            raise AccountError("DeepSeek 返回 HTTP 402，当前 MODEX 配置的账户或网关未接受这次付费调用。请检查余额、套餐或额度。恢复后可继续同一回合。") from exc
+            raise AccountError("DeepSeek 返回 HTTP 402，当前 MODEX 配置的账户或网关未接受这次付费调用。请检查余额、套餐或额度。恢复后可继续同一回合。",exc.code) from exc
         if exc.code in (401,403):
-            raise AccountError(f"DeepSeek 返回 HTTP {exc.code}，请检查 MODEX 凭证和所选模型的访问权限。配置恢复后可继续同一回合。") from exc
+            raise AccountError(f"DeepSeek 返回 HTTP {exc.code}，请检查 MODEX 凭证和所选模型的访问权限。配置恢复后可继续同一回合。",exc.code) from exc
         raise ModelError(f"DeepSeek 返回 HTTP {exc.code}。可从本回合继续。") from exc
     except (OSError, ValueError, LookupError, TypeError) as exc:
         raise ModelError("DeepSeek 连接或响应格式异常，可从本回合继续。") from exc

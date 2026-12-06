@@ -512,7 +512,9 @@ def context(ctx):
                and m.get("kind")=="event" and isinstance(m.get("text"),str)]
     import rules_research
     import rules_web
-    return {"ranger_scene":ranger.scene_context(ctx),"web_terrain":rules_web.local_facts(ctx,ctx.get("当前地点","")),**adventure_road.travel_context(ctx),**rules_research.context(ctx),"downtime_epoch":ctx.get("当前主角视角编号",0),"arcane_facts":arcane_facts,"witnessed_transfers":witnessed,"origin":ctx.get("当前地点",""),"witness_location":ctx.get("当前地点",""),"routes":scenes,"request":ctx.get("输入",""),"last_scene":last_scene}
+    from adventure_registry import is_lost
+    road_context=adventure_road.travel_context(ctx) if is_lost(ctx) else {}
+    return {"ranger_scene":ranger.scene_context(ctx),"web_terrain":rules_web.local_facts(ctx,ctx.get("当前地点","")),**road_context,**rules_research.context(ctx),"downtime_epoch":ctx.get("当前主角视角编号",0),"arcane_facts":arcane_facts,"witnessed_transfers":witnessed,"origin":ctx.get("当前地点",""),"witness_location":ctx.get("当前地点",""),"routes":scenes,"request":ctx.get("输入",""),"last_scene":last_scene}
 
 
 def anchor_scene(draft,ctx,state,plan):
