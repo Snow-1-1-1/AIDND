@@ -22,11 +22,11 @@ EXTENT={MINOR:5,SILENT:15,MAJOR:20}
 SUMMARY={MINOR:"一段声响或五尺内物件影像；重施替换；按观察者调查或穿透后识破。",
          SILENT:"十五尺内视觉影像；动作移动、调查，逐观察者识破，专注终止消失。",
          MAJOR:"二十尺内多感官影像；动作移动、调查、触碰；六环起持久且无需专注。"}
-IMAGE_FIELDS = ("cast.illusion填写name、form、extent（最大边长数字，单位尺，如5；纯声可省略）、point、visible及允许的感官细节；全身掩护填clear_path:false。"
+IMAGE_FIELDS = ("cast.illusion填写name、form、extent（最大边长数字，单位尺，如5；纯声可省略）、point（距施法者的数字尺数，如20；沿战线反向用负数）、visible及允许的感官细节；全身掩护填clear_path:false。"
     "幻象不发光、不伤人。image_interact(actor,illusion_id,mode:touch/investigate/observe/dismiss)：调查用动作，触碰按观察者分别识破。远处观察传visible或audible。"
     "幻术学派易变幻象用reshape及illusion、visible:true。解除魔法指定illusion_id。")
 CONTRACTS = {
-    MINOR: "次级幻影的form填object或sound，物件最长5尺，施法距离30尺；声响用sound。" + IMAGE_FIELDS,
+    MINOR: "次级幻影的form按意图填object/sound/creature：静物填object，声响填sound，生物或晃动的人影如实填creature，由引擎说明限制。物件最长5尺，施法距离30尺。" + IMAGE_FIELDS,
     SILENT: "无声幻影的form填object/creature/phenomenon，限纯视觉；起点须可见。move传point变更影像位置。" + IMAGE_FIELDS,
     MAJOR: "高等幻影的form填object/creature/phenomenon，起点须可见，可加sound、smell、temperature；move传point，voice传sound。六环起持久且免专注。" + IMAGE_FIELDS,
 }
@@ -43,14 +43,25 @@ class ImpossibleImage(ValueError):
     pass
 
 
+# A single stated measurement can be surrounded by scene description.
+MEASURE=re.compile(r"(?P<sign>[+−负-]?)(?P<amount>(?:\d+(?:\.\d+)?|\.\d+)|[零一二两三四五六七八九十百]+)\s*(?:英)?尺")
+
+
 def number(value,label):
     if isinstance(value,str):
         from engine.rules_mobility import number as chinese_number
-        token=value.strip().removesuffix("尺").strip()
-        if re.fullmatch(r"[零一二两三四五六七八九十百]+",token):
-            value=chinese_number(token)
+        token=value.strip()
+        matches=list(MEASURE.finditer(token))
+        if len(matches)==1:
+            match=matches[0]
+            # A range with a shared unit has no single landing point.
+            if not re.search(r"[\d零一二两三四五六七八九十百]\s*(?:到|至|或|[-~～—])\s*$",token[:match.start("amount")]):
+                token=match["sign"]+match["amount"]
+        if re.fullmatch(r"[负−+-]?[零一二两三四五六七八九十百]+",token):
+            sign=-1 if token.startswith(("负","−","-")) else 1
+            value=sign*chinese_number(token.lstrip("负−+-"))
         else:
-            try:value=float(token)
+            try:value=float(token.replace("−","-").replace("负","-"))
             except ValueError:pass
     ok(type(value) in (int,float) and math.isfinite(value),f"请确定{label}的有限尺数。")
     return value
@@ -125,7 +136,7 @@ def image_spec(c,spell,spec):
     else:ok(form in {"object","creature","phenomenon"},"此法术需要物件、生物或其他可见现象的影像。")
     extent=0
     if form!="sound":
-        extent=number(spec.get("extent"),"影像最大边长")
+        extent=number(spec.get("extent"),"illusion.extent（影像最大边长）")
         ok(0<extent<=EXTENT[spell],f"{spell}的影像必须能放进边长{EXTENT[spell]}尺的立方体。")
     elif "extent" in spec:ok(spec["extent"] in (None,0),"纯声响没有可触及的可见外形。")
     allowed={"sound","smell","temperature"} if spell==MAJOR else {"sound"} if spell==MINOR and (form=="sound" or has(c,"精通次级幻影")) else set()
@@ -146,7 +157,7 @@ def cast(s,op,out,key,spell,rank,dc):
     c=checks.actor(s,key);spec=op.get("illusion")
     ok(not any(op.get(k) for k in ("target","targets","harmful","damage","condition","object","light","healing","item_grant")),
        "幻象作用于场景中的位置；任何真实生物、道具和状态变化应有独立来源。")
-    fields=image_spec(c,spell,spec);here=at(s,key);point=number(spec.get("point"),"幻象所在位置")
+    fields=image_spec(c,spell,spec);here=at(s,key);point=here+number(spec.get("point"),"illusion.point（幻象距施法者的位置）")
     ok(abs(point-here)<=RANGE[spell],"幻象的位置超出施法距离。")
     ok(spec.get("clear_path",True) is True,"指定位置与施法者之间有全身掩护，须选择路径畅通的源点。")
     if spell!=MINOR:

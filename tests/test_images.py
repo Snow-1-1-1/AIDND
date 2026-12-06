@@ -47,6 +47,19 @@ def operation(s,mode,actor="hero",ident=None,**kwargs):
 
 
 class ImageTests(unittest.TestCase):
+    def test_minor_image_spoken_distances_and_requested_form(self):
+        state=wizard()
+        state["scene_positions"]={"谷仓":{"hero":10}}
+        for description,point in (("坡边二十尺处",30),("弯道对面坡上，距阿吟约25尺",35)):
+            rules.apply(state,[cast(image.MINOR,point=description,extent="边长五尺")])
+            self.assertEqual(latest(state)["point"],point)
+        for field,value in (("point","坡边"),("point","十尺或二十尺"),("extent","很大")):
+            with self.assertRaisesRegex(ValueError,r"illusion\."+field):
+                rules.apply(state,[cast(image.MINOR,**{field:value})])
+        self.assertIn("object/sound/creature",image.CONTRACTS[image.MINOR])
+        with self.assertRaisesRegex(image.ImpossibleImage,"第260页"):
+            rules.apply(state,[cast(image.MINOR,form="creature",name="晃动的人影",point="坡边")])
+
     def test_minor_sound_replacement_observers_and_long_range_audibility(self):
         s=wizard();rules.apply(s,[cast(image.MINOR,form="sound",name="分三段的敲门声",point=30)])
         e=latest(s);self.assertEqual(e["senses"]["sound"],"分三段的敲门声");self.assertFalse(s["party"]["hero"]["concentration"])
