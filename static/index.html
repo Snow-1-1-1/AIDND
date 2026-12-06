@@ -14,11 +14,14 @@
   <script defer src="/static/spells.js"></script>
   <script defer src="/static/journal.js"></script>
   <script defer src="/static/app.js"></script>
+  <script defer src="/static/lobby.js"></script>
 </head>
 <body>
+<dialog id="lobby" aria-labelledby="lobby-title"><h1 id="lobby-title">战役大厅</h1><div id="lobby-content"></div><p id="lobby-error" role="status"></p></dialog>
 <header class="topbar">
   <div class="brand"><span class="brand-mark" data-icon="die"></span><span>旅人手记</span></div>
   <span class="top-divider"></span><span class="product-name">AI 地下城主</span>
+  <button type="button" id="switch-table">切换战役</button>
   <span class="save-status" role="status"><i></i><span id="status-label">正在读取</span></span>
 </header>
 <div class="app-layout">
@@ -37,7 +40,7 @@
   <main>
     <section class="campaign" aria-label="当前战役">
       <div class="campaign-content"><div class="campaign-label"><i data-icon="book"></i>当前战役</div>
-        <h1>凡戴尔的失落矿坑</h1>
+        <h1 id="campaign-title">冒险桌</h1>
         <div class="scene-meta"><span><i data-icon="pin"></i><b id="location">读取中</b></span><span><i data-icon="clock"></i><b id="game-time">—</b></span><button type="button" id="place-notes" hidden>此地手记</button></div>
       </div>
     </section>

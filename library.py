@@ -20,6 +20,7 @@ from bisect import bisect_right
 from contextlib import closing, contextmanager
 from fractions import Fraction
 from functools import lru_cache
+import adventure_registry
 import book_index
 import source_sections
 
@@ -27,7 +28,7 @@ ROOT = Path(__file__).resolve().parent
 BOOKS = Path(os.environ.get("AIDM_BOOKS_DIR", ROOT))
 DB = ROOT / ".aidm" / "library.sqlite3"
 PATTERNS = {"phb": "*玩家手册*.pdf", "dmg": "*城主指南*.pdf",
-            "monster": "怪物手册*.md", "campaign": "凡戴尔*.md"}
+            "monster": "怪物手册*.md", "campaign": "凡戴尔的失落矿坑.md"}
 LABELS = {"phb": "玩家手册", "dmg": "城主指南", "monster": "怪物手册", "campaign": "凡戴尔的失落矿坑"}
 VERSION = 8
 _lock = threading.Lock()
@@ -239,10 +240,16 @@ def _parse_monster(lines, source):
         level=0 if rank=="戏法" else int(rank[:-1])
         for spell in re.findall(r"\*([^*]+?)\*(?=[*,\s]|$)",line.strip()):spells[spell.strip()]=level
         if level:record.setdefault("monster_slots",{})[str(level)]=int(slots.split("法")[0])
+    uses={}
+    for label,line in re.findall(r"^>(随意|每项\d+/日)\s*:\s*([^\n]+)",body,re.M):
+        for spell in re.findall(r"\*([^*]+)\*",line):
+            uses[spell]=None if label=="随意" else int(re.search(r"\d+",label)[0])
+            spells.setdefault(spell,0)
+    if uses:record["innate_uses"]=uses
     if spells:
         record["monster_spells"]=spells
         record["casting_dc"]=int(match(r"法术豁免DC\s*(\d+)") or 10)
-        record["casting_ability"]={"智力":"int","感知":"wis","魅力":"cha"}.get(match(r"施法属性为(智力|感知|魅力)"),"int")
+        record["casting_ability"]={"智力":"int","感知":"wis","魅力":"cha"}.get(match(r"(?:施法属性为|使用)(智力|感知|魅力)"),"int")
     attacks = []
     for line in text.splitlines():
         hit = re.search(r"命中\s*([+-]\s*\d+)", line) or re.search(
@@ -354,10 +361,21 @@ def _named_variants(db, lines):
                 save(m[1],leader[1],leader[2],i)
 
 
+def bind_adventure(key):
+    """Called once in a dedicated manuscript worker, before any cached lookup."""
+    global DB, _ready
+    book=adventure_registry.registry(BOOKS)[key]
+    if key!=adventure_registry.LOST:
+        DB=ROOT/".aidm"/("library-"+book["path"].stem+".sqlite3")
+    PATTERNS["campaign"]=str(adventure_registry.manuscript(book,ROOT/".aidm"/"manuscripts").resolve())
+    LABELS["campaign"]=book["path"].stem
+    _ready=None
+
+
 def _files():
     result = {}
     for kind, pattern in PATTERNS.items():
-        found = sorted(BOOKS.glob(pattern))
+        found = [Path(pattern)] if Path(pattern).is_absolute() else sorted(BOOKS.glob(pattern))
         if len(found) != 1:
             raise FileNotFoundError(f"{BOOKS} 需要一份匹配 {pattern} 的资料，找到 {len(found)} 份。")
         result[kind] = found[0]
@@ -748,8 +766,8 @@ CAMPAIGN_ITEM_NAMES={
 
 def adventure_item_entry(hit):
     return bool(hit and hit.get("kind")=="campaign"
-                and " · 附录A：魔法物品 · 物品详述 · " in hit["title"]
-                and hit["text"].startswith("#### "))
+                and re.search(r"附录[A-Z]?[：:]魔法物品 · ",hit["title"])
+                and re.match(r"#{2,6} ",hit["text"]) and "物品详述（" not in hit["title"])
 
 
 def lookup(query,kinds=None,limit=4):

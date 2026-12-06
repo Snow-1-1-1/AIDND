@@ -1,4 +1,5 @@
 """Checkpoint a player's action before rolls and between model calls."""
+import table_store
 import copy
 import json
 import os
@@ -35,6 +36,7 @@ class Conflict(Exception):
 
 
 def database():
+    if table:=table_store.current.get():return table_store.path(table)
     return Path(os.environ.get("AIDM_SAVE", Path(__file__).parent / ".aidm" / "campaign.sqlite3"))
 
 
@@ -324,7 +326,7 @@ def snapshot():
         row = db.execute("SELECT * FROM turns WHERE stage!='done'").fetchone()
         chat = party_witnesses.player_messages(messages(db,world["epoch"]))
         notes = player_journal.notebook(world,chat)
-        return {"id":"local","party":public_party(state),"location":world["location"],"minutes":world["elapsed"],"rules_minutes":state["minutes"],
+        return {"id":(table_store.current.get() or {}).get("id","local"),"campaign_id":world.get("campaign_id","lost_mine"),"party":public_party(state),"location":world["location"],"minutes":world["elapsed"],"rules_minutes":state["minutes"],
                 "unfinished_hero_name":state.get("unfinished_hero",{}).get("name",""),
                 "unfinished_ability_allocation":rules.ability_generation.recover_fixed(state),
                 "unfinished_hero_choices":{k:v for k,v in state.get("unfinished_hero",{}).items()
@@ -1605,6 +1607,11 @@ def _run(action_id, text):
             reply["before_adventure"]=True
             advance(action_id,stage,"resolved",reply)
             continue
+        if stage=="new" and world.get("campaign_id","lost_mine")!="lost_mine":
+            reply=rules.primal.checkpoint(text,state,world) if rules.parry.pending_type(state) else None
+            reply=reply or director.manuscript_turn(text,state,world,recent,action_id)
+            advance(action_id,stage,"resolved",reply)
+            continue
         if stage=="new" and not state["combat"].get("active"):
             if inspected:=inspect_scene(text,state,world,action_id,recent):
                 next_stage,data=inspected
@@ -2183,6 +2190,9 @@ def _run(action_id, text):
                 ck["world"]["elapsed"]=max(ck["world"]["elapsed"],round(world["elapsed"]+spent,2))
             world = ck["world"]
             reply = ck.get("fixed_reply") or director.narrate(ck["draft"],ck["plan"].get("risk",""))
+            if world.get("campaign_id","lost_mine")!="lost_mine" and not world.get("story") and ck["state"]["party"].get("hero"):
+                reply+="\n\n"+worldbook.opening(world)
+                ck["state"]["scene_location"]=world["location"]
             cited = ck["plan"].get("citations",[])
             sources = [h["title"] for h in ck["sources"] if h["kind"] in ("phb","dmg") and h["id"] in cited]
             evidence=ck.get("evidence",ck.get("plan",{}).get("verified",[]))
@@ -2270,6 +2280,8 @@ def _run(action_id, text):
                     message["evidence"]=[*message["evidence"],proof]
                     message["sources"]=list(dict.fromkeys([*message["sources"],proof["title"]]))
             with connection() as db:
+                table=table_store.current.get()
+                if table:table_store.attach(db)
                 message["stats"]=call_totals(db,action_id)
                 started=db.execute("SELECT started_ms FROM turns WHERE id=?",(action_id,)).fetchone()[0]
                 if started is not None:
@@ -2281,5 +2293,6 @@ def _run(action_id, text):
                 if not cur.rowcount:
                     raise Conflict("回合已由另一请求完成，请刷新。")
                 db.execute("UPDATE game SET state=?,world=? WHERE id=1",(dump(ck["state"]),dump(world)))
+                if table:table_store.sync(db,ck["state"]["party"].get("hero"),world,table)
             return snapshot()
 

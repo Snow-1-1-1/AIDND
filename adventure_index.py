@@ -5,7 +5,7 @@ from functools import lru_cache
 import re
 
 
-NUMBERED = re.compile(r"^(\d{1,2})(?:[.．、]\s*|\s+)(.+)")
+NUMBERED = re.compile(r"^([A-Za-z]*\d{1,2})(?:[.．、:：]\s*|\s+)(.+)")
 INTRO = {"通用特征", "角色等级", "经验值奖励", "游荡怪物"}
 NUMBER = r"(\d{1,2}|[一二两三四五六七八九十]{1,3})"
 ROOM_REQUEST = re.compile(r"(?:区域|房间|房号|房間|area\s*|#)\s*"+NUMBER+r"(?!\d)|(?<!\d)(?:第\s*)?" +
@@ -17,6 +17,7 @@ SPATIAL = re.compile("连通|相通|连接|通道|通向|通往|门|入口|出�
 
 
 def room_number(text):
+    if code:=re.search(r"(?<![A-Za-z0-9])([A-Za-z]+\d{1,2})(?![A-Za-z0-9])",text):return code[1].upper()
     if re.fullmatch(r"\s*\d{1,2}\s*", text):
         return int(text)
     hit = ROOM_REQUEST.search(text)
@@ -72,8 +73,8 @@ def catalog(path, stamp):
     maps = set()
     for ix, (_, _, title) in enumerate(headings):
         numbered = NUMBERED.match(title)
-        if numbered and int(numbered[1]) == 1:
-            maps.add(next(t for _, d, t in reversed(headings[:ix]) if d <= 3 and t not in INTRO))
+        if numbered and int(re.search(r"\d+",numbered[1])[0]) == 1:
+            maps.add(next((t for _, d, t in reversed(headings[:ix]) if d <= 3 and t not in INTRO),""))
     result = []
     site = chapter = scene = ""
     room = 0
@@ -89,7 +90,7 @@ def catalog(path, stamp):
             scene = title
             room = 0
         elif numbered:
-            room = int(numbered[1])
+            room = int(numbered[1]) if numbered[1].isdigit() else numbered[1].upper()
             scene = numbered[2].strip()
         elif depth <= 3 and title not in INTRO:
             if room:

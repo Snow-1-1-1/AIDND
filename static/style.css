@@ -116,3 +116,8 @@ dialog::backdrop{background:#14271f77}
   .dice-enter .chat-die { animation:chat-die-roll .72s ease-out both; }
   @keyframes chat-die-roll { from { transform:translateX(-.35rem) rotate(-190deg) scale(.75); } 70% { transform:rotate(16deg) scale(1.08); } to { transform:none; } }
 }
+#lobby{width:min(42rem,90vw);max-height:82vh;border:1px solid #b9b49d;border-radius:.7rem;background:#f8f6ed;color:#273930;padding:clamp(1rem,4vw,2.2rem)}
+#lobby::backdrop{background:rgb(20 34 28/.76)}
+#lobby article{padding:1rem 0;border-bottom:1px solid #d4ceba}#lobby h2,#lobby h3{margin:.4rem 0}#lobby small{display:block;color:#536450}
+#lobby button,#switch-table{border:1px solid #929b83;border-radius:.35rem;background:#ecefe3;color:#233829;padding:.45rem .8rem;cursor:pointer}
+#lobby button{margin:.55rem .4rem 0 0}#lobby[data-working] button{opacity:.6;pointer-events:none}

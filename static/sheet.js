@@ -54,10 +54,11 @@ function actorText() { return selectedActor==="hero" ? "主角" : "同伴"; }
 function querySubject(card) { return actorText()+"「"+card.name+"」"; }
 function loadBook() {
   if (bookData || bookTask) return;
+  const table=activeTable;
   bookTask = request("/api/catalog")
-    .then(data=>{ bookData=data.groups; bookError=""; })
-    .catch(err=>{bookError=err.message;})
-    .finally(()=>{bookTask=null;if(["party","inventory","spells"].includes(activePanel))renderSheet();});
+    .then(data=>{if(table===activeTable){bookData=data.groups; bookError="";}})
+    .catch(err=>{if(table===activeTable)bookError=err.message;})
+    .finally(()=>{if(table===activeTable){bookTask=null;if(["party","inventory","spells"].includes(activePanel))renderSheet();}});
 }
 function section(parent, title) {
   const box = element("section","card-section");

@@ -756,11 +756,12 @@ def npc_actions(ctx, state, key, feedback):
     if rules.sleep_magic.sleeping(rules.actor(state,key)):return []
     import adventure_road
     import adventure_kennel
-    if not feedback and (kennel:=adventure_kennel.tactics(state,key)) is not None:return kennel
+    lost=state.get("campaign_id","lost_mine")=="lost_mine"
+    if lost and not feedback and (kennel:=adventure_kennel.tactics(state,key)) is not None:return kennel
     import adventure_bridge
-    if not feedback and (bridge:=adventure_bridge.tactics(state,key)) is not None:return bridge
-    if retreat:=adventure_road.last_raider_turn(state,key):return retreat
-    if not feedback:
+    if lost and not feedback and (bridge:=adventure_bridge.tactics(state,key)) is not None:return bridge
+    if lost and (retreat:=adventure_road.last_raider_turn(state,key)):return retreat
+    if lost and not feedback:
         import adventure_lookout
         if (local:=adventure_lookout.tactics(ctx,state,key)) is not None:return local
         attack=adventure_road.opening_tactics(state,key,ctx)
@@ -1543,3 +1544,45 @@ def narrate(draft, risk):
     if isinstance(risk,str) and risk.strip() and risk.strip() not in scene:
         return risk.strip() + "\n\n" + scene
     return scene
+
+def manuscript_turn(text,state,world,recent,turn):
+    """Adjudicate an independent manuscript using its actual scene and source references."""
+    if not world.get("story"):
+        reply=worldbook.opening(world)
+        state["scene_location"]=world["location"]
+        return {"state":state,"world":world,"plan":{},"outcomes":[],"sources":[],"fixed_reply":reply}
+    current=world["story"][-1]["id"]
+    rows=worldbook.manuscript_rows(world)
+    allowed={r.ref for r in rows}
+    here=next((i for i,r in enumerate(rows) if r.ref==current),0)
+    hits=[library.read(current),*worldbook.anchors(text,world),*library.lookup(text,["campaign"],4),
+          *(library.read(r.ref) for r in rows[here+1:here+3])]
+    refs={h["id"]:h for h in hits if h and h["id"] in allowed}
+    sources=[*refs.values(),*library.lookup(text,["phb","dmg"],3)]
+    ctx={"行动":text,"地点":world["location"],"锚点":current,"资料":[{"id":h["id"],"正文":h["text"][:1900]} for h in sources],
+         "近期对话":compact_dialogue(recent),"队伍":state["party"],"战斗":state["combat"],"在场生物":state["enemies"],
+         "既有人物":world.get("people",{}),"亲历":world.get("story",[])[-8:]}
+    plan=deepseek.ask("按本局模组与2014规则返回JSON {ops:[],anchor:本次抵达的资料id,location:实际地点}。可自由绕路，未抵达新锚点沿用原锚点。只规划玩家当前实际行动；资源、施法、经验、战斗、购物等须通过引擎。"+rules.schema(),ctx,stage="模组裁定")
+    ops=plan.get("ops",[])
+    rules.require(isinstance(ops,list) and len(ops)<=40,"本轮动作格式有误")
+    out=rules.apply(state,ops,sources,user_request=text)
+    anchor=plan.get("anchor") or current
+    if anchor not in refs:anchor=current
+    place=plan.get("location") or world["location"]
+    fight=state["combat"]
+    for _ in range(2*len(fight.get("order",[]))):
+        if not fight.get("active") or rules.parry.pending_type(state):break
+        key=fight["order"][fight["index"]]
+        if not any(state["enemies"].get(k,{}).get("status")=="alive" for k in fight["order"]):
+            out.extend(rules.apply(state,[{"op":"end_combat"}]));break
+        if key=="hero":break
+        npc_ctx={"输入":text,"当前地点":world["location"],"近期对话":compact_dialogue(recent),"资料摘录":sources}
+        moves=[] if rules.actor(state,key)["status"]!="alive" or key in fight.get("surprised",[]) else npc_actions(npc_ctx,state,key,"")
+        out.extend(rules.apply(state,[*moves,{"op":"turn"}],sources))
+        fight=state["combat"]
+    story=deepseek.ask("根据当前模组写出玩家可见的一轮对话与现场。只叙述已结算的结果，未发现的情报保密。返回JSON {observations:正文,memories:[],npc_updates:[]}。"+MEMORY_SCHEMA+worldbook.SCHEMA, {**ctx,"结算":out,"目的地":place},stage="模组叙事")
+    story.update(location=place,canonical_scene=False)
+    remember(world,story,max(0,state["minutes"]-world["elapsed"]),turn)
+    world.setdefault("story",[]).append({"id":anchor,"location":place,"cause":text[:160],"time":world["elapsed"]})
+    state["scene_location"]=place
+    return {"state":state,"world":world,"plan":plan,"outcomes":out,"sources":sources,"fixed_reply":story["observations"]}

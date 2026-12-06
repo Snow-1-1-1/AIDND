@@ -384,8 +384,9 @@ def apply(state,op,out,sources,ctx=None):
             elif "hot" in op:
                 supply.handle(state,{"mode":"climate","actor":k,"hot":op["hot"]},out,sources,ctx)
     import adventure_road
+    lost=state.get("campaign_id","lost_mine")=="lost_mine"
     transport_ctx=ctx or {}
-    if (mode=="walk" and "hero" in party and adventure_road.has_route_wagon(state,transport_ctx)
+    if (lost and mode=="walk" and "hero" in party and adventure_road.has_route_wagon(state,transport_ctx)
             and adventure_road.wants_reins(transport_ctx.get("request",""))):
         r.require(op.get("transport") in {"货车","牛车","四轮货车"},"玩家明确驾驶实际受托的货车。行程须记录 transport 为货车。")
     if op.get("transport") not in (None,"步行","foot"):
@@ -393,7 +394,7 @@ def apply(state,op,out,sources,ctx=None):
         r.require(isinstance(vehicle,str) and vehicle in {"客车","货车","四轮货车","马车","牛车"},"此行程适用于徒步或有依据的陆上车辆。")
         known=any(state["party"][k].get("inventory",{}).get(vehicle,0)>0 for k in party)
         from adventure_delivery import grantable
-        if not adventure_road.record(state).get("robbed") and grantable(state,(ctx or {}).get("origin","")):
+        if lost and not adventure_road.record(state).get("robbed") and grantable(state,(ctx or {}).get("origin","")):
             wording=r"(?:把|将).{0,8}"+vehicle+r".{0,5}(?:交给|借给|托付给)你|(?:你|你们).{0,10}(?:驾着|赶着|驾驶|掌着|拿到了).{0,6}"+vehicle
             known=known or any(re.search(wording,row["text"]) for row in (ctx or {}).get("routes",[]))
             known=known or (adventure_road.has_route_wagon(state,transport_ctx) and not adventure_road._other_cart_or_question(transport_ctx.get("request","")) and vehicle in {"牛车","货车","四轮货车"})
@@ -440,7 +441,7 @@ def apply(state,op,out,sources,ctx=None):
             r.require(not route.get("lost_tracks"),"需要先花时间重新寻找已丢失的踪迹。")
             tracking=track(state,op,party,terrain,out,route,ctx=ctx)
         forage_origin=(ctx or {}).get("origin") or route["location"]
-        if mode=="walk":
+        if lost and mode=="walk":
             import adventure_road
             waypoint=adventure_road.remaining(state,route,party,ctx)
             if waypoint is None:
@@ -495,7 +496,7 @@ def apply(state,op,out,sources,ctx=None):
     elif town_limit is not None and moved:
         from adventure_delivery import record_leg
         record_leg(state,state["travel"]["last"],ctx,op.get("transport"))
-    elif moved and mode=="walk":
+    elif lost and moved and mode=="walk":
         adventure_road.record_wagon_leg(state,state["travel"]["last"],transport_ctx,op.get("transport"))
     return state["travel"]["last"]
 

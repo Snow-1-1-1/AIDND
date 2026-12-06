@@ -1055,7 +1055,7 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
         if "stat_traits" not in unit and unit.get("species"):
             from library import monster
             printed=monster(unit["species"]) or {}
-            for field in ("stat_traits","charged_actions","casting_dc","casting_ability","monster_slots","monster_spells","size","creature_type","condition_immunities","damage_immunities","resistances","vulnerabilities"):
+            for field in ("stat_traits","charged_actions","innate_uses","casting_dc","casting_ability","monster_slots","monster_spells","size","creature_type","condition_immunities","damage_immunities","resistances","vulnerabilities"):
                 if field in printed:unit.setdefault(field,printed[field])
             unit.setdefault("stat_traits",{})
             if unit.get("monster_spells"):
@@ -2336,7 +2336,7 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
 def monster_rider(state,key,target,text,critical,out):
     victim=actor(state,target)
     if victim["status"]=="dead":return
-    extra=re.search(r"加上\d+\((\d+d\d+)\)点(\w{2})伤害",text)
+    extra=re.search(r"加上\d+点?\((\d+d\d+)\)点?(\w{2})伤害",text)
     if extra:harm(state,target,damage_roll(state,extra[1],out,extra[2],critical),out,key,damage_type=extra[2])
     check=re.search(r"DC\s*(\d+)的(力量|敏捷|体质|感知)豁免",text)
     if not check or not any(word in text for word in ("击倒地","击倒在地","麻痹状态","震慑状态","中毒状态","豁免失败则受到")):return
@@ -2833,6 +2833,13 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
             if level>max([i for i,v in enumerate(c.get("slot_max",[]),1) if v]+[0]):
                 if not d20(state,out,"卷轴施法检定",mod(c,ability),10+level,actor_key=key,ability=ability)[0]:return
         else:book_actions.update_charges(state,{"actor":key,"amount":device["cost"],"source":device["source"]},c,item,device["body"],out)
+    elif npc and s in c.get("innate_uses",{}):
+        rank=next((pool[s] for pool in tables()[0].values() if s in pool),level)
+        cap=c["innate_uses"][s]
+        if cap is not None:
+            usage=c.setdefault("innate_daily",{});day=int(state["minutes"]//1440)
+            spent=usage.get(s,[day,0]);count=spent[1] if spent[0]==day else 0
+            require(count<cap,"该法术的每日次数已用尽");usage[s]=[day,count+1]
     elif npc and level:
         rank=integer(op.get("rank",level),level,9,"怪物法术位")
         slots=c["monster_slots"];require(slots.get(str(rank),0)>0,"数据块法术位用尽");slots[str(rank)]-=1
@@ -3226,6 +3233,7 @@ def process(state,op,out,sources):
     import book_actions
     if op["op"] in book_actions.OPS: return book_actions.apply(state,op,out,sources)
     kind=op["op"]; key=op.get("actor","hero")
+    if state.get("campaign_id","lost_mine")!="lost_mine":require(kind not in {"bridge_notice","kennel","barthen_delivery"},"此动作只属于失落矿坑")
     if kind in {"light_object","dismiss_light","read_magic"}:return exploration_magic.operate(state,op,out)
     if kind=="scene_lighting":
         require(type(op.get("direct_sunlight")) is bool,"须明确当前地点是否阳光直射")

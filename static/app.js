@@ -60,13 +60,14 @@ let busy = false;
 let error = "";
 let outstanding = null;
 
+let activeTable = "";
 function storageGet(key) {
-  try { return sessionStorage.getItem("aidm." + key); } catch { return null; }
+  try { return sessionStorage.getItem("aidm." + activeTable + "." + key); } catch { return null; }
 }
 function storageSet(key, value) {
   try {
-    if (value == null) sessionStorage.removeItem("aidm." + key);
-    else sessionStorage.setItem("aidm." + key, value);
+    if (value == null) sessionStorage.removeItem("aidm." + activeTable + "." + key);
+    else sessionStorage.setItem("aidm." + activeTable + "." + key, value);
   } catch { /* A private browsing profile can disable storage. */ }
 }
 
@@ -399,6 +400,7 @@ function accept(snapshot, animateId = null) {
 }
 async function request(path, init) {
   let response;
+  if (activeTable && /^\/api\/(game|turn|pending|catalog|references?)(?:[/?]|$)/.test(path)) path=path.replace("/api/","/api/tables/"+encodeURIComponent(activeTable)+"/");
   try { response = await fetch(path, {...init, cache:"no-store"}); }
   catch { throw new Error("本地服务连接中断，请检查服务后重试。"); }
   const payload = await response.json().catch(() => null);
@@ -497,4 +499,3 @@ $("#sheet").addEventListener("click", (event) => {
 });
 $("#input").value = storageGet("draft") || "";
 refreshIcons();
-loadGame();

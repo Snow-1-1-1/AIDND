@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+import table_store
 import campaign
 import deepseek
 import library
@@ -23,8 +24,9 @@ turn_lock = threading.Lock()
 @asynccontextmanager
 async def lifespan(app):
     library.prepare()
-    campaign.init()
-    yield
+    table_store.initialize()
+    try:yield
+    finally:table_store.shutdown()
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
@@ -107,7 +109,8 @@ def turn(turn: Turn):
     if not turn_lock.acquire(blocking=False):
         raise HTTPException(409,"DM 正在处理一项行动，请稍候再刷新。")
     try:
-        return campaign.run(str(turn.id),text)
+        with table_store.scope(table_store.lookup("legacy")):
+            return campaign.run(str(turn.id),text)
     except campaign.Conflict as exc:
         raise HTTPException(409,str(exc)) from exc
     except deepseek.AccountError as exc:
@@ -129,6 +132,74 @@ def discard(action_id: UUID):
         raise HTTPException(409,str(exc)) from exc
     finally:
         turn_lock.release()
+
+
+class NewTable(BaseModel):
+    campaign_id: str
+
+
+class Seat(BaseModel):
+    hero_id: str
+
+
+def table_call(save,operation,*args):
+    try:return table_store.call(save,operation,*args)
+    except ValueError as exc:raise HTTPException(422,str(exc)) from exc
+    except campaign.Conflict as exc:raise HTTPException(409,str(exc)) from exc
+    except deepseek.ModelError as exc:raise HTTPException(502,str(exc)) from exc
+
+
+@app.get("/api/lobby")
+def lobby():
+    return table_store.lobby()
+
+
+@app.post("/api/tables")
+def new_table(body:NewTable):
+    try:return table_store.create(body.campaign_id)
+    except ValueError as exc:raise HTTPException(422,str(exc)) from exc
+
+
+@app.get("/api/tables/{save}/game")
+def table_game(save:str):
+    return table_call(save,"snapshot")
+
+
+@app.post("/api/tables/{save}/seat")
+def table_seat(save:str,body:Seat):
+    return table_call(save,"seat",body.hero_id)
+
+
+@app.post("/api/tables/{save}/turn")
+def table_turn(save:str,body:Turn):
+    return table_call(save,"turn",str(body.id),body.text.strip())
+
+
+@app.get("/api/tables/{save}/turn/{action_id}/progress")
+def table_progress(save:str,action_id:UUID):
+    try:table=table_store.lookup(save)
+    except ValueError as exc:raise HTTPException(404,str(exc)) from exc
+    with table_store.scope(table):return turn_progress(action_id)
+
+
+@app.delete("/api/tables/{save}/pending/{action_id}")
+def table_cancel(save:str,action_id:UUID):
+    return table_call(save,"cancel",str(action_id))
+
+
+@app.get("/api/tables/{save}/reference")
+def table_reference(save:str,id:str):
+    return table_call(save,"reference",id)
+
+
+@app.get("/api/tables/{save}/references")
+def table_references(save:str,q:str):
+    return table_call(save,"references",q)
+
+
+@app.get("/api/tables/{save}/catalog")
+def table_catalog(save:str):
+    return table_call(save,"catalog")
 
 
 app.mount("/static",StaticFiles(directory=ROOT/"static"),name="static")

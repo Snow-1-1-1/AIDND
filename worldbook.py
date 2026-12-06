@@ -24,9 +24,36 @@ def _outline(path, stamp):
     return result
 
 
-def anchors(query, world, route=None):
+def manuscript_rows(world):
+    from adventure_registry import PART
     path=library._files()["campaign"]
     rows=adventure_index.catalog(path,path.stat().st_mtime_ns)
+    if world.get("campaign_id")==PART:
+        start=next(r.line for r in rows if r.chapter.startswith("第5章"))
+        return [r for r in rows if r.line>=start]
+    return rows
+
+
+def opening(world):
+    import adventure_registry
+    book=adventure_registry.registry(library.BOOKS)[world["campaign_id"]]
+    rows=manuscript_rows(world)
+    start=next((r for r in rows if r.title==book["anchor"]),rows[0])
+    chapter=[r for r in rows if r.chapter==start.chapter and r.line>=start.line]
+    for row in chapter:
+        hit=library.read(row.ref)
+        quotes=[line[2:].strip() for line in hit["text"].splitlines() if line.startswith(">>") and line[2:].strip()]
+        if quotes:break
+    else:
+        row=start
+        quotes=[f"你来到{book['place']}。本次冒险从「{start.title}」开始。"]
+    world["location"]=book["place"]
+    world["story"]=[{"id":row.ref,"location":world["location"],"cause":start.title,"time":world["elapsed"]}]
+    return "\n\n".join(quotes)
+
+
+def anchors(query, world, route=None):
+    rows=manuscript_rows(world)
     trail=world.get("story",[])
     follow_module=(route or route_for(query,world,"沿用"))!="支线"
     refs=[]
@@ -44,8 +71,7 @@ def anchors(query, world, route=None):
 
 def matches_scene(hit, anchors):
     """Scope optional global-search room matches to the DM's actual scene."""
-    path=library._files()["campaign"]
-    rows=adventure_index.catalog(path,path.stat().st_mtime_ns)
+    rows=manuscript_rows(world)
     def section(ref):
         normal=ref.split(":",2)
         return next((r for r in rows if r.ref==":".join(normal[:2])),None)
