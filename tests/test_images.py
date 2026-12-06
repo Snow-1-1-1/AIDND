@@ -60,6 +60,10 @@ class ImageTests(unittest.TestCase):
         with self.assertRaisesRegex(image.ImpossibleImage,"第260页"):
             rules.apply(state,[cast(image.MINOR,form="creature",name="晃动的人影",point="坡边")])
 
+    def test_minor_creature_rejection_precedes_extra_field_validation(self):
+        with self.assertRaisesRegex(image.ImpossibleImage,"第260页"):
+            rules.apply(wizard(),[cast(image.MINOR,form="creature",name="人影",details="来回晃动")])
+
     def test_minor_sound_replacement_observers_and_long_range_audibility(self):
         s=wizard();rules.apply(s,[cast(image.MINOR,form="sound",name="分三段的敲门声",point=30)])
         e=latest(s);self.assertEqual(e["senses"]["sound"],"分三段的敲门声");self.assertFalse(s["party"]["hero"]["concentration"])

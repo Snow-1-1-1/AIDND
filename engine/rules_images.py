@@ -22,7 +22,7 @@ EXTENT={MINOR:5,SILENT:15,MAJOR:20}
 SUMMARY={MINOR:"一段声响或五尺内物件影像；重施替换；按观察者调查或穿透后识破。",
          SILENT:"十五尺内视觉影像；动作移动、调查，逐观察者识破，专注终止消失。",
          MAJOR:"二十尺内多感官影像；动作移动、调查、触碰；六环起持久且无需专注。"}
-IMAGE_FIELDS = ("cast.illusion填写name、form、extent（最大边长数字，单位尺，如5；纯声可省略）、point（距施法者的数字尺数，如20；沿战线反向用负数）、visible及允许的感官细节；全身掩护填clear_path:false。"
+IMAGE_FIELDS = ("cast.illusion填写name、form、extent（最大边长数字，单位尺，如5；纯声可省略）、point（距施法者的数字尺数，如20；沿战线反向用负数）、visible；感官细节按法术允许的范围填写sound、smell、temperature；全身掩护填clear_path:false。"
     "幻象不发光、不伤人。image_interact(actor,illusion_id,mode:touch/investigate/observe/dismiss)：调查用动作，触碰按观察者分别识破。远处观察传visible或audible。"
     "幻术学派易变幻象用reshape及illusion、visible:true。解除魔法指定illusion_id。")
 CONTRACTS = {
@@ -127,10 +127,10 @@ def grant(c,op=None):
 
 def image_spec(c,spell,spec):
     ok(isinstance(spec,dict),"请说明本次幻象的外形、具体感官和大小。")
-    ok(set(spec)<={"name","form","extent","point","visible","clear_path","sound","smell","temperature"},"该法术仅能指定原文列出的幻象外形和感官。")
     form=spec.get("form")
     if spell==MINOR and form=="creature":
         raise ImpossibleImage("《玩家手册》第260页：次级幻影只能制造物件的静止影像或声响，无法造出移动的生物影像。")
+    ok(set(spec)<={"name","form","extent","point","visible","clear_path","sound","smell","temperature"},"该法术仅能指定原文列出的幻象外形和感官。")
     name=text(spec.get("name"),"幻象的样子或声音")
     if spell==MINOR:ok(form in {"object","sound"},"次级幻影只能制造物件的影像或声响。")
     else:ok(form in {"object","creature","phenomenon"},"此法术需要物件、生物或其他可见现象的影像。")
