@@ -1,10 +1,6 @@
 """PHB spell attacks whose next-turn effects depend on who cast or was hit."""
-from engine import attacks
 from engine import characters
 from engine import checks
-from engine import rules_conditions
-from engine import rules_effects
-from engine import rules_feat_support
 from engine import rules_forms
 from functools import lru_cache
 import re
@@ -112,3 +108,15 @@ def near_enemy(state,key):
         if distance>5 or c["status"]!="alive" or "失能" in rules_conditions.all_names(c):continue
         if rules_conditions.sees_unit(state,other,key,distance):return True
     return False
+
+
+def bind_rule_extensions(
+    *, attacks_provider, rules_conditions_provider, rules_effects_provider,
+    rules_feat_support_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, rules_conditions, rules_effects, rules_feat_support
+    attacks = attacks_provider
+    rules_conditions = rules_conditions_provider
+    rules_effects = rules_effects_provider
+    rules_feat_support = rules_feat_support_provider

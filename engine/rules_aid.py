@@ -2,7 +2,6 @@
 from engine import checks
 from engine import rules_beasts
 from engine import rules_conditions
-from engine import rules_d4
 from engine import rules_dragonborn
 from engine import rules_effects
 from engine import rules_familiar
@@ -117,3 +116,11 @@ def guard(ops):
         if op.get("op") in {"ruling","effect","book_binding","book_progress"}:
             checks.require(op.get("name") != NAME and op.get("source") not in {NAME, REF, "phb:p211-s3:1"},
                       "援助术通过实际施法、目标和时钟结算")
+
+
+def bind_rule_extensions(
+    *, rules_d4_provider,
+):
+    """Install domain providers during engine initialization."""
+    global rules_d4
+    rules_d4 = rules_d4_provider

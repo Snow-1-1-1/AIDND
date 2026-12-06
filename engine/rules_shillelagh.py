@@ -1,11 +1,10 @@
 """PHB 275. The enchantment belongs to one weapon while its caster holds it."""
-from engine import attacks
+from engine import rules_weapon_bond
 from engine import characters
 from engine import checks
 from engine import rules_conditions
 from engine import rules_divination
 from engine import rules_exploration_magic
-from engine import rules_weapon_bond
 import re
 
 
@@ -175,3 +174,11 @@ def drop(state,op,out):
     if linked:rules_weapon_bond.dropped(state,c,row,[linked])
     rules_divination.transfer(state,c["id"],loc,name);sync(c);characters.recalc_ac(c)
     out.append(f"{c['name']}松手，将{name}放在脚边；橡棍术随即结束。")
+
+
+def bind_rule_extensions(
+    *, attacks_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks
+    attacks = attacks_provider

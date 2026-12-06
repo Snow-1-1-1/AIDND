@@ -1,6 +1,4 @@
-from engine import attacks
 from engine import checks
-from engine import initiative
 from engine import rules_conditions
 from engine import rules_divination
 from engine import rules_effects
@@ -69,8 +67,8 @@ def _validate_target(s,key,target):
     checks.require(not unit.get("concealed") and key not in hidden,"无法锁定尚未发现的生物。")
 
     place=s.get("scene_location","")
-    if place in adventure_hooks.for_campaign(s).adventure_kennel.PLACES and not (independent or true and dist<=true):
-        checks.require(adventure_hooks.for_campaign(s).adventure_kennel.sees(s,key,place),"当前洞室里看不见目标。")
+    if not (independent or true and dist<=true):
+        checks.require(adventure_hooks.for_campaign(s).allows_sight(s,key,place),"当前洞室里看不见目标。")
     checks.require(independent or "目盲" not in cn and not ({"隐形","隐形术","高等隐形术"}&tn and "妖火" not in tn and not (true and dist<=true or "识破隐形" in cn))
               and (true and dist<=true or not rules_exploration_magic.dark_line(s,key,target)),"脆弱诅咒须实际看见目标。")
     rules_conditions.check_hostility(s,key,[target])
@@ -207,3 +205,12 @@ def sheet(s,key):
     if not m:return None
     target=m["target"];known=s["party"].get(target) or s.get("enemies",{}).get(target,{})
     return {"name":NAME+" · "+known.get("name",target)+" · "+ABILITIES[m["ability"]]+(" · 可在后续回合转咒" if m.get("zero") else ""),"until":m["until"]}
+
+
+def bind_rule_extensions(
+    *, attacks_provider, initiative_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, initiative
+    attacks = attacks_provider
+    initiative = initiative_provider

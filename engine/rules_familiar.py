@@ -1,7 +1,5 @@
 """Find Familiar, PHB physical page 240. Bond identity survives a change of form."""
-from engine import attacks
 from engine import checks
-from engine import damage as damage_module
 from engine import initiative
 from engine import rules_beasts
 from books import catalog as rules_catalog
@@ -425,3 +423,12 @@ def guard(s,op,request=None):
         if not own(s,target) or kind in {"turn","end_combat"}:continue
         pet=units(s)[target]
         checks.require(pet["presence"]=="present" and point(s,target) is not None,"魔宠尚未在当前场景显形。")
+
+
+def bind_rule_extensions(
+    *, attacks_provider, damage_module_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, damage_module
+    attacks = attacks_provider
+    damage_module = damage_module_provider

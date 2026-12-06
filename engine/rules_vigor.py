@@ -1,12 +1,9 @@
 """Heroism and Armor of Agathys, PHB 250/215. Temporary HP retain their source."""
 from engine import checks
-from engine import damage
-from engine import rules_beasts
 from engine import rules_conditions
 from engine import rules_divination
 from engine import rules_effects
 from engine import rules_exploration_magic
-from engine import rules_familiar
 import math
 import re
 
@@ -110,3 +107,13 @@ def retaliate(s,attacker,wearer,amount,out):
     if not amount:return
     out.append(f"{ARMOR}在近战命中时反击，对{checks.actor(s,attacker)['name']}造成 {amount} 点冷冻伤害，按其抗性结算。")
     damage.harm(s,attacker,amount,out,wearer,damage_type="冷冻",spell=True)
+
+
+def bind_rule_extensions(
+    *, damage_provider, rules_beasts_provider, rules_familiar_provider,
+):
+    """Install domain providers during engine initialization."""
+    global damage, rules_beasts, rules_familiar
+    damage = damage_provider
+    rules_beasts = rules_beasts_provider
+    rules_familiar = rules_familiar_provider

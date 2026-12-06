@@ -1,11 +1,9 @@
 """Object, creature and sound images from PHB 258, 260 and 276."""
 from engine import checks
-from engine import initiative
 from engine import rules_build
 from books import catalog as rules_catalog
 from engine import rules_conditions
 from engine import rules_divination
-from engine import rules_effects
 from engine import rules_exploration_magic
 from engine import rules_forms
 from engine import rules_silence
@@ -24,9 +22,16 @@ EXTENT={MINOR:5,SILENT:15,MAJOR:20}
 SUMMARY={MINOR:"一段声响或五尺内物件影像；重施替换；按观察者调查或穿透后识破。",
          SILENT:"十五尺内视觉影像；动作移动、调查，逐观察者识破，专注终止消失。",
          MAJOR:"二十尺内多感官影像；动作移动、调查、触碰；六环起持久且无需专注。"}
-SCHEMA="""次级幻影、无声幻影、高等幻影用 cast.illusion:{name:幻象的外观或声音,form:object/creature/phenomenon/sound,extent:影像最长边尺数,point:当前地点的战线绝对尺坐标,visible:此点确实可见,sound:可选的声响,smell:可选气味,temperature:可选无害温度}。纯声音不用extent。只产生感官印象，不能发光照亮、伤害、攻击、授予物品或强制NPC行动。无声/高等幻影的起点须看见。达六环的高等幻影持久且免专注。对已存影像用 image_interact:{actor,illusion_id,mode:touch/investigate/observe/move/voice/dismiss/reshape}；调查消耗动作，实际的接触可让该观察者识破；同场其他人仍须有依据。知道影像编号不等于已识破。move 传 point，不能把次级幻影当成行动的生物。仅高等幻影可用voice传sound来交谈。仅幻术学派易变幻象可reshape并传illusion及visible:true；光学幻象不会产生实体。解除魔法针对一个幻术效果时用 cast.spell=解除魔法、illusion_id；无需另加book_binding/effect。\n"""
+IMAGE_FIELDS = ("cast.illusion填写name、form、extent（纯声可省略）、point、visible及允许的感官细节；全身掩护填clear_path:false。"
+    "幻象不发光、不伤人。image_interact(actor,illusion_id,mode:touch/investigate/observe/dismiss)：调查用动作，触碰按观察者分别识破。远处观察传visible或audible。"
+    "幻术学派易变幻象用reshape及illusion、visible:true。解除魔法指定illusion_id。")
+CONTRACTS = {
+    MINOR: "次级幻影的form填object或sound，物件最长5尺，施法距离30尺；声响用sound。" + IMAGE_FIELDS,
+    SILENT: "无声幻影的form填object/creature/phenomenon，限纯视觉；起点须可见。move传point变更影像位置。" + IMAGE_FIELDS,
+    MAJOR: "高等幻影的form填object/creature/phenomenon，起点须可见，可加sound、smell、temperature；move传point，voice传sound。六环起持久且免专注。" + IMAGE_FIELDS,
+}
+SCHEMA = "\n".join(CONTRACTS.values())
 INTEREST=re.compile(r"幻[影象像]|假[象像]|看穿|识破|穿过影|幻术")
-SCHEMA+="全身掩护挡住到源点的路径时 illusion.clear_path:false。远处调查或观察须按现场提供 visible:true 或 audible:true，闭眼、耳聋、隔墙或听不清按实际填写；查看他人的心里是否相信不可当成可见线索。\n"
 PHYSICAL=re.compile(r"造成.{0,6}伤害|震聋|致聋|致病|致盲|(?:令|使|让).{0,7}恶心|中毒|烫伤|灼伤|冻伤|震碎|点燃周围|照亮房间")
 
 
@@ -363,3 +368,12 @@ def check_scene(draft,s,ops,query=""):
             if len(name)<2 or not any(alias in sentence for alias in {name,name[-2:]}):continue
             if KNOWN.search(sentence) and not hypothetical and not re.search(r"无法(?:判断|知道)|看不出|不知(?:道)?|未透露|不清楚|[？?]|(?:说|问|喊|叫|回答|低语)[道着]?[：:“「]",sentence):
                 raise ValueError("公开叙述只能描写观察者外显的动作，不能说明NPC内心是否识破。")
+
+
+def bind_rule_extensions(
+    *, initiative_provider, rules_effects_provider,
+):
+    """Install domain providers during engine initialization."""
+    global initiative, rules_effects
+    initiative = initiative_provider
+    rules_effects = rules_effects_provider

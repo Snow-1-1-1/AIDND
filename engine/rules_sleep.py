@@ -1,10 +1,8 @@
 """Sleep, PHB p276. Resolve one pool against every eligible creature in the area."""
-from engine import checks
-from engine import initiative
-from engine import rules_conditions
 from engine import rules_effects
+from engine import checks
+from engine import rules_conditions
 from engine import rules_exploration_magic
-from engine import rules_feat_support
 from engine import rules_forms
 from engine import rules_spell_hits
 from functools import lru_cache
@@ -204,3 +202,12 @@ def wake(state,op,out):
         out.append(f"{checks.actor(state,key)['name']}轻摇了{card['name']}的肩膀。"+("另一重昏迷仍在持续。" if other else
                    f"{card['name']}睁开眼睛"+("，仍倒在原地。" if "倒地" in rules_conditions.all_names(card) else "。")))
     if not state["combat"].get("active"):initiative.clock(state,0.1)
+
+
+def bind_rule_extensions(
+    *, initiative_provider, rules_feat_support_provider,
+):
+    """Install domain providers during engine initialization."""
+    global initiative, rules_feat_support
+    initiative = initiative_provider
+    rules_feat_support = rules_feat_support_provider

@@ -1,9 +1,7 @@
 """PHB Chinese v1.72 p74. Replay the interrupted native attack before applying HP."""
-from engine import attacks
+from engine import rules_feat_support
 from engine import checks
 from engine import rules_build
-from engine import rules_feat_support
-from engine import rules_maneuvers
 import copy
 from contextvars import ContextVar
 import re
@@ -251,3 +249,12 @@ def reduction(s,a,b,raw,expected,out,attack_roll_start=None):
     amount=min(raw,max(0,die+checks.mod(target,"dex")))
     out.append(f"{target['name']}格挡，使此次近战伤害减少{amount}点。")
     return amount
+
+
+def bind_rule_extensions(
+    *, attacks_provider, rules_maneuvers_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, rules_maneuvers
+    attacks = attacks_provider
+    rules_maneuvers = rules_maneuvers_provider

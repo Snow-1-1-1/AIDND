@@ -133,15 +133,15 @@ def _validate_scene(draft, ctx, state=None):
     from dm import renown
     renown.validate_scene(scene)
     if worldbook.is_lost(ctx):
-        adventure_hooks.for_campaign(state).adventure_threshold.validate(draft,ctx,state)
+        adventure_hooks.for_campaign(ctx).adventure_threshold.validate(draft,ctx,state)
 
-        adventure_hooks.for_campaign(state).adventure_opening.validate(draft,ctx)
+        adventure_hooks.for_campaign(ctx).adventure_opening.validate(draft,ctx)
 
-        adventure_hooks.for_campaign(state).adventure_road.validate_journey(draft,ctx,state)
+        adventure_hooks.for_campaign(ctx).adventure_road.validate_journey(draft,ctx,state)
 
-        adventure_hooks.for_campaign(state).wagon_observation.validate(draft,ctx)
+        adventure_hooks.for_campaign(ctx).wagon_observation.validate(draft,ctx)
 
-        adventure_hooks.for_campaign(state).adventure_mine_route.validate(draft,ctx,state)
+        adventure_hooks.for_campaign(ctx).adventure_mine_route.validate(draft,ctx,state)
     from dm import player_languages
     player_languages.validate(draft,ctx)
     scene_position.validate(draft,ctx,state)
@@ -405,7 +405,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         from dm import mobility_chat
         if gesture:=mobility_chat.gesture_scene(ctx,plan,public,state):return gesture
 
-    if worldbook.is_lost(ctx) and (bridge_turn:=adventure_hooks.for_campaign(state).adventure_bridge.turn_scene(ctx,state,plan,public)):return bridge_turn
+    if worldbook.is_lost(ctx) and (bridge_turn:=adventure_hooks.for_campaign(ctx).adventure_bridge.turn_scene(ctx,state,plan,public)):return bridge_turn
     from dm import stonework_scene
     if stone_scene:=stonework_scene.resolve(ctx,plan,public,rolls,state,people,resolve):return stone_scene
     from dm import familiar_chat
@@ -442,7 +442,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         return {"observations":line,"location":ctx["当前地点"],"minutes":state["minutes"]-ctx["权威角色与战局"]["minutes"],
                 "canonical_scene":True,"memories":[{"kind":"event","topic":"休整期间的进度","text":line,"witness":line,"source":"现场","audience":"hero"}]}
 
-    if worldbook.is_lost(ctx) and any(op.get("op")=="travel" for op in plan.get("ops",[])) and (waypoint:=adventure_hooks.for_campaign(state).adventure_road.waypoint_scene(state,ctx)):
+    if worldbook.is_lost(ctx) and any(op.get("op")=="travel" for op in plan.get("ops",[])) and (waypoint:=adventure_hooks.for_campaign(ctx).adventure_road.waypoint_scene(state,ctx)):
         return waypoint
     if traced:=rules_ranger.trace_scene(ctx,plan,state,public):return traced
     if lore:=rules_ranger.ordinary_lore(ctx,plan,state):return lore
@@ -476,7 +476,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             request["现场交谈"]["结算后双方相距（尺）"]=distance
         request["私语与本轮交谈"]="记录中发送者和接收者的方向必须保留。玩家当面提问时使用现场对白；只有本轮明确发动并成功结算了能力才能描述新的心灵传话。对方愿意复述时引用亲历原话，拒绝或转移话题时用可观察的言行表现。"
 
-    if worldbook.is_lost(ctx) and (authorized:=adventure_hooks.for_campaign(state).wagon_observation.permissions(ctx)) is not None:
+    if worldbook.is_lost(ctx) and (authorized:=adventure_hooks.for_campaign(ctx).wagon_observation.permissions(ctx)) is not None:
         request["受托货车旁的玩家选择"]={"已明确选择":sorted(authorized),"本轮边界":"照实描述玩家察看的牛、车和缰绳。亲自握缰、登车及驾车离开分别由玩家选择。"}
     secrets=[m["topic"] for m in ctx.get("世界档案",[]) if m["kind"]=="secret"]
     if secrets:
@@ -629,9 +629,9 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             rules_group_checks.verify_scene(draft,rolls)
             if worldbook.is_lost(ctx):
 
-                adventure_hooks.for_campaign(state).adventure_kennel.validate_scene(ctx,draft,state,ops,rolls)
+                adventure_hooks.for_campaign(ctx).adventure_kennel.validate_scene(ctx,draft,state,ops,rolls)
 
-                adventure_hooks.for_campaign(state).adventure_bridge.validate(ctx,draft,state,ops,rolls)
+                adventure_hooks.for_campaign(ctx).adventure_bridge.validate(ctx,draft,state,ops,rolls)
             rules_images.check_scene(draft,state,ops,ctx.get("输入",""))
             rules_inspiration.validate_awards(draft,state,ctx.get("输入",""))
             worldbook.validate(draft,ctx)

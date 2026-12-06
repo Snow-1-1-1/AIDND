@@ -10,7 +10,6 @@ from engine import rules_familiar
 from engine import rules_feat_support
 from engine import rules_forms
 from engine import rules_spell_hits
-from engine import transactions
 import re
 
 from books import library
@@ -165,3 +164,11 @@ def evidence(sid):
     else:
         quote = "\n".join(body.splitlines()[2:]).strip()
     return row, {"id":sid, "title":row["title"], "quote":quote[:500]}
+
+
+def bind_rule_extensions(
+    *, transactions_provider,
+):
+    """Install domain providers during engine initialization."""
+    global transactions
+    transactions = transactions_provider

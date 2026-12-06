@@ -1,7 +1,5 @@
 """PHB 34, dragonborn ancestry and directional breath on the recorded battlefield."""
-from engine import attacks
 from engine import checks
-from engine import damage as damage_module
 from engine import initiative
 from engine import rules_beasts
 from engine import rules_conditions
@@ -9,7 +7,6 @@ from engine import rules_effects
 from engine import rules_familiar
 from engine import rules_feat_support
 from engine import rules_sleep
-from engine import transactions
 import math
 import re
 
@@ -238,3 +235,13 @@ def checkpoint(text,state,world,recent):
     draft={"observations":"\n".join(lines),"location":place,"minutes":round(state["minutes"]-minutes,2),"memories":[],"canonical_scene":True}
     return {"sources":[ref],"recall":"","state":state,"plan":{"ops":[op],"verified":evidence,"citations":[REF],"road_scene":draft,"intrinsic_time_only":True},
             "outcomes":lines,"rolls":state["rolls"][before:]}
+
+
+def bind_rule_extensions(
+    *, attacks_provider, damage_module_provider, transactions_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, damage_module, transactions
+    attacks = attacks_provider
+    damage_module = damage_module_provider
+    transactions = transactions_provider

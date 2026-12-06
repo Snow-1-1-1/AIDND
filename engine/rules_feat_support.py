@@ -1,15 +1,9 @@
 """PHB feat interactions for consumables, temporary HP, shields and mounts."""
-from engine import attacks
 from engine import characters
 from engine import checks
-from engine import damage
-from engine import initiative
-from engine import rules_beasts
 from engine import rules_conditions
 from engine import rules_effects
-from engine import rules_familiar
 from engine import rules_sleep
-from engine import rules_stabilizing
 from functools import lru_cache
 import re
 
@@ -244,3 +238,17 @@ def feature(state,key,op,out):
     else:
         checks.require(op.get("mode")=="block" and shield_value(c),"须持盾预定盾牌大师反应")
         c["shield_block"]=bool(op.get("enabled",True));out.append("已更新以盾牌阻挡伤害的安排。")
+
+
+def bind_rule_extensions(
+    *, attacks_provider, damage_provider, initiative_provider, rules_beasts_provider,
+    rules_familiar_provider, rules_stabilizing_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, damage, initiative, rules_beasts, rules_familiar, rules_stabilizing
+    attacks = attacks_provider
+    damage = damage_provider
+    initiative = initiative_provider
+    rules_beasts = rules_beasts_provider
+    rules_familiar = rules_familiar_provider
+    rules_stabilizing = rules_stabilizing_provider

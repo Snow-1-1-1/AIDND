@@ -1,12 +1,5 @@
 """Silence (PHB 276). Area geometry belongs to the place, never to its caster."""
 from engine import checks
-from engine import initiative
-from engine import rules_conditions
-from engine import rules_effects
-from engine import rules_feat_support
-from engine import rules_spell_hits
-from engine import rules_web
-from engine import transactions
 import math
 import re
 from uuid import uuid4
@@ -165,3 +158,20 @@ def covered_objects(s, place):
         if here==place and obj.get("quantity",1)>0 and object_protected(s,obj):
             result.append(obj.get("name") or obj.get("item"))
     return result
+
+
+def bind_rule_extensions(
+    *, initiative_provider, rules_conditions_provider, rules_effects_provider,
+    rules_feat_support_provider, rules_spell_hits_provider, rules_web_provider,
+    transactions_provider,
+):
+    """Install domain providers during engine initialization."""
+    global initiative, rules_conditions, rules_effects, rules_feat_support, rules_spell_hits
+    global rules_web, transactions
+    initiative = initiative_provider
+    rules_conditions = rules_conditions_provider
+    rules_effects = rules_effects_provider
+    rules_feat_support = rules_feat_support_provider
+    rules_spell_hits = rules_spell_hits_provider
+    rules_web = rules_web_provider
+    transactions = transactions_provider

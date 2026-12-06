@@ -1,6 +1,5 @@
 """Initial ability scores and the player's allocation of a saved six-roll pool."""
 from engine import checks
-from engine import transactions
 from collections import Counter
 import re
 
@@ -237,3 +236,11 @@ def checkpoint(text,state,world):
         ck.update(evidence=refs(note["method"]),fixed_reply=current["name"]+"建卡时采用"+METHODS[note["method"]]+"。种族加值前为"+base+"。")
     else:ck["fixed_reply"]=("这张旧角色卡没有单独保存建卡属性分配。" if current else label+"尚未掷初始属性。可以说「为"+label+"掷六组初始属性」。")
     return ck
+
+
+def bind_rule_extensions(
+    *, transactions_provider,
+):
+    """Install domain providers during engine initialization."""
+    global transactions
+    transactions = transactions_provider

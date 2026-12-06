@@ -1,7 +1,5 @@
 """Goodberry (PHB 246). The batch travels with the berry and keeps its original expiry."""
 from engine import checks
-from engine import damage
-from engine import initiative
 from engine import rules_beasts
 from engine import rules_conditions
 from engine import rules_effects
@@ -217,3 +215,12 @@ def wait_scene(ctx,plan,state):
     if not lines:return None
     return {"observations":"你们等过了二十四小时。"+"".join(lines),"minutes":elapsed,"location":ctx["当前地点"],
             "memories":[],"canonical_scene":True}
+
+
+def bind_rule_extensions(
+    *, damage_provider, initiative_provider,
+):
+    """Install domain providers during engine initialization."""
+    global damage, initiative
+    damage = damage_provider
+    initiative = initiative_provider

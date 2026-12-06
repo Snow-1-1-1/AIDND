@@ -379,18 +379,18 @@ def apply(state,op,out,sources,ctx=None):
 
     lost=state.get("campaign_id","lost_mine")=="lost_mine"
     transport_ctx=ctx or {}
-    if (lost and mode=="walk" and "hero" in party and adventure_hooks.for_campaign(state).adventure_road.has_route_wagon(state,transport_ctx)
-            and adventure_hooks.for_campaign(state).adventure_road.wants_reins(transport_ctx.get("request",""))):
+    if (lost and mode=="walk" and "hero" in party and adventure_hooks.for_campaign(state).has_transport(state,transport_ctx)
+            and adventure_hooks.for_campaign(state).requests_driver(transport_ctx.get("request",""))):
         checks.require(op.get("transport") in {"货车","牛车","四轮货车"},"玩家明确驾驶实际受托的货车。行程须记录 transport 为货车。")
     if op.get("transport") not in (None,"步行","foot"):
         vehicle=op["transport"]
         checks.require(isinstance(vehicle,str) and vehicle in {"客车","货车","四轮货车","马车","牛车"},"此行程适用于徒步或有依据的陆上车辆。")
         known=any(state["party"][k].get("inventory",{}).get(vehicle,0)>0 for k in party)
 
-        if lost and not adventure_hooks.for_campaign(state).adventure_road.record(state).get("robbed") and adventure_hooks.for_campaign(state).adventure_delivery.grantable(state,(ctx or {}).get("origin","")):
+        if lost and not adventure_hooks.for_campaign(state).route_record(state).get("robbed") and adventure_hooks.for_campaign(state).transport_available(state,(ctx or {}).get("origin","")):
             wording=r"(?:把|将).{0,8}"+vehicle+r".{0,5}(?:交给|借给|托付给)你|(?:你|你们).{0,10}(?:驾着|赶着|驾驶|掌着|拿到了).{0,6}"+vehicle
             known=known or any(re.search(wording,row["text"]) for row in (ctx or {}).get("routes",[]))
-            known=known or (adventure_hooks.for_campaign(state).adventure_road.has_route_wagon(state,transport_ctx) and not adventure_hooks.for_campaign(state).adventure_road._other_cart_or_question(transport_ctx.get("request","")) and vehicle in {"牛车","货车","四轮货车"})
+            known=known or (adventure_hooks.for_campaign(state).has_transport(state,transport_ctx) and not adventure_hooks.for_campaign(state).other_transport_request(transport_ctx.get("request","")) and vehicle in {"牛车","货车","四轮货车"})
         checks.require(not re.search(r"(?:货车|牛车|马车).{0,8}(?:留在|留下|停在|留给)|弃车|我独自徒步",(ctx or {}).get("request","")),"玩家将车辆留在原处，本段请按其实际行进方式。")
         if not known:
             raise VehicleUnavailable("请先核实现场实际可用的陆上车辆。")
@@ -436,10 +436,10 @@ def apply(state,op,out,sources,ctx=None):
         forage_origin=(ctx or {}).get("origin") or route["location"]
         if lost and mode=="walk":
 
-            waypoint=adventure_hooks.for_campaign(state).adventure_road.remaining(state,route,party,ctx)
+            waypoint=adventure_hooks.for_campaign(state).next_waypoint(state,route,party,ctx)
             if waypoint is None:
 
-                town_limit=adventure_hooks.for_campaign(state).adventure_delivery.remaining(state,route,party,ctx)
+                town_limit=adventure_hooks.for_campaign(state).destination_limit(state,route,party,ctx)
         moved,_,stopped=advance_leg(state,op,party,route,unit,value,rangers,out,waypoint if waypoint is not None else town_limit)
         walked=prior+route.get("last_walk_minutes",0)
         if terrain and moved and any(ranger.ground(state["party"][k],terrain,ctx) for k in party):
@@ -485,12 +485,12 @@ def apply(state,op,out,sources,ctx=None):
     if ranger_note:state["travel"]["last"]["ranger_trail"]=ranger_note
     if "hero" in party:state["travel"]["hero_last"]=state["travel"]["last"].copy()
     if waypoint is not None and (moved or waypoint==0):
-        adventure_hooks.for_campaign(state).adventure_road.advance_waypoint(state,state["travel"]["last"],waypoint,transport_ctx,op.get("transport"))
+        adventure_hooks.for_campaign(state).reach_waypoint(state,state["travel"]["last"],waypoint,transport_ctx,op.get("transport"))
     elif town_limit is not None and moved:
 
-        adventure_hooks.for_campaign(state).adventure_delivery.record_leg(state,state["travel"]["last"],ctx,op.get("transport"))
+        adventure_hooks.for_campaign(state).record_arrival_leg(state,state["travel"]["last"],ctx,op.get("transport"))
     elif lost and moved and mode=="walk":
-        adventure_hooks.for_campaign(state).adventure_road.record_wagon_leg(state,state["travel"]["last"],transport_ctx,op.get("transport"))
+        adventure_hooks.for_campaign(state).record_transport_leg(state,state["travel"]["last"],transport_ctx,op.get("transport"))
     return state["travel"]["last"]
 
 
@@ -505,8 +505,7 @@ def context(ctx):
                and m.get("kind")=="event" and isinstance(m.get("text"),str)]
     from engine import rules_research
     from engine import rules_web
-    from books.adventure_registry import is_lost
-    road_context=adventure_hooks.for_campaign(ctx).adventure_road.travel_context(ctx) if is_lost(ctx) else {}
+    road_context=adventure_hooks.for_campaign(ctx).travel_context(ctx)
     return {"ranger_scene":ranger.scene_context(ctx),"web_terrain":rules_web.local_facts(ctx,ctx.get("当前地点","")),**road_context,**rules_research.context(ctx),"downtime_epoch":ctx.get("当前主角视角编号",0),"arcane_facts":arcane_facts,"witnessed_transfers":witnessed,"origin":ctx.get("当前地点",""),"witness_location":ctx.get("当前地点",""),"routes":scenes,"request":ctx.get("输入",""),"last_scene":last_scene}
 
 

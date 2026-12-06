@@ -1,5 +1,4 @@
 """PHB pp. 24, 28, 174, 177, 183, 192 and 194–195. Observer-specific hiding."""
-from engine import attacks
 from engine import checks
 from engine import initiative
 from books import catalog as rules_catalog
@@ -7,10 +6,8 @@ from engine import rules_conditions
 from engine import rules_effects
 from engine import rules_feat_support
 from engine import rules_forms
-from engine import rules_primal
 from engine import rules_silence
 from engine import rules_sleep
-from engine import transactions
 import re
 from books import library
 
@@ -385,3 +382,13 @@ def checkpoint(text,s,w,recent):
     return {"sources":source,"recall":"","state":s,"plan":{"ops":[op],"citations":list(ids),"verified":evidence,"road_scene":{"observations":scene,"minutes":0,
             "location":here,"canonical_scene":True,"trail_witnesses":{actor:card["id"]},"memories":[{"kind":"event","topic":"藏身","text":scene,
             "witness":scene,"source":"现场","audience":"hero"}]}},"outcomes":out,"rolls":s["rolls"][beg:]}
+
+
+def bind_rule_extensions(
+    *, attacks_provider, rules_primal_provider, transactions_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, rules_primal, transactions
+    attacks = attacks_provider
+    rules_primal = rules_primal_provider
+    transactions = transactions_provider

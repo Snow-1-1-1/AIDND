@@ -1,8 +1,6 @@
 """PHB 221/244. Social magic changes one creature's relation to one caster."""
-from engine import attacks
 from engine import characters
 from engine import checks
-from engine import initiative
 from engine import rules_conditions
 from engine import rules_effects
 from engine import rules_exploration_magic
@@ -273,3 +271,12 @@ def here_memory(s,place):
     keys=[k for k,c in s["enemies"].items() if c.get("location")==place and not c.get("concealed") and c.get("status") not in {"escaped","dead"}]
     keys.extend(k for k,v in s.get("social_contacts",{}).items() if v.get("session",{}).get("location")==place and k not in keys)
     return {(_unit(s,k) or {}).get("name",k):data for k in keys if (data:=npc_memory(s,k))}
+
+
+def bind_rule_extensions(
+    *, attacks_provider, initiative_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, initiative
+    attacks = attacks_provider
+    initiative = initiative_provider

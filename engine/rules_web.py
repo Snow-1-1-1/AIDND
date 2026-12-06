@@ -1,13 +1,11 @@
 """Web (PHB 287–288) on the tabletop's measured combat axis."""
-from engine import attacks
+from engine import rules_feats
 from engine import barbarian_instinct
 from engine import checks
-from engine import damage as damage_module
 from engine import initiative
 from engine import rules_beasts
 from engine import rules_effects
 from engine import rules_exploration_magic
-from engine import rules_feats
 from engine import rules_spell_hits
 import re
 from uuid import uuid4
@@ -320,3 +318,12 @@ def scene(ctx,plan,public,state):
     line="\n".join(public);place=ctx["当前地点"]
     return {"observations":line,"minutes":max(0,state["minutes"]-initial.get("minutes",state["minutes"])),
             "location":place,"canonical_scene":True,"memories":[{"kind":"event","topic":"蛛网术的现场变化","source":"现场","text":line,"witness":line,"audience":"hero"}]}
+
+
+def bind_rule_extensions(
+    *, attacks_provider, damage_module_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, damage_module
+    attacks = attacks_provider
+    damage_module = damage_module_provider

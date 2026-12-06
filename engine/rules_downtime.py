@@ -1,10 +1,9 @@
 """Player's Handbook p.187. Long projects keep their time, costs and beneficiaries."""
-from engine import checks
 from engine import initiative
+from engine import checks
 from engine import rules_build
 from engine import rules_conditions
 from engine import rules_effects
-from engine import transactions
 import re
 from uuid import uuid4
 
@@ -575,3 +574,11 @@ def booked_lesson(text,state,world):
     except ValueError:return None
     return {"sources":refs,"recall":"","state":state,"plan":{"ops":ops,"citations":[TRAIN,DAY],"verified":evidence,"intrinsic_time_only":True,"booked_lesson":True},
             "outcomes":out,"rolls":state["rolls"][start:]}
+
+
+def bind_rule_extensions(
+    *, transactions_provider,
+):
+    """Install domain providers during engine initialization."""
+    global transactions
+    transactions = transactions_provider

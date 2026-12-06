@@ -66,3 +66,22 @@ class DynamicSchemaTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"rest.song_of_rest"):
             validate([short],constraints)
         validate([{**short,"song_of_rest":"companion"}],constraints)
+
+    def test_initiative_boundary_only_before_combat(self):
+        state={"party":{"hero":{}}}
+        self.assertNotIn("本批只提交",rules.schema(state))
+        self.assertIn("本批只提交",rules.schema(state,{"protocol_intents":["combat"]}))
+        state["combat"]={"active":True}
+        guide=rules.schema(state)
+        self.assertIn("start_combat(",guide)
+        self.assertNotIn("本批只提交",guide)
+
+    def test_individual_spell_contracts(self):
+        from engine import rules_forms, rules_mobility, rules_images, rules_minor_magic, rules_exploration_magic
+        for module in (rules_forms,rules_mobility,rules_images,rules_minor_magic,rules_exploration_magic):
+            for spell,contract in module.CONTRACTS.items():
+                with self.subTest(spell=spell):
+                    guide=rules.schema({"party":{"hero":{"spells":[spell]}}})
+                    self.assertIn(contract,guide)
+                    for sibling in module.CONTRACTS.keys()-{spell}:
+                        self.assertNotIn(sibling,guide)

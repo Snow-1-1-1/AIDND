@@ -1,8 +1,6 @@
 """Bardic Inspiration receipts and spending after the d20, before its outcome."""
 from engine import checks
 from books import catalog as rules_catalog
-from engine import rules_primal
-from engine import transactions
 from contextvars import ContextVar
 import copy
 import re
@@ -277,3 +275,12 @@ def operate(state,op,out,sources):
     pending=capture_roll(state,key,kind,action,sources,"bardic")
     state["bardic_pending"]=pending
     out.append(f"{card['name']}掷出的 d20 为 {pending['faces']}，采用 {pending['face']}。现在使用 d{die_size(row)} 诗人激励，还是保留？")
+
+
+def bind_rule_extensions(
+    *, rules_primal_provider, transactions_provider,
+):
+    """Install domain providers during engine initialization."""
+    global rules_primal, transactions
+    rules_primal = rules_primal_provider
+    transactions = transactions_provider

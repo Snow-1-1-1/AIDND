@@ -1,16 +1,9 @@
+from engine import rules_conditions
 from engine import character_data
 """Persistent PHB build choices, including subclass/feat and multiclass records."""
-from engine import attacks
 from engine import characters
 from engine import checks
-from engine import initiative
 from books import catalog as rules_catalog
-from engine import rules_conditions
-from engine import rules_dmg_options
-from engine import rules_images
-from engine import rules_mobility
-from engine import rules_primal
-from engine import rules_shillelagh
 from collections import Counter
 from functools import lru_cache
 import re
@@ -861,3 +854,18 @@ def walk_speed(c):
     if c["abilities"]["str"]<{"链甲":13,"板条甲":15,"板甲":15}.get(characters.enchanted(c.get("armor"),characters.ARMOR)[0],0) and "矮人" not in c["race"]:base-=10
     return max(0,base)
 
+
+def bind_rule_extensions(
+    *, attacks_provider, initiative_provider, rules_dmg_options_provider, rules_images_provider,
+    rules_mobility_provider, rules_primal_provider, rules_shillelagh_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, initiative, rules_dmg_options, rules_images, rules_mobility, rules_primal
+    global rules_shillelagh
+    attacks = attacks_provider
+    initiative = initiative_provider
+    rules_dmg_options = rules_dmg_options_provider
+    rules_images = rules_images_provider
+    rules_mobility = rules_mobility_provider
+    rules_primal = rules_primal_provider
+    rules_shillelagh = rules_shillelagh_provider

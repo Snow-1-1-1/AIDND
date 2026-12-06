@@ -1,6 +1,6 @@
 """Component lots where the PHB consumes only part of the material set."""
-from engine import checks
 from engine import rules_build
+from engine import checks
 from collections import Counter
 from decimal import Decimal
 import re

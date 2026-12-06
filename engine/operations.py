@@ -44,11 +44,11 @@ def process(state,op,out,sources,*,ki_movement=False):
     if op.get("op")=="weapon_bond":return weapon_bond.action(state,op,out)
     if op.get("op")=="bridge_notice":
 
-        return adventure_hooks.for_campaign(state).adventure_bridge.signal(state,op,out)
+        return adventure_hooks.for_campaign(state).signal(state,op,out)
     if op.get("op")=="thought":return thoughts.follow(state,op,out)
     if op.get("op")=="kennel":
 
-        return adventure_hooks.for_campaign(state).adventure_kennel.operation(state,op,out)
+        return adventure_hooks.for_campaign(state).handle_encounter_action(state,op,out)
     if op.get("op") in {"character_detail","inspiration"}:return inspiration.operate(state,op,out)
     from engine import item_actions as book_actions
     if op["op"] in book_actions.OPS: return book_actions.apply(state,op,out,sources)
@@ -88,9 +88,9 @@ def process(state,op,out,sources,*,ki_movement=False):
         initiative.start_combat(state,op,out)
         if is_lost(state) and state.get("adventure_sites"):
 
-            adventure_hooks.for_campaign(state).adventure_lookout.init_field(state)
+            adventure_hooks.for_campaign(state).prepare_terrain(state)
 
-            adventure_hooks.for_campaign(state).adventure_kennel.mark_field(state)
+            adventure_hooks.for_campaign(state).mark_combatants(state)
         wild_shape.observe_combat(state,state["combat"]["actors"])
     elif kind=="turn": initiative.next_turn(state,out,op.get("legendary"))
     elif kind=="recover_ammo":
@@ -234,7 +234,7 @@ def process(state,op,out,sources,*,ki_movement=False):
         mage_armor.dismiss(state,op,out)
     elif kind=="barthen_delivery":
 
-        scene,receipts=adventure_hooks.for_campaign(state).adventure_delivery.payment(state,state.get("scene_location",""))
+        scene,receipts=adventure_hooks.for_campaign(state).delivery_payment(state,state.get("scene_location",""))
         out.extend([scene,*receipts])
     elif kind=="trade":
         from engine.trade import trade

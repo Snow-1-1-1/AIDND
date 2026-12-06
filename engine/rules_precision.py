@@ -1,8 +1,7 @@
 """Precision Attack, PHB 73–74 and 168. The normal weapon attack owns the die."""
-from engine import checks
 from engine import rules_bardic
+from engine import checks
 from books import catalog as rules_catalog
-from engine import transactions
 import re
 
 NAME="精准攻击"
@@ -193,3 +192,11 @@ def checkpoint(text,state,world):
                         "trail_witnesses":{"hero":hero["id"]},"memories":[{"kind":"event","topic":NAME,"text":message,
                                      "witness":message,"source":"现场","audience":"hero"}]}}
     return {**base,"plan":plan,"outcomes":result,"rolls":state["rolls"][n:]}
+
+
+def bind_rule_extensions(
+    *, transactions_provider,
+):
+    """Install domain providers during engine initialization."""
+    global transactions
+    transactions = transactions_provider

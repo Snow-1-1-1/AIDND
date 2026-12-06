@@ -1,4 +1,5 @@
 """Ring of the Ram, DMG p144. Activation owns its roll, charge cost, and result."""
+from engine import item_actions as book_actions
 from engine import attacks
 from engine import checks
 from engine import damage as damage_module
@@ -12,7 +13,6 @@ import hashlib
 import re
 import unicodedata
 
-from engine import item_actions as book_actions
 from books import library
 
 

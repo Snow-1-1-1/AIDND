@@ -15,7 +15,6 @@ from engine import rules_parry
 from engine import rules_shillelagh
 from engine import rules_spell_hits
 from engine import rules_weapon_bond
-from engine import transactions
 import copy
 import re
 
@@ -469,3 +468,11 @@ def receipt(state,world,text,op,name,source_card):
                         "trail_witnesses":{"hero":state["party"]["hero"]["id"]},"memories":[{"kind":"event","topic":name,"text":msg,
                          "witness":msg,"source":"现场","audience":"hero"}]}}
     return {**base,"plan":plan,"outcomes":out,"rolls":state["rolls"][n:]}
+
+
+def bind_rule_extensions(
+    *, transactions_provider,
+):
+    """Install domain providers during engine initialization."""
+    global transactions
+    transactions = transactions_provider

@@ -1,14 +1,9 @@
 """PHB 93 Beast Master. The beast shares initiative, not the ranger's HP or identity."""
-from engine import attacks as attacks_module
 from engine import checks
-from engine import damage
-from engine import initiative
-from engine import recovery
 from books import catalog as rules_catalog
 from engine import rules_conditions
 from engine import rules_effects
 from engine import rules_exploration_magic
-from engine import rules_familiar
 from engine import rules_feat_support
 from engine import rules_forms
 from engine import rules_restoration
@@ -353,3 +348,16 @@ def share_effect(state,owner,target,spell,out):
         budget=state["combat"]["budgets"][target]
         budget["haste"]=1;budget["feet"]+=rules_effects.speed(pet)//2
     out.append(f"法术共享使{pet['name']}也受到{spell}。")
+
+
+def bind_rule_extensions(
+    *, attacks_module_provider, damage_provider, initiative_provider, recovery_provider,
+    rules_familiar_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks_module, damage, initiative, recovery, rules_familiar
+    attacks_module = attacks_module_provider
+    damage = damage_provider
+    initiative = initiative_provider
+    recovery = recovery_provider
+    rules_familiar = rules_familiar_provider

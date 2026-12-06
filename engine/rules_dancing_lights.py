@@ -140,10 +140,7 @@ def sheet(state,key):
 def _cave_light(state,key,target,point=None):
     """Ambient darkness is documented in these mapped interiors (campaign L251)."""
     place=state.get("scene_location","")
-    if not place.startswith("克拉摩窝点"):return
-
-
-    if place not in {adventure_hooks.for_campaign(state).adventure_kennel.ROOM,adventure_hooks.for_campaign(state).adventure_kennel.HALL,adventure_hooks.for_campaign(state).adventure_bridge.FORK,adventure_hooks.for_campaign(state).adventure_bridge.WEST,adventure_hooks.for_campaign(state).adventure_bridge.UNDER,adventure_hooks.for_campaign(state).adventure_bridge.TOP}:return
+    if not adventure_hooks.for_campaign(state).uses_cave_lighting(place):return
     local_units=[(k,c) for k,c in rules_effects.all_units(state).items() if rules_hiding._where(state,k)==place]
     glowing={k for k,c in local_units if "妖火" in rules_conditions.all_names(c)}
     if rules_hiding._where(state,key)!=place or (target and rules_hiding._where(state,target)!=place):return

@@ -577,7 +577,7 @@ def _run(action_id, text):
                 if unit.get("status")=="dead":
                     unit.setdefault("died_location",world["location"])
             for key,unit in after.get("enemies",{}).items():
-                if key not in state.get("enemies",{}) and (not lost or unit.get("adventure_site") not in {adventure_hooks.for_campaign(world).adventure_lookout.KEY,adventure_hooks.for_campaign(world).adventure_kennel.KEY,adventure_hooks.for_campaign(world).adventure_bridge.KEY}):
+                if key not in state.get("enemies",{}) and not adventure_hooks.for_campaign(world).manages_site(unit.get("adventure_site")):
                     unit["location"] = world["location"]
             if world["elapsed"] > after.get("minutes",0):
                 initiative.clock(after,world["elapsed"]-after.get("minutes",0))

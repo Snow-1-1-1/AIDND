@@ -1,7 +1,6 @@
 """Touch spells, jumping distances and resolved movement on the local PHB's scale."""
 from engine import checks
 from engine import initiative
-from engine import operations
 from engine import rules_beasts
 from engine import rules_conditions
 from engine import rules_d4
@@ -27,10 +26,11 @@ MONK = "phb:r78-923"
 NUM=r"[0-9零一二两三四五六七八九十百]+"
 SUMMARY = {JUMP:"触及一个生物，一分钟内跳跃距离三倍；实跳仍耗移动力。",
            STRIDE:"触及生物的速度提高10尺，一小时；每升一环多一目标，同名不叠加。"}
-SCHEMA = """跳跃术/大步奔行用 cast 的 target 或 targets，缺省自身。跳跃术始终一个生物；大步奔行最多环阶个目标，每个均须在施法点的触及范围。
-实际跳跃用 jump: actor,kind:long/high,feet(要跨出的距离或跃起高度，整尺),runup(此次紧接起跳的实际助跑尺数，另计移动，立定填0),direction:1/-1。prior_run:true 仅复用同回合刚结算的同向徒步助跑，与runup互斥。明确选择疾走可传dash:true。
-平地练习直接结算。已有现场才传 obstacle:{height,at,check,witness} 或 landing:{difficult:true,witness}。witness须是原先在场见闻或本轮查得的模组原句，物体高度、沿途距离分别来自原句；只有DM确实要求才做障碍运动检定。难落脚处按DC10敏捷（体操）。跳高超过通常高度可由DM按场景裁定 exceptional:{witness,reason,dc}，说明具体目标及可以尝试的理由。跳高触及某物不自动获得物品或攀上去。
-武僧飞檐走壁用 step_wind: actor,mode:dash/disengage，在本人回合花1气和附赠动作，跳跃距离翻倍到回合结束。与起跳一起声明时，在 jump 传 wind:dash/disengage；战外按同一轮花气、起跳、结束。"""
+JUMP_ACTION = """实际跳跃用 jump: actor,kind:long/high,feet(要跨出的距离或跃起高度，整尺),runup(此次紧接起跳的实际助跑尺数，另计移动，立定填0),direction:1/-1。prior_run:true 仅复用同回合刚结算的同向徒步助跑，与runup互斥。明确选择疾走可传dash:true。
+平地练习直接结算。已有现场才传 obstacle:{height,at,check,witness} 或 landing:{difficult:true,witness}。witness须是原先在场见闻或本轮查得的模组原句，物体高度、沿途距离分别来自原句；只有DM确实要求才做障碍运动检定。难落脚处按DC10敏捷（体操）。跳高超过通常高度可由DM按场景裁定 exceptional:{witness,reason,dc}，说明具体目标及可以尝试的理由。跳高触及某物不自动获得物品或攀上去。"""
+STEP_WIND = """武僧飞檐走壁用 step_wind: actor,mode:dash/disengage，在本人回合花1气和附赠动作，跳跃距离翻倍到回合结束。与起跳一起声明时，在 jump 传 wind:dash/disengage；战外按同一轮花气、起跳、结束。"""
+CONTRACTS = {JUMP:"跳跃术用cast.target指定一名触及生物，缺省自身。"+JUMP_ACTION, STRIDE:"大步奔行用cast.target或targets指定触及生物，缺省自身，至多每环一名。"}
+SCHEMA = "\n".join((*CONTRACTS.values(),STEP_WIND))
 
 
 def related(text):
@@ -308,3 +308,11 @@ def jump(state,op,out,sources,ctx):
     else:initiative.clock(state,0.1)
     c["last_jump"]={"kind":kind,"feet":moved,"runup":run+prior,"success":bool(success),"place":state.get("scene_location",""),"at":state["minutes"]}
     return bool(success)
+
+
+def bind_rule_extensions(
+    *, operations_provider,
+):
+    """Install domain providers during engine initialization."""
+    global operations
+    operations = operations_provider

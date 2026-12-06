@@ -1,11 +1,9 @@
 from adventures import hooks as adventure_hooks
 from engine import rules_barbarian_attack as barbarian_attacks
 from engine import rules_beasts as beasts
-from engine import item_actions as book_actions
 from engine import rules_build as build
 from engine import rules_conditions as conditions
 from engine import rules_divination as divination
-from engine import rules_dmg_options as dmg_options
 from engine import rules_effects as effects
 from engine import rules_exploration_magic as exploration_magic
 from engine import rules_familiar as familiars
@@ -15,7 +13,6 @@ from engine import rules_forms as forms
 from engine import rules_hex as hexes
 from engine import rules_hiding as hiding
 from books.adventure_registry import is_lost
-from engine import rules_maneuvers as maneuvers
 from engine import rules_parry as parry
 from engine import rules_precision as precision
 from engine import rules_rage as rage
@@ -23,7 +20,6 @@ import re
 from engine import rules_shillelagh as shillelagh
 from engine import rules_charm as social_magic
 from engine import rules_spell_hits as spell_hits
-from engine import rules_statblocks as statblocks
 from books.catalog import tables
 from engine import rules_vigor as vigor
 from engine import rules_weapon_bond as weapon_bond
@@ -143,7 +139,7 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
     if command_die:op["_commanded"]=True
     if is_lost(state) and state["combat"].get("kennel"):
 
-        adventure_hooks.for_campaign(state).adventure_kennel.combat_attack(state,a,b)
+        adventure_hooks.for_campaign(state).on_attack(state,a,b)
     me,foe=checks.actor(state,a),checks.actor(state,b)
     if op.get("weapon")=="徒手打击" and not any(row["name"]=="徒手打击" for row in me.get("attacks",[])):
         op={**op,"weapon":"徒手"}
@@ -446,3 +442,14 @@ def monster_action(state,op,out):
     checks.require(shot and "束缚" in body and distance(state,key,target)<=int(shot[3]),"无法按数据块结算此动作")
     if checks.d20(state,out,name,int(shot[1]),checks.actor(state,target)["ac"],attack=True,actor_key=key,target_key=target,disadvantage=distance(state,key,target)>int(shot[2]))[0]:
         conditions.apply_condition(state,target,"束缚",{"source":unit["source"],"origin":key},out)
+
+
+def bind_rule_extensions(
+    *, book_actions_provider, dmg_options_provider, maneuvers_provider, statblocks_provider,
+):
+    """Install domain providers during engine initialization."""
+    global book_actions, dmg_options, maneuvers, statblocks
+    book_actions = book_actions_provider
+    dmg_options = dmg_options_provider
+    maneuvers = maneuvers_provider
+    statblocks = statblocks_provider

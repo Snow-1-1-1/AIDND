@@ -1,9 +1,8 @@
 """PHB 187. Information has a source, an accessible lead and an actual cost."""
+from engine import rules_effects
 from engine import checks as checks_module
 from books import catalog as rules_catalog
 from engine import rules_conditions
-from engine import rules_effects
-from engine import transactions
 import re
 from uuid import uuid4
 
@@ -307,3 +306,11 @@ def resolved_scene(ctx,plan,lines,state):
     if any(m["kind"]=="clue" for m in memories):participants.add("hero")
     return {"observations":text,"minutes":state["minutes"]-ctx["权威角色与战局"]["minutes"],"location":ctx["当前地点"],
             "canonical_scene":True,"memories":memories,"trail_witnesses":{k:state["party"][k]["id"] for k in participants}}
+
+
+def bind_rule_extensions(
+    *, transactions_provider,
+):
+    """Install domain providers during engine initialization."""
+    global transactions
+    transactions = transactions_provider

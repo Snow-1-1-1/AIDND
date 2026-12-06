@@ -7,8 +7,6 @@ from engine import rules_effects
 from engine import rules_exploration_magic
 from engine import rules_familiar
 from engine import rules_forms
-from engine import rules_tactical_cantrips
-from engine import transactions
 from adventures import hooks as adventure_hooks
 """PHB 205, 216, 219, 248 and 272. Four concentration spells which modify d20 rolls."""
 import re
@@ -45,7 +43,7 @@ def clear_path(state,op,origin,target,here,there):
     same=path.get("origin")==here and path.get("point")==there
     barrier=any(w.get("inches",0)>0 for w in path.get("path",{}).get("barriers",[])) if same else False
 
-    module_cover=adventure_hooks.for_campaign(state).adventure_lookout.cover(state,origin,target)
+    module_cover=adventure_hooks.for_campaign(state).terrain_cover(state,origin,target)
     checks.require(cover not in ("total","全身") and module_cover not in ("total","全身") and not barrier and not checks.actor(state,target).get("unknown_barrier"),"全身掩护或实有阻隔挡住施法路径")
     return path.get("path",{}) if same else {}
 
@@ -339,3 +337,12 @@ def sheet(state,key):
     recipients=[p["name"] for p in state["party"].values() if any(e.get("name")==active_spell and e.get("caster_id")==key
                 for e in p.get("effects",[]))] if active_spell in REF else []
     return {"spell_dice":{"benefits":benefits,"party_targets":recipients}} if benefits or recipients else {}
+
+
+def bind_rule_extensions(
+    *, rules_tactical_cantrips_provider, transactions_provider,
+):
+    """Install domain providers during engine initialization."""
+    global rules_tactical_cantrips, transactions
+    rules_tactical_cantrips = rules_tactical_cantrips_provider
+    transactions = transactions_provider

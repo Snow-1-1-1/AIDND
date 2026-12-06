@@ -1,4 +1,5 @@
 """PHB 256. A willing unarmored creature gains an alternative base AC."""
+from engine import rules_familiar
 from engine import characters
 from engine import checks
 from engine import initiative
@@ -6,7 +7,6 @@ from engine import rules_conditions
 from engine import rules_divination
 from engine import rules_effects
 from engine import rules_exploration_magic
-from engine import rules_familiar
 from engine import rules_vigor
 import re
 from uuid import uuid4

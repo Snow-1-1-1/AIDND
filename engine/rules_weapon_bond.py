@@ -2,7 +2,6 @@
 from engine import characters
 from engine import checks
 from engine import initiative
-from engine import recovery
 from engine import rules_beasts
 from engine import rules_build
 from engine import rules_conditions
@@ -238,3 +237,11 @@ def _leave(s,c,name,i):
     c["inventory"][name]-=1
     if not c["inventory"][name]:del c["inventory"][name]
     if c.get("hands"):characters.recalc_ac(c)
+
+
+def bind_rule_extensions(
+    *, recovery_provider,
+):
+    """Install domain providers during engine initialization."""
+    global recovery
+    recovery = recovery_provider

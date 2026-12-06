@@ -3,7 +3,6 @@ from collections import Counter
 from engine import rules_aid as aid
 from engine import rules_alarm as alarm
 from engine import rules_beasts as beasts
-from engine import item_actions as book_actions
 from engine import rules_build as build
 from engine import rules_conditions as conditions
 from engine import rules_divination as divination
@@ -18,7 +17,6 @@ from engine import rules_goodberry as goodberry
 from engine import rules_hex as hexes
 from engine import rules_hiding as hiding
 from engine import rules_images as images
-from engine import rules_long_cast as long_cast
 from engine import rules_mage_armor as mage_armor
 from engine import rules_mage_hand as mage_hand
 from engine import rules_maneuvers as maneuvers
@@ -50,7 +48,6 @@ from engine import characters
 from engine import checks
 from engine import damage as damage_rules
 from engine import initiative
-from engine import operations
 from engine import recovery
 
 
@@ -615,3 +612,13 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
     if s not in (mage_armor.NAME,aid.NAME,tactical_cantrips.WARD):beasts.share_effect(state,key,share,s,out)
     if state["combat"].get("active"):state["combat"]["reaction_event"]={"kind":"cast","actor":key}
     return s
+
+
+def bind_rule_extensions(
+    *, book_actions_provider, long_cast_provider, operations_provider,
+):
+    """Install domain providers during engine initialization."""
+    global book_actions, long_cast, operations
+    book_actions = book_actions_provider
+    long_cast = long_cast_provider
+    operations = operations_provider

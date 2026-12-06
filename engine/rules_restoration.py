@@ -4,7 +4,6 @@ from engine import rules_conditions
 from engine import rules_divination
 from engine import rules_effects
 from engine import rules_exploration_magic
-from engine import rules_familiar
 from engine import rules_hex
 from engine import rules_vigor
 import re
@@ -190,3 +189,11 @@ def cast(state,op,out,caster,spell,shared=None):
             fx={"until":state["minutes"]+60}
         card.setdefault("effects",[]).append({**fx,"name":spell,"source":spell,"ref":REF[spell],"caster_id":caster,"ward_element":element})
         out.append(f"{card['name']}获得{element}伤害抗性，"+("并对抗中毒的豁免具有优势（一小时）。" if spell==POISON else "最多一小时，须维持专注。"))
+
+
+def bind_rule_extensions(
+    *, rules_familiar_provider,
+):
+    """Install domain providers during engine initialization."""
+    global rules_familiar
+    rules_familiar = rules_familiar_provider

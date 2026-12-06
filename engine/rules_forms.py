@@ -1,17 +1,8 @@
 """Temporary game statistics and reversion for PHB 266 Polymorph."""
 from engine import checks
-from engine import rules_aid
-from engine import rules_beasts
 from books import catalog as rules_catalog
-from engine import rules_conditions
-from engine import rules_d4
 from engine import rules_divination
-from engine import rules_effects
 from engine import rules_exploration_magic
-from engine import rules_familiar
-from engine import rules_feat_support
-from engine import rules_goodberry
-from engine import rules_spell_hits
 from copy import deepcopy
 from fractions import Fraction
 from functools import lru_cache
@@ -24,16 +15,12 @@ from books import library
 
 SPELL = "变形术"
 APPEARANCE_FIELDS = ('发色','肤色','声线','头发长短','面部细节','外观种族','独特外貌特征')
-SCHEMA = """
-变身术改变发色、肤色、声线、头发长短、面部细节、外观种族或独特外貌特征用 option:改变外貌 和 appearance，例如 {发色:银白色}。体型、基础身体轮廓与数值维持原状。维持该选项期间再次调整用 adjust_appearance，appearance 只列修改项，耗一个动作。维持变身术时可用 switch_alter_self 在水生适应、改变外貌和天生武器之间切换（天生武器须选钝击、穿刺或挥砍），消耗一个动作，保留原截止时间。
-变身术选天生武器用 option:天生武器、damage_type:钝击/挥砍/穿刺；攻击时用 attack.weapon:天生武器。
-cast 变身术选择水生适应时用 option:水生适应，长出鳃并可在水下呼吸，游泳按步行速度，用 move.mode:swim。
-cast 动物形态用 targets 指定其他自愿生物，willing_targets 列出已确认自愿者，forms 将各目标编号映射到单只野兽真名。持续期间由同一施法者用 switch_animal_shapes（targets、forms）花一个动作更换仍受术者的野兽形态。
-cast 变形术须指定一个可见 target 与 form（怪物手册中单只野兽的真名），willing 表明目标自愿与否。
-替换形态、属性、生命与溢出由程序结算。新形态不能施法、说话、用手或装备，动作仅限其能力。
-自然攻击使用 attack.weapon 指定数据块动作；其他野兽特性须查该数据块，按实际触发条件裁定。
-行动包含缠绕、毒素等附加条文时，请依对应数据块补完标明待裁定的部分。变形后移动可用move.mode:walk/climb/swim/fly/burrow。
-"""
+CONTRACTS = {
+    '变身术': '变身术改变发色、肤色、声线、头发长短、面部细节、外观种族或独特外貌特征用 option:改变外貌 和 appearance，例如 {发色:银白色}。体型、基础身体轮廓与数值维持原状。维持该选项期间再次调整用 adjust_appearance，appearance 只列修改项，耗一个动作。维持变身术时可用 switch_alter_self 在水生适应、改变外貌和天生武器之间切换（天生武器须选钝击、穿刺或挥砍），消耗一个动作，保留原截止时间。\n变身术选天生武器用 option:天生武器、damage_type:钝击/挥砍/穿刺；攻击时用 attack.weapon:天生武器。\ncast 变身术选择水生适应时用 option:水生适应，长出鳃并可在水下呼吸，游泳按步行速度，用 move.mode:swim。',
+    '动物形态': 'cast 动物形态用 targets 指定其他自愿生物，willing_targets 列出已确认自愿者，forms 将各目标编号映射到单只野兽真名。持续期间由同一施法者用 switch_animal_shapes（targets、forms）花一个动作更换仍受术者的野兽形态。\n替换形态、属性、生命与溢出由程序结算。新形态不能施法、说话、用手或装备，动作仅限其能力。\n自然攻击使用 attack.weapon 指定数据块动作；其他野兽特性须查该数据块，按实际触发条件裁定。\n行动包含缠绕、毒素等附加条文时，请依对应数据块补完标明待裁定的部分。变形后移动可用move.mode:walk/climb/swim/fly/burrow。',
+    '变形术': 'cast 变形术须指定一个可见 target 与 form（怪物手册中单只野兽的真名），willing 表明目标自愿与否。\n替换形态、属性、生命与溢出由程序结算。新形态不能施法、说话、用手或装备，动作仅限其能力。\n自然攻击使用 attack.weapon 指定数据块动作；其他野兽特性须查该数据块，按实际触发条件裁定。\n行动包含缠绕、毒素等附加条文时，请依对应数据块补完标明待裁定的部分。变形后移动可用move.mode:walk/climb/swim/fly/burrow。',
+}
+SCHEMA = "\n".join(CONTRACTS.values())
 _ATTR = dict(zip("力量 敏捷 体质 智力 感知 魅力".split(), "str dex con int wis cha".split()))
 _SIMPLE_ACTIONS = set("疾走 疾行 撤离 撤退 闪避 回避 躲藏 躲避藏身 起立 起身 站起来 搜索 协助 预备".split())
 _BLOCKED = set("cast prepare scribe revive equip pickup recover trade item resource feature level multiclass attune unattune wear_magic charges pearl_of_power stabilize oathbreak oath_atone light_object".split())
@@ -368,3 +355,22 @@ def guard(card,op):
     checks.require(kind not in _BLOCKED and (kind!="use" or op.get("name") in _SIMPLE_ACTIONS),"变形术形态不能施法、使用装备、职业能力或执行需要说话或用手的动作")
     if kind=="check" and (op.get("requires_speech") or op.get("requires_hands")):
         raise ValueError("该检定需要说话或用手，野兽形态无法执行")
+
+
+def bind_rule_extensions(
+    *, rules_aid_provider, rules_beasts_provider, rules_conditions_provider, rules_d4_provider,
+    rules_effects_provider, rules_familiar_provider, rules_feat_support_provider,
+    rules_goodberry_provider, rules_spell_hits_provider,
+):
+    """Install domain providers during engine initialization."""
+    global rules_aid, rules_beasts, rules_conditions, rules_d4, rules_effects, rules_familiar
+    global rules_feat_support, rules_goodberry, rules_spell_hits
+    rules_aid = rules_aid_provider
+    rules_beasts = rules_beasts_provider
+    rules_conditions = rules_conditions_provider
+    rules_d4 = rules_d4_provider
+    rules_effects = rules_effects_provider
+    rules_familiar = rules_familiar_provider
+    rules_feat_support = rules_feat_support_provider
+    rules_goodberry = rules_goodberry_provider
+    rules_spell_hits = rules_spell_hits_provider

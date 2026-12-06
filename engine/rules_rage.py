@@ -1,13 +1,11 @@
 """PHB 47–49. Rage uses its owner's turns, actual hostility and suffered damage."""
 from engine import checks
-from engine import initiative
 from engine import rules_charm
 from engine import rules_conditions
 from engine import rules_effects
 from engine import rules_feat_support
 from engine import rules_forms
 from engine import rules_parry
-from engine import transactions
 import re
 
 from books import library
@@ -196,3 +194,12 @@ def checkpoint(text,state,world,recent):
     base.update(outcomes=out,plan={"ops":[op],"citations":[s["id"] for s in sources],"verified":proof,"intrinsic_time_only":True,
                 "road_scene":{"observations":"\n".join(out),"location":world["location"],"minutes":0,"canonical_scene":True,"trail_witnesses":{key:card["id"]},"memories":[]}})
     return base
+
+
+def bind_rule_extensions(
+    *, initiative_provider, transactions_provider,
+):
+    """Install domain providers during engine initialization."""
+    global initiative, transactions
+    initiative = initiative_provider
+    transactions = transactions_provider

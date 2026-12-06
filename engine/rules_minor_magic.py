@@ -1,7 +1,5 @@
 """Druidcraft, Prestidigitation and Thaumaturgy. Consequences attach to actual scene objects."""
-from engine import item_actions as book_actions
 from engine import checks
-from engine import initiative
 from engine import rules_effects
 from engine import rules_exploration_magic
 from engine import rules_silence
@@ -21,12 +19,13 @@ MODES={DRUID:set("forecast bloom germinate bud sensory ignite extinguish".split(
 PERSIST=set("chill warm flavor mark trinket image voice flame tremor eyes forecast".split())
 SUBJECT=set("bloom germinate bud ignite extinguish clean soil chill warm flavor mark flame open close".split())
 PLANTS={"bloom":("花","绽放"),"germinate":("种子","破壳"),"bud":("叶蕾","发芽")}
-SCHEMA=("德鲁伊伎俩、魔法伎俩、奇术使用cast.utility={mode,point,subject,holder,detail,channel}。"
-        "point是当前战线绝对尺数；指定现场物必须用既有位置、亲历或持有人背包。subject填物件真名或id，holder是持有者id。"
-        "可用mode分别为 "+str({k:sorted(v) for k,v in MODES.items()})+
-        "。感官channel用sound/sight/smell/touch，detail只写所求声音、气味、颜色、图案或小玩意，不代写后果。超出最大效应数时让玩家选要解散哪个。"
-        "minor_dismiss指定effect_id，花一个动作解散自己的一个魔法伎俩或奇术持续效果。")
-
+CONTRACTS = {
+    name: (f"{name}用cast.utility={{mode,point,subject,holder,detail,channel}}。可选mode：" + "、".join(sorted(modes)) +
+           "。point为现场绝对尺数，subject为有现场依据的物品名或id，holder为持有人。channel为sound/sight/smell/touch，detail描述所求细节。"
+           + ("多项持续效果超限时让玩家选择，minor_dismiss(effect_id)用动作解除。" if name in (PREST,THAUM) else ""))
+    for name,modes in MODES.items()
+}
+SCHEMA = "\n".join(CONTRACTS.values())
 
 def label(raw):
     value=checks.string(raw,"效应细节",70)
@@ -400,3 +399,12 @@ def context(s,place):
         loc,p=object_location(s,obj)
         if loc==place:objects.append({"id":obj["id"],"物件":obj["name"],"位置":p,**obj["minor_facts"]})
     return {"当前现象":effects,"实物状况":objects}
+
+
+def bind_rule_extensions(
+    *, book_actions_provider, initiative_provider,
+):
+    """Install domain providers during engine initialization."""
+    global book_actions, initiative
+    book_actions = book_actions_provider
+    initiative = initiative_provider

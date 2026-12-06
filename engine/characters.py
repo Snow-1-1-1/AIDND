@@ -1,3 +1,4 @@
+from engine import ability_generation
 from engine.character_data import (ARMOR, GEAR_DEFAULT, INSTRUMENTS, BARD_FOCI, ARCANE_FOCI, HOLY_FOCI, DRUID_FOCI, CLASS_FOCI, CASTING_GEAR, SPELL_ALIAS, PREPARED, CANTRIPS, KNOWN, SPELL_DEFAULT, DOMAIN)
 from books.catalog import ABILITIES
 from books.catalog import BACKGROUND
@@ -15,14 +16,7 @@ from books.catalog import SLOTS
 from books.catalog import SPELL_NAMES
 from books.catalog import START
 from books.catalog import SUBCLASS
-from engine import ability_generation
-from engine import item_actions as book_actions
-from engine import rules_build as build
-from engine import rules_dmg_options as dmg_options
-from engine import rules_effects as effects
-from engine import rules_forms as forms
 from engine import rules_inspiration as inspiration
-from engine import oath_atonement
 import re
 from books.catalog import tables
 import uuid
@@ -522,3 +516,17 @@ def class_features(card):
         used=previous.get("max",0)-previous.get("remaining",0)
         card["resources"][name]={"max":cap,"remaining":max(0,cap-used),"rest":rest}
         if name=="狂暴" and n==20:card["resources"][name]["unlimited"]=True
+
+
+def bind_rule_extensions(
+    *, book_actions_provider, build_provider, dmg_options_provider, effects_provider,
+    forms_provider, oath_atonement_provider,
+):
+    """Install domain providers during engine initialization."""
+    global book_actions, build, dmg_options, effects, forms, oath_atonement
+    book_actions = book_actions_provider
+    build = build_provider
+    dmg_options = dmg_options_provider
+    effects = effects_provider
+    forms = forms_provider
+    oath_atonement = oath_atonement_provider

@@ -1,5 +1,4 @@
 """PHB 47–49, 41 and 196. Declare recklessness at the first attack, then roll normally."""
-from engine import attacks
 from engine import checks
 from engine import rules_forms
 import re
@@ -142,3 +141,11 @@ def evidence(sid):
     elif sid==TABLE:quote=next(line for line in body.splitlines() if "17th" in line)
     else:quote=body.split("\n",2)[2].strip()
     return hit,{"id":sid,"title":hit["title"],"quote":quote}
+
+
+def bind_rule_extensions(
+    *, attacks_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks
+    attacks = attacks_provider

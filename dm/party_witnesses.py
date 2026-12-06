@@ -29,7 +29,7 @@ def senses(state,key,place,channels):
     if "sight" in channels:
         if "目盲" in conditions:return False
 
-        if place in adventure_hooks.for_campaign(state).adventure_kennel.PLACES and not adventure_hooks.for_campaign(state).adventure_kennel.sees(state,key,place):return False
+        if not adventure_hooks.for_campaign(state).allows_sight(state,key,place):return False
         if rules_exploration_magic.illumination(state,0,place)=="魔法黑暗":return False
     return True
 

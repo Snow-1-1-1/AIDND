@@ -245,7 +245,7 @@ def trade(state, op, sources):
         raise ValueError("须先有这里的商人给这份发条材料一个实际报价。")
     if rec.get("requires_quote") and (not quote or quote["merchant"]!=op.get("merchant") or quote["location"]!=place):
         raise ValueError("神莓须按真实商人、当地库存和一笔有效报价成交。")
-    if adventure_hooks.for_campaign(state):adventure_hooks.for_campaign(state).adventure_delivery.shop_trade_guard(state,{**op,"merchant":merchant},rec)
+    adventure_hooks.for_campaign(state).validate_trade(state,{**op,"merchant":merchant},rec)
     previous_coins={coin:inventory.get(coin,0) for coin in COINS}
     if op.get("side") == "buy":
         if rec.get("requires_quote"):

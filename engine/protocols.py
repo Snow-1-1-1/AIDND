@@ -53,7 +53,7 @@ FEATURES = (
     ("术士",2,"灵活施法 feature(name:灵活施法,mode:create/convert,rank)。"),
     ("游荡者",2,"灵巧动作 use(name:疾走/撤离/躲藏,action:bonus)。"),
     ("德鲁伊",1,"已见德鲁伊语暗记用check.druidic_mark:true。"),
-    ("武僧",2,"疾风连击 attack(action:flurry,weapon:徒手,target)，坚强防御 feature(name:坚强防御)，疾风步用 feature(name:疾风步,mode:dash/disengage)。短长休冥想用rest.meditation_minutes。"),
+    ("武僧",2,mobility.STEP_WIND+" 疾风连击 attack(action:flurry,weapon:徒手,target)，坚强防御 feature(name:坚强防御)，疾风步用 feature(name:疾风步,mode:dash/disengage)。短长休冥想用rest.meditation_minutes。"),
     ("武僧",5,"震慑拳用attack.stunning_strike:true或命中后feature(name:震慑拳,target)。"),
     ("武僧",7,"feature(name:'心如止水', condition:'魅惑'或'恐慌')"),
     ("战士",1,"回气 feature(name:回气)"), ("战士",2,"动作如潮 feature(name:动作如潮)"),
@@ -103,9 +103,7 @@ def spell_contracts():
         refs=getattr(module,"ALL_REF",None) or getattr(module,"REF",None)
         if isinstance(refs,dict):by_id.update({sid:n for n,sid in refs.items() if isinstance(sid,str)})
         elif isinstance(refs,str) and len(names)==1:by_id[refs]=next(iter(names))
-    by_name.update(divination.CONTRACTS)
-    by_name.update(planar.CONTRACTS)
-    by_name.update(restoration.CONTRACTS)
+        by_name.update(getattr(module,"CONTRACTS",{}))
     by_name.update(SPECIAL)
     return by_name, by_id
 
@@ -175,6 +173,9 @@ def assemble(state=None,world=None,sources=()):
     if "downtime" in intents:parts.append(rules_downtime.SCHEMA)
     if any(light.get("name")==exploration_magic.dancing.NAME for light in state.get("light_sources",[])):
         parts.append(exploration_magic.dancing.SCHEMA)
-    if "combat" in intents or state.get("combat",{}).get("active") or any(x in relevant for x in ("先攻","突袭","开战")):parts.append(BATTLE)
+    if "combat" in intents or state.get("combat",{}).get("active") or any(x in relevant for x in ("先攻","突袭","开战")):
+        parts.append(BATTLE)
+        if not state.get("combat",{}).get("active"):
+            parts.append("探索中发起攻击或突袭，本批只提交必要的 spawn 与 start_combat 掷先攻；等轮到玩家单位，再提交其 move、attack 等回合动作。")
     if building:parts.extend((BUILD,ability_generation.SCHEMA))
     return "\n".join(dict.fromkeys(parts))

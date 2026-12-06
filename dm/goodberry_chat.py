@@ -105,7 +105,7 @@ def quiet(state,world,recent):
     positions=[rules_sleep.position(state,k) for k in party]
     if len(positions)>1 and (None in positions or abs(positions[0]-positions[1])>5):return False
 
-    if any(mod.context(state,place) for mod in (adventure_hooks.for_campaign(state).adventure_road,adventure_hooks.for_campaign(state).adventure_lookout,adventure_hooks.for_campaign(state).adventure_trail,adventure_hooks.for_campaign(state).adventure_kennel)):return False
+    if adventure_hooks.for_campaign(state).has_encounter_context(state,place):return False
     names={c["name"] for c in party.values()}
     tension=r"正(?:在)?(?:争执|争吵|对峙|谈判|威胁|逼问|追杀|交战)|剑拔弩张|突然(?:闯入|遇袭)|拔剑相向|兵刃相向"
     if any(re.search(tension,m.get("text","")) for m in recent[-2:] if m.get("role")=="assistant"):return False

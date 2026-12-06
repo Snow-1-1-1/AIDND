@@ -1,41 +1,24 @@
 from adventures import hooks as adventure_hooks
-from engine import rules_alarm as alarm
 from engine import rules_barbarian_attack as barbarian_attacks
 from engine import barbarian_instinct
 from engine import rules_bardic as bardic
 from engine import rules_beasts as beasts
-from engine import item_actions as book_actions
 from engine import rules_build as build
 from engine import rules_conditions as conditions
-from engine import rules_help as cooperation
-from engine import rules_dmg_options as dmg_options
 from engine import rules_effects as effects
 from engine import rules_exploration_magic as exploration_magic
-from engine import rules_familiar as familiars
 from engine import rules_feat_support as feat_support
-from engine import rules_gnomes as gnomes
 from engine import rules_goodberry as goodberry
 from engine import rules_hex as hexes
 from engine import rules_images as images
 from books.adventure_registry import is_lost
-from engine import rules_long_cast as long_cast
-from engine import rules_mage_hand as mage_hand
-from engine import rules_message as message_spell
 from engine import rules_minor_magic as minor_magic
-from engine import rules_mobility as mobility
 from engine import rules_precision as precision
 from engine import rules_rage as rage
-from engine import rules_supplies
 from engine import rules_silence as silence
-from engine import rules_stabilizing as stabilization
-from engine import rules_statblocks as statblocks
-from engine import rules_tactical_cantrips as tactical_cantrips
 from engine import rules_vigor as vigor
-from engine import rules_web as web
-from engine import blade_wall
 from engine import characters
 from engine import checks
-from engine import damage
 
 
 def turn_budget(state,key):
@@ -174,7 +157,7 @@ def next_turn(state,out,legendary_choices=None):
         message_spell.turn(state,key)
         if is_lost(state) and c.get("cragmaw_bridge"):
 
-            adventure_hooks.for_campaign(state).adventure_bridge.tick(state,out,initiative=key)
+            adventure_hooks.for_campaign(state).on_initiative(state,out,initiative=key)
             if not c.get("active"):return
         cooperation.begin_turn(state,key)
         familiars.tick(state,key)
@@ -305,3 +288,33 @@ def start_combat(state,op,out):
     damage.survivor_start(checks.actor(state,order[0]),out)
     if not beasts.owner_of(state,order[0]):vigor.turn_start(state,order[0])
     if beasts.owner_of(state,order[0]):next_turn(state,out)
+
+
+def bind_rule_extensions(
+    *, alarm_provider, blade_wall_provider, book_actions_provider, cooperation_provider,
+    damage_provider, dmg_options_provider, familiars_provider, gnomes_provider,
+    long_cast_provider, mage_hand_provider, message_spell_provider, mobility_provider,
+    rules_supplies_provider, stabilization_provider, statblocks_provider,
+    tactical_cantrips_provider, web_provider,
+):
+    """Install domain providers during engine initialization."""
+    global alarm, blade_wall, book_actions, cooperation, damage, dmg_options, familiars, gnomes
+    global long_cast, mage_hand, message_spell, mobility, rules_supplies, stabilization
+    global statblocks, tactical_cantrips, web
+    alarm = alarm_provider
+    blade_wall = blade_wall_provider
+    book_actions = book_actions_provider
+    cooperation = cooperation_provider
+    damage = damage_provider
+    dmg_options = dmg_options_provider
+    familiars = familiars_provider
+    gnomes = gnomes_provider
+    long_cast = long_cast_provider
+    mage_hand = mage_hand_provider
+    message_spell = message_spell_provider
+    mobility = mobility_provider
+    rules_supplies = rules_supplies_provider
+    stabilization = stabilization_provider
+    statblocks = statblocks_provider
+    tactical_cantrips = tactical_cantrips_provider
+    web = web_provider

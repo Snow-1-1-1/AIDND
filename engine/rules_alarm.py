@@ -1,12 +1,10 @@
 """Alarm, PHB 211. Fixed wards and the signals actually received by creatures."""
-from engine import casting
 from engine import checks
 from engine import initiative
 from engine import rules_build
 from engine import rules_conditions
 from engine import rules_effects
 from engine import rules_feat_support
-from engine import rules_long_cast
 from engine import rules_minor_magic
 from engine import rules_silence
 from engine import rules_web
@@ -367,3 +365,12 @@ def finish_long(s,key,row,out):
     c.pop("long_cast")
     rules_effects.stop_concentration(s,key,[])
     cast(s,row["op"],out)
+
+
+def bind_rule_extensions(
+    *, casting_provider, rules_long_cast_provider,
+):
+    """Install domain providers during engine initialization."""
+    global casting, rules_long_cast
+    casting = casting_provider
+    rules_long_cast = rules_long_cast_provider

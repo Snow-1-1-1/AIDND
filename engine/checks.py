@@ -2,34 +2,9 @@ from adventures import hooks as adventure_hooks
 from books.catalog import ABILITIES
 from books.catalog import SKILL
 from books.catalog import SKILL_ALIAS
-from engine import rules_barbarian_attack as barbarian_attacks
-from engine import barbarian_instinct
-from engine import rules_bardic as bardic
-from engine import rules_beasts as beasts
-from engine import item_actions as book_actions
-from engine import rules_build as build
-from engine import rules_conditions as conditions
-from engine import rules_help as cooperation
-from engine import rules_divination as divination
-from engine import rules_effects as effects
-from engine import rules_exploration_magic as exploration_magic
-from engine import rules_familiar as familiars
-from engine import rules_feats as feat_rules
-from engine import rules_forms as forms
-from engine import rules_gnomes as gnomes
-from engine import rules_hiding as hiding
-from books.adventure_registry import is_lost
-from engine import rules_parry as parry
-from engine import rules_precision as precision
-from engine import rules_primal as primal
-from engine import rules_rage as rage
 import re
 from engine import rules_ranger
 import secrets
-from engine import rules_d4 as spell_d4
-from engine import rules_statblocks as statblocks
-from engine import rules_tactical_cantrips as tactical_cantrips
-from engine import blade_wall
 
 
 def initial():
@@ -144,11 +119,10 @@ def d20(state, out, reason, bonus, dc, advantage=0, hidden=False, attack=False, 
     if attack and target_key and (step:=state.get("combat",{}).get("footwork")) and step["actor"]==target_key:
         dc+=step["ac"]
     save_cover=(context or {}).get("save_cover_bonus",0) if save_ability=="dex" else 0
-    if is_lost(state) and state.get("combat",{}).get("lookout") and actor_key and target_key:
-
-        if attack:context=adventure_hooks.for_campaign(state).adventure_lookout.attack_context(state,actor_key,target_key,context)
+    if actor_key and target_key:
+        if attack:context=adventure_hooks.for_campaign(state).attack_context(state,actor_key,target_key,context)
         if save_ability=="dex":
-            save_cover=max(save_cover,{"none":0,"half":2,"three_quarters":5}[adventure_hooks.for_campaign(state).adventure_lookout.cover(state,target_key,actor_key)])
+            save_cover=max(save_cover,{"half":2,"three_quarters":5}.get(adventure_hooks.for_campaign(state).terrain_cover(state,target_key,actor_key),0))
     if attack and actor_key and target_key and blade_wall.blade_wall_cover(state,actor_key,target_key):
         old=(context or {}).get("cover","none")
         if isinstance(old,dict):old=old.get(target_key,"none")
@@ -388,3 +362,42 @@ def resolve_check(updated,op,out,ranger_context=None,*,opposed=False):
         if enemy:updated["rolls"][-1]["ranger_enemy_source"]=rules_ranger.ENEMY
         if trained_terrain:updated["rolls"][-1]["ranger_terrain_source"]=rules_ranger.EXPLORER
     return updated["rolls"][-1] if opposed else last
+
+
+def bind_rule_extensions(
+    *, barbarian_attacks_provider, barbarian_instinct_provider, bardic_provider, beasts_provider,
+    blade_wall_provider, book_actions_provider, build_provider, conditions_provider,
+    cooperation_provider, divination_provider, effects_provider, exploration_magic_provider,
+    familiars_provider, feat_rules_provider, forms_provider, gnomes_provider, hiding_provider,
+    parry_provider, precision_provider, primal_provider, rage_provider, spell_d4_provider,
+    statblocks_provider, tactical_cantrips_provider,
+):
+    """Install domain providers during engine initialization."""
+    global barbarian_attacks, barbarian_instinct, bardic, beasts, blade_wall, book_actions, build
+    global conditions, cooperation, divination, effects, exploration_magic, familiars, feat_rules
+    global forms, gnomes, hiding, parry, precision, primal, rage, spell_d4, statblocks
+    global tactical_cantrips
+    barbarian_attacks = barbarian_attacks_provider
+    barbarian_instinct = barbarian_instinct_provider
+    bardic = bardic_provider
+    beasts = beasts_provider
+    blade_wall = blade_wall_provider
+    book_actions = book_actions_provider
+    build = build_provider
+    conditions = conditions_provider
+    cooperation = cooperation_provider
+    divination = divination_provider
+    effects = effects_provider
+    exploration_magic = exploration_magic_provider
+    familiars = familiars_provider
+    feat_rules = feat_rules_provider
+    forms = forms_provider
+    gnomes = gnomes_provider
+    hiding = hiding_provider
+    parry = parry_provider
+    precision = precision_provider
+    primal = primal_provider
+    rage = rage_provider
+    spell_d4 = spell_d4_provider
+    statblocks = statblocks_provider
+    tactical_cantrips = tactical_cantrips_provider

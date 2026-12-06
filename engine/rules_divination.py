@@ -1,13 +1,6 @@
 """Source-backed divinations. Public observations deliberately use only each spell's senses."""
 from engine import checks
-from engine import initiative
-from engine import rules_conditions
-from engine import rules_effects
 from engine import rules_exploration_magic
-from engine import rules_familiar
-from engine import rules_images
-from engine import rules_spell_hits
-from engine import transactions
 from functools import lru_cache
 import math
 import re
@@ -563,3 +556,20 @@ def journal(question,state):
     c=state["party"].get("companion" if "同伴" in question else "hero",{})
     rows=[v for v in state.get("arcane_history",[]) if v["actor"]==c.get("id") and ("鉴定" not in question or v["spell"]==IDENTIFY)]
     return "\n".join(f"第 {v['at']:g} 分钟 · {v['location']} · {v['spell']}：{v['text']}" for v in rows[-8:]) or "该角色尚未留下对应的侦察记录。"
+
+
+def bind_rule_extensions(
+    *, initiative_provider, rules_conditions_provider, rules_effects_provider,
+    rules_familiar_provider, rules_images_provider, rules_spell_hits_provider,
+    transactions_provider,
+):
+    """Install domain providers during engine initialization."""
+    global initiative, rules_conditions, rules_effects, rules_familiar, rules_images
+    global rules_spell_hits, transactions
+    initiative = initiative_provider
+    rules_conditions = rules_conditions_provider
+    rules_effects = rules_effects_provider
+    rules_familiar = rules_familiar_provider
+    rules_images = rules_images_provider
+    rules_spell_hits = rules_spell_hits_provider
+    transactions = transactions_provider

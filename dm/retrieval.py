@@ -157,7 +157,7 @@ def look_up(text, recent, state, world):
                   (re.search(r"这[张件个把瓶枚封串辆]|那[张件个把瓶枚封串辆]|这东西|它",mention)
                    or re.search(r"(?:出示|掏出|亮出|拿出|递给|交出|交付|随身带着|用掉|取出|我有).{0,4}"+re.escape(mention),text)))
         if not named and not pointing:continue
-        if worldbook.is_lost(world) and adventure_hooks.for_campaign(state).adventure_road.entrusted_wagon(item,text,state,world):continue
+        if worldbook.is_lost(world) and adventure_hooks.for_campaign(world).adventure_road.entrusted_wagon(item,text,state,world):continue
         if item and not (inv.get(str(claim.get("inventory_key",""))) or inv.get(item)):
             missing.append(item)
     recall=str(hints.get("recall",""))
@@ -224,18 +224,18 @@ def look_up(text, recent, state, world):
         for ref in ("phb:r177-427","phb:r178-813"):
             if h:=library.read(ref):hits[h["id"]]=h
     if worldbook.is_lost(world):
-        if adventure_hooks.for_campaign(state).adventure_road.context(state,world["location"]):
-            for h in adventure_hooks.for_campaign(state).adventure_road.sources():hits[h["id"]]=h
+        if adventure_hooks.for_campaign(world).adventure_road.context(state,world["location"]):
+            for h in adventure_hooks.for_campaign(world).adventure_road.sources():hits[h["id"]]=h
 
-        for h in adventure_hooks.for_campaign(state).adventure_trail.references(state,world,text):hits[h["id"]]=h
+        for h in adventure_hooks.for_campaign(world).adventure_trail.references(state,world,text):hits[h["id"]]=h
 
 
 
-        for h in adventure_hooks.for_campaign(state).adventure_bridge.references(world["location"]):hits[h["id"]]=h
-        if world["location"] in adventure_hooks.for_campaign(state).adventure_kennel.PLACES:
-            for h in adventure_hooks.for_campaign(state).adventure_kennel.sources():hits[h["id"]]=h
-        if world["location"] in adventure_hooks.for_campaign(state).adventure_lookout.PLACES:
-            for h in adventure_hooks.for_campaign(state).adventure_lookout.sources():hits[h["id"]]=h
+        for h in adventure_hooks.for_campaign(world).adventure_bridge.references(world["location"]):hits[h["id"]]=h
+        if world["location"] in adventure_hooks.for_campaign(world).adventure_kennel.PLACES:
+            for h in adventure_hooks.for_campaign(world).adventure_kennel.sources():hits[h["id"]]=h
+        if world["location"] in adventure_hooks.for_campaign(world).adventure_lookout.PLACES:
+            for h in adventure_hooks.for_campaign(world).adventure_lookout.sources():hits[h["id"]]=h
     for h in rules_hiding.refs(text):hits[h["id"]]=h
     for h in rules_social.references(text):hits[h["id"]]=h
     for h in rules_images.references(state,text):hits[h["id"]]=h
@@ -490,21 +490,21 @@ def context(text, recent, state, world, sources, recall):
     engine.pop("adventure_sites",None)
     if worldbook.is_lost(world):
 
-        site=adventure_hooks.for_campaign(state).adventure_road.context(state,world["location"])
+        site=adventure_hooks.for_campaign(world).adventure_road.context(state,world["location"])
 
 
-        if lookout:=adventure_hooks.for_campaign(state).adventure_lookout.context(state,world["location"]):engine["洞口当前实况"]=lookout
+        if lookout:=adventure_hooks.for_campaign(world).adventure_lookout.context(state,world["location"]):engine["洞口当前实况"]=lookout
 
-        if den:=adventure_hooks.for_campaign(state).adventure_kennel.context(state,world["location"]):engine["东侧小室实况"]=den
+        if den:=adventure_hooks.for_campaign(world).adventure_kennel.context(state,world["location"]):engine["东侧小室实况"]=den
 
-        if passage:=adventure_hooks.for_campaign(state).adventure_bridge.context(state,world["location"]):engine["洞内溪道实况"]=passage
-        if trail:=adventure_hooks.for_campaign(state).adventure_trail.context(state,world["location"]):
+        if passage:=adventure_hooks.for_campaign(world).adventure_bridge.context(state,world["location"]):engine["洞内溪道实况"]=passage
+        if trail:=adventure_hooks.for_campaign(world).adventure_trail.context(state,world["location"]):
             engine["小径的实况"]=trail
         if "无冬城" in world["location"] and re.search(r"车|护送|缰绳|出发|问路|怎么走|路线",text):
-            wagon["受托货车仍可用"]=adventure_hooks.for_campaign(state).adventure_road.wagon_offered(world)
-            if anchor:=adventure_hooks.for_campaign(state).adventure_road._departure(world):wagon["已见证的原货车出发地"]=anchor["location"]
+            wagon["受托货车仍可用"]=adventure_hooks.for_campaign(world).adventure_road.wagon_offered(world)
+            if anchor:=adventure_hooks.for_campaign(world).adventure_road._departure(world):wagon["已见证的原货车出发地"]=anchor["location"]
 
-        if adventure_hooks.for_campaign(state).adventure_delivery.shop_location(world["location"]):wagon["商行规则"]=adventure_hooks.for_campaign(state).adventure_delivery.SCHEMA
+        if adventure_hooks.for_campaign(world).adventure_delivery.shop_location(world["location"]):wagon["商行规则"]=adventure_hooks.for_campaign(world).adventure_delivery.SCHEMA
     local_research={}
     if rules_downtime.research.INTEREST.search(text) or any(c.get("downtime",{}).get("research") for c in state["party"].values()):
         local_research["当前地点已亲历的资料"]=[m["text"][-1200:] for m in recent if m.get("role")=="assistant" and m.get("scene_place")==world["location"]
@@ -533,10 +533,10 @@ def context(text, recent, state, world, sources, recall):
     if witnesses:=rules_group_checks.scene_witnesses(recent,state,world["location"]):
         ctx["团体行动的在场见证"]=witnesses
 
-    if worldbook.is_lost(world):adventure_hooks.for_campaign(state).adventure_opening.frame(ctx,world)
+    if worldbook.is_lost(world):adventure_hooks.for_campaign(world).adventure_opening.frame(ctx,world)
     from dm import player_languages
     player_languages.context(ctx,state,world)
-    return adventure_hooks.for_campaign(state).adventure_mine_route.guidance(adventure_hooks.for_campaign(state).adventure_threshold.frame(ctx,world),world) if worldbook.is_lost(world) else ctx
+    return adventure_hooks.for_campaign(world).adventure_mine_route.guidance(adventure_hooks.for_campaign(world).adventure_threshold.frame(ctx,world),world) if worldbook.is_lost(world) else ctx
 
 
 def brief_wait(ctx):

@@ -1,7 +1,5 @@
 from engine import checks
-from engine import initiative
 from engine import rules_conditions
-from engine import rules_effects
 from engine import rules_exploration_magic
 from engine import rules_forms
 from adventures import hooks as adventure_hooks
@@ -30,9 +28,7 @@ def native(state,key,spell):
     if rules_exploration_magic.dark_line(state,key):return {}
     if spell not in FLASH:
         loc=card.get("travel_location") or state.get("scene_location","")
-        if loc.startswith("克拉摩窝点") and key in state["party"]:
-
-            if not adventure_hooks.for_campaign(state).adventure_bridge._sees(state,loc,key):return {}
+        if key in state["party"] and not adventure_hooks.for_campaign(state).detects_surprise(state,loc,key):return {}
     return witnessed(True)
 
 
@@ -88,3 +84,12 @@ def cite(rows,plan,sources):
         if all(x["id"]!=hit["id"] for x in sources):sources.append(hit)
         if citation["id"] not in plan.setdefault("citations",[]):plan["citations"].append(citation["id"])
         if all(c["id"]!=citation["id"] for c in plan.setdefault("verified",[])):plan["verified"].append(citation)
+
+
+def bind_rule_extensions(
+    *, initiative_provider, rules_effects_provider,
+):
+    """Install domain providers during engine initialization."""
+    global initiative, rules_effects
+    initiative = initiative_provider
+    rules_effects = rules_effects_provider

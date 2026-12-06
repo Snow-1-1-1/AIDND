@@ -1,38 +1,14 @@
-from engine import item_actions as book_actions
-from engine import attacks
 from engine import barbarian_instinct
-from engine import casting
 from engine import characters
 from engine import checks
-from engine import rules_aid
-from engine import rules_beasts
 from engine import rules_build
-from engine import rules_charm
 from engine import rules_conditions
-from engine import rules_d4
-from engine import rules_dmg_options
 from engine import rules_exploration_magic
-from engine import rules_familiar
-from engine import rules_feat_support
-from engine import rules_feats
 from engine import rules_forms
-from engine import rules_hex
-from engine import rules_hiding
 from engine import rules_images
 from engine import rules_inspiration
-from engine import rules_mage_hand
-from engine import rules_maneuvers
-from engine import rules_mobility
-from engine import rules_planar
-from engine import rules_rage
-from engine import rules_recuperation
-from engine import rules_restoration
 from engine import rules_silence
 from engine import rules_spell_hits
-from engine import rules_tactical_cantrips
-from engine import rules_thoughts
-from engine import rules_web
-from engine import rules_wild_shape
 from adventures import hooks as adventure_hooks
 """Mechanical duration and targeting rules shared by spellcasting and turn resolution."""
 import copy
@@ -254,9 +230,7 @@ def roll_adjustments(state,actor_key,target_key,attack,save_ability,advantage,on
     if rules_beasts.help_attack(state,actor_key,target_key,attack,save_ability,(context or {}).get("skill")):flags.add(1)
     sense_key=rules_familiar.sensory_actor(state,actor_key,context) if not attack and not save_ability and context and context.get("via_familiar") else actor_key
     if rules_beasts.trait_advantage(state,sense_key,target_key,attack,save_ability,context or {}):flags.add(1)
-    if attack and state.get("combat",{}).get("kennel"):
-
-        if adventure_hooks.for_campaign(state).adventure_kennel.pack(state,actor_key,target_key):flags.add(1)
+    if attack and adventure_hooks.for_campaign(state).pack_advantage(state,actor_key,target_key):flags.add(1)
     if rules_inspiration.use_for_roll(unit,attack,save_ability,ability,target_key,context):
         flags.add(1)
         adjustments.append(("使用激励获得优势",0))
@@ -398,3 +372,44 @@ def try_shield(state,key,out):
     except ValueError:return
     casting.cast(state,op,out,shield_trigger=True)
     c["shield_policy"]=False
+
+
+def bind_rule_extensions(
+    *, attacks_provider, book_actions_provider, casting_provider, rules_aid_provider,
+    rules_beasts_provider, rules_charm_provider, rules_d4_provider, rules_dmg_options_provider,
+    rules_familiar_provider, rules_feat_support_provider, rules_feats_provider,
+    rules_hex_provider, rules_hiding_provider, rules_mage_hand_provider, rules_maneuvers_provider,
+    rules_mobility_provider, rules_planar_provider, rules_rage_provider,
+    rules_recuperation_provider, rules_restoration_provider, rules_tactical_cantrips_provider,
+    rules_thoughts_provider, rules_web_provider, rules_wild_shape_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, book_actions, casting, rules_aid, rules_beasts, rules_charm, rules_d4
+    global rules_dmg_options, rules_familiar, rules_feat_support, rules_feats, rules_hex
+    global rules_hiding, rules_mage_hand, rules_maneuvers, rules_mobility, rules_planar
+    global rules_rage, rules_recuperation, rules_restoration, rules_tactical_cantrips
+    global rules_thoughts, rules_web, rules_wild_shape
+    attacks = attacks_provider
+    book_actions = book_actions_provider
+    casting = casting_provider
+    rules_aid = rules_aid_provider
+    rules_beasts = rules_beasts_provider
+    rules_charm = rules_charm_provider
+    rules_d4 = rules_d4_provider
+    rules_dmg_options = rules_dmg_options_provider
+    rules_familiar = rules_familiar_provider
+    rules_feat_support = rules_feat_support_provider
+    rules_feats = rules_feats_provider
+    rules_hex = rules_hex_provider
+    rules_hiding = rules_hiding_provider
+    rules_mage_hand = rules_mage_hand_provider
+    rules_maneuvers = rules_maneuvers_provider
+    rules_mobility = rules_mobility_provider
+    rules_planar = rules_planar_provider
+    rules_rage = rules_rage_provider
+    rules_recuperation = rules_recuperation_provider
+    rules_restoration = rules_restoration_provider
+    rules_tactical_cantrips = rules_tactical_cantrips_provider
+    rules_thoughts = rules_thoughts_provider
+    rules_web = rules_web_provider
+    rules_wild_shape = rules_wild_shape_provider

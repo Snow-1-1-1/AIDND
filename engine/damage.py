@@ -1,15 +1,12 @@
 from contextvars import ContextVar
 from engine import rules_beasts as beasts
-from engine import item_actions as book_actions
 from engine import rules_build as build
 from engine import rules_conditions as conditions
 import copy
-from engine import rules_dmg_options as dmg_options
 from engine import rules_effects as effects
 from engine import rules_familiar as familiars
 from engine import rules_forms as forms
 from engine import rules_hex as hexes
-from engine import rules_maneuvers as maneuvers
 from engine import rules_mobility as mobility
 from engine import rules_parry as parry
 from engine import rules_rage as rage
@@ -18,9 +15,7 @@ from engine import rules_silence as silence
 from engine import rules_sleep as sleep_magic
 from engine import rules_charm as social_magic
 from engine import rules_spell_hits as spell_hits
-from engine import rules_stabilizing as stabilization
 from engine import rules_tactical_cantrips as tactical_cantrips
-from engine import attacks
 from engine import checks
 from engine import initiative
 
@@ -308,3 +303,16 @@ def survivor_start(card,out):
     amount=max(0,5+checks.mod(card,"con"))
     out.append(f"{card['name']}的生还者在回合开始时触发（5 + 体质调整值，合计 {amount}）。")
     heal(card,amount,out)
+
+
+def bind_rule_extensions(
+    *, attacks_provider, book_actions_provider, dmg_options_provider, maneuvers_provider,
+    stabilization_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, book_actions, dmg_options, maneuvers, stabilization
+    attacks = attacks_provider
+    book_actions = book_actions_provider
+    dmg_options = dmg_options_provider
+    maneuvers = maneuvers_provider
+    stabilization = stabilization_provider

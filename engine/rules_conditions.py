@@ -1,28 +1,10 @@
-from engine import attacks
-from engine import blade_wall
 from engine import characters
 from engine import checks
-from engine import damage
-from engine import initiative
-from engine import rules_beasts
 from engine import rules_divination
-from engine import rules_effects
 from engine import rules_exploration_magic
-from engine import rules_familiar
-from engine import rules_feat_support
 from engine import rules_forms
-from engine import rules_goodberry
-from engine import rules_images
-from engine import rules_mage_hand
-from engine import rules_mobility
-from engine import rules_shillelagh
 from engine import rules_silence
-from engine import rules_sleep
 from engine import rules_spell_hits
-from engine import rules_supplies
-from engine import rules_vigor
-from engine import rules_weapon_bond
-from engine import rules_web
 from adventures import hooks as adventure_hooks
 """Player's Handbook Appendix A (local pages 290–292), plus prone movement on p.190."""
 import re
@@ -388,9 +370,7 @@ def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
         if passage not in known:
             checks.require(all(start>=other["end"] or end<=other["start"] for other in known),"通道范围和已有记录重叠")
             known.append(passage)
-    if combat.get("kennel"):
-
-        feet=adventure_hooks.for_campaign(state).adventure_kennel.combat_move(state,key,current+feet,forced or up_to)-current
+    feet=adventure_hooks.for_campaign(state).movement_endpoint(state,key,current+feet,forced or up_to)-current
     if not forced:
         for fx in origins(c,"驱散"):
             source=combat["positions"].get(fx["caster_id"])
@@ -411,14 +391,9 @@ def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
             step_cost+=int("水生适应" not in all_names(c))
         def cost(end,start=current):
             extra=0
-            if combat.get("lookout") and not extra_terrain and not ("灵活移动" in c.get("feats",[]) and budget.get("dashed")):
-
-                extra=adventure_hooks.for_campaign(state).adventure_lookout.extra_feet(state,key,start,end,op.get("mode"))
             if not extra_terrain and not ("灵活移动" in c.get("feats",[]) and budget.get("dashed")):
-                if extra:
-                    bounds=combat["lookout"]
-                    other=[(max(min(start,end),bounds["near"]),min(max(start,end),bounds["far"]))]
-                else:other=[]
+
+                other=adventure_hooks.for_campaign(state).difficult_segments(state,key,start,end,op.get("mode"))
                 other.extend(blade_wall.blade_wall_terrain(state,key,start,end))
                 extra=rules_web.difficult(state,key,start,end,other)
             return abs(end-start)*step_cost+extra+passage_cost(state,key,start,end)
@@ -467,3 +442,36 @@ def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
         blade_wall.blade_wall_trigger(state,rider_key,out,travel=(current,current+feet))
     release_grapples(state)
     out.append(f"{c['name']}{'被移动' if forced else '移动'}{abs(feet)}尺。")
+
+
+def bind_rule_extensions(
+    *, attacks_provider, blade_wall_provider, damage_provider, initiative_provider,
+    rules_beasts_provider, rules_effects_provider, rules_familiar_provider,
+    rules_feat_support_provider, rules_goodberry_provider, rules_images_provider,
+    rules_mage_hand_provider, rules_mobility_provider, rules_shillelagh_provider,
+    rules_sleep_provider, rules_supplies_provider, rules_vigor_provider,
+    rules_weapon_bond_provider, rules_web_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, blade_wall, damage, initiative, rules_beasts, rules_effects, rules_familiar
+    global rules_feat_support, rules_goodberry, rules_images, rules_mage_hand, rules_mobility
+    global rules_shillelagh, rules_sleep, rules_supplies, rules_vigor, rules_weapon_bond
+    global rules_web
+    attacks = attacks_provider
+    blade_wall = blade_wall_provider
+    damage = damage_provider
+    initiative = initiative_provider
+    rules_beasts = rules_beasts_provider
+    rules_effects = rules_effects_provider
+    rules_familiar = rules_familiar_provider
+    rules_feat_support = rules_feat_support_provider
+    rules_goodberry = rules_goodberry_provider
+    rules_images = rules_images_provider
+    rules_mage_hand = rules_mage_hand_provider
+    rules_mobility = rules_mobility_provider
+    rules_shillelagh = rules_shillelagh_provider
+    rules_sleep = rules_sleep_provider
+    rules_supplies = rules_supplies_provider
+    rules_vigor = rules_vigor_provider
+    rules_weapon_bond = rules_weapon_bond_provider
+    rules_web = rules_web_provider

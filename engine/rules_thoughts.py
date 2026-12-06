@@ -1,6 +1,5 @@
 """Detect Thoughts (PHB 231, 233). Only the caster receives a mental observation."""
 from engine import checks
-from engine import initiative
 from books import catalog as rules_catalog
 from engine import rules_conditions
 from engine import rules_effects
@@ -244,3 +243,11 @@ def sheet(state,key):
 
 def with_locals(state):
     return {**state,"enemies":{**state["enemies"],**state.get("_thought_locals",{})}}
+
+
+def bind_rule_extensions(
+    *, initiative_provider,
+):
+    """Install domain providers during engine initialization."""
+    global initiative
+    initiative = initiative_provider

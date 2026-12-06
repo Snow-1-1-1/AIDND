@@ -1,7 +1,8 @@
+from engine import rules_d4
+from engine import rules_wild_shape
 from engine import characters
 from engine import checks
 from engine import rules_conditions
-from engine import rules_d4
 from engine import rules_divination
 from engine import rules_dragonborn
 from engine import rules_effects
@@ -10,7 +11,6 @@ from engine import rules_forms
 from engine import rules_hiding
 from engine import rules_silence
 from engine import rules_web
-from engine import rules_wild_shape
 from adventures import hooks as adventure_hooks
 """Message (PHB 259). Keep the whispered speech and the return whisper with their actual participants."""
 import math
@@ -170,7 +170,7 @@ def packet_path(s,src,dst,here,there,known,path):
     target=checks.actor(s,dst)
     walls=path.get("barriers",[]) or known["walls"]
     opening=known["opening"]
-    module_wall=adventure_hooks.for_campaign(s).adventure_lookout.cover(s,src,dst)=="total"
+    module_wall=adventure_hooks.for_campaign(s).terrain_cover(s,src,dst)=="total"
     opaque=bool(walls or known["solid"] or module_wall or target.get("unknown_barrier") or path.get("visible") is False)
     concealed=(target.get("concealed") or "隐形" in rules_conditions.all_names(target)
                or rules_effects.effect_names(target)&{"隐形术","高等隐形术"} or rules_hiding.hidden_from(s,dst,src)

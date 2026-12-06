@@ -1,6 +1,4 @@
 """PHB feat choices used by attacks, cover and voluntary movement."""
-from engine import attacks
-from engine import casting
 from engine import characters
 from engine import checks
 from engine import initiative
@@ -214,3 +212,12 @@ def interrupt_move(state,key,start,end,out):
             out.append("哨兵命中，本回合剩余速度降为零。");return edge
         if mover["status"]!="alive" or rules_effects.speed(mover)==0:return edge
     return end
+
+
+def bind_rule_extensions(
+    *, attacks_provider, casting_provider,
+):
+    """Install domain providers during engine initialization."""
+    global attacks, casting
+    attacks = attacks_provider
+    casting = casting_provider

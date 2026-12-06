@@ -1,17 +1,9 @@
 """PHB 224, 230, 255, 277 and 283. A scalar measures feet along the scene's x-axis."""
-from engine import item_actions as book_actions
 from engine import characters
 from engine import checks
-from engine import initiative
-from engine import rules_conditions
-from engine import rules_effects
-from engine import rules_familiar
-from engine import rules_images
-from engine import rules_minor_magic
 from engine import rules_silence
 import math
 from books.catalog import DANCING_NAME, DANCING_LIMIT
-from engine import rules_dancing_lights as dancing
 
 
 LIGHT={"光亮术":(20,40,255),"昼明术":(60,120,230),"黑暗术":(0,15,230)}
@@ -27,8 +19,17 @@ SPELLS=set(LIGHT)|set(SPEECH)
 LIGHT[DANCING_NAME]=(0,10,230)
 LIGHT_INFO[DANCING_NAME]=DANCING_LIMIT
 SPELLS.add(DANCING_NAME)
-SCHEMA="""探索法术已自动结算，无需另做 book_binding/effect。动物交谈与通晓语言仅作用于自身；巧言术 target 是触及的生物，默认自身。光亮术必须说明真实物件 object:{name,holder:角色id（地面物件省略）,extent:最长边尺数}；昼明术与黑暗术可选同样的 object，仅限自己正持握或无人携带的物件，否则用 point 标识场景战线上的固定位置（绝对尺数，默认脚下）。已存在的物件可用 object:{id:物件编号}。光亮术可指定 color。light_object: actor,object_id,mode:drop/take/give/cover/uncover，give 指定 target；cover 须 opaque:true、complete:true。dismiss_light: actor 解散自己施放的光亮术。read_magic: actor,pages,touch:true,writing:plain/cipher/sigil；通晓语言按每页一分钟计时。叙事遵照当前地点的照明与交流能力；会动物语言不保证野兽知道秘密或接受命令。\n"""
-
+LIGHT_OBJECT = ("object:{name,holder,extent}指定物体、持有人和最长边；地面省略holder，已登记物件用object:{id}。"
+    "light_object(actor,object_id,mode:drop/take/give/cover/uncover)，give指定target，cover须opaque:true、complete:true。")
+CONTRACTS = {
+    "光亮术": "光亮术指定真实物件，可选color；dismiss_light(actor)解除自己的光亮术。"+LIGHT_OBJECT,
+    "昼明术": "昼明术用point标记固定光源，或选自己持握或无人携带的物件。"+LIGHT_OBJECT,
+    "黑暗术": "黑暗术用point标记固定源点，或选自己持握或无人携带的物件。"+LIGHT_OBJECT,
+    "动物交谈": "动物交谈作用自身，野兽依亲历知识和意愿答复。",
+    "通晓语言": "通晓语言作用自身，read_magic(actor,pages,touch:true,writing:plain/cipher/sigil)，触摸文字每页一分钟。",
+    "巧言术": "巧言术用target指定触及生物，默认自身。",
+}
+SCHEMA = "\n".join(CONTRACTS.values())
 
 def pos(state,key):
     combat=state.get("combat") or {}
@@ -419,3 +420,21 @@ def dark_line(state,actor,target=None,*,point=None):
     if (special:=max(true,blind)) and distance<=special:return False
     return any(illumination(state,[x+(y-x)*t for x,y in zip(a,b)],scene)=="魔法黑暗"
                for t in points+[(x+y)/2 for x,y in zip(points,points[1:])])
+
+
+def bind_rule_extensions(
+    *, book_actions_provider, dancing_provider, initiative_provider, rules_conditions_provider,
+    rules_effects_provider, rules_familiar_provider, rules_images_provider,
+    rules_minor_magic_provider,
+):
+    """Install domain providers during engine initialization."""
+    global book_actions, dancing, initiative, rules_conditions, rules_effects, rules_familiar
+    global rules_images, rules_minor_magic
+    book_actions = book_actions_provider
+    dancing = dancing_provider
+    initiative = initiative_provider
+    rules_conditions = rules_conditions_provider
+    rules_effects = rules_effects_provider
+    rules_familiar = rules_familiar_provider
+    rules_images = rules_images_provider
+    rules_minor_magic = rules_minor_magic_provider
