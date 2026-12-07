@@ -123,7 +123,7 @@ dialog::backdrop{background:#14271f77}
 #lobby button{margin:.55rem .4rem 0 0}#lobby[data-working] button{opacity:.6;pointer-events:none}
 #tactics{flex:none;min-width:0;border-block:1px solid #c4b797;background:#f3eddb;color:var(--ink);margin-bottom:5px}
 #tactics summary{cursor:pointer;padding:5px 10px;color:var(--green);font:600 14px var(--serif)}
-.tactical-body{max-height:min(28dvh,250px);overflow:auto;overscroll-behavior:contain;padding:0 8px 4px}
+.tactical-body{padding:0 8px 4px}
 #tactics ol{display:flex;gap:5px;overflow-x:auto;list-style:none;padding:3px;margin:0}
 #tactics li{flex:none;border:1px solid #aab1a0;border-inline-start:3px solid #315a48;border-radius:4px;padding:3px 7px;font-size:11px}
 #tactics li.foe{border-inline-start-color:#854636}
@@ -131,11 +131,14 @@ dialog::backdrop{background:#14271f77}
 #tactics li[aria-current]{outline:2px solid #b39564}
 #tactics li.out{color:#6d685f;border-style:dashed}
 .turn-budget{margin:3px 0;font-size:12px;color:var(--green)}
-.battle-map{overflow-x:auto;max-width:100%;background:linear-gradient(105deg,#f4efdf,#ece3cd 70%,#f2ecd9)}
+.battle-map{height:clamp(90px,calc(55dvh - 290px),290px);max-width:100%;background:linear-gradient(105deg,#f4efdf,#ece3cd 70%,#f2ecd9)}
 .battle-map svg{display:block;font:12px var(--sans);color:var(--ink)}
-@media(max-height:570px){.tactical-body{max-height:18dvh}}
+@media(max-width:620px){.battle-map{height:clamp(100px,calc(46dvh - 160px),235px)}}
+@media(max-height:570px){.battle-map{height:clamp(85px,18dvh,105px)}}
 
-.scene-meta select { color: #315a48; font: inherit; background: transparent; border: 1px solid #b39564; border-radius: 3px; }
+#combat-difficulty{color:#fff5dc;background:rgba(21,36,29,.85);font:inherit;border:1px solid #b9ae90;border-radius:3px;padding:2px 4px;color-scheme:dark}
+#combat-difficulty option{color:#243b2f;background:#faf4e4}
+#combat-difficulty:focus-visible{outline:2px solid #f1d295;outline-offset:2px}
 
 .map-tools{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;padding:.3rem .5rem;color:#315a48}
 .map-tools button,.map-tools select{background:#f5efdc;color:#315a48;border:1px solid #b6aa89;border-radius:3px;font:inherit;font-size:.8rem;padding:.2rem .4rem}

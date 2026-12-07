@@ -29,7 +29,7 @@ function drawBattleMap(){
   const xyz=u=>u.coords||[u.position,0,u.height||0];
   const marks=[...(tacticalView.landmarks||[]).map(m=>({...m,terrain:true})),
     ...tacticalView.sounds.map(coords=>({coords:Array.isArray(coords)?coords:[coords,0,0],name:"响动",terrain:true})),...units];
-  const width=battleMap.clientWidth,height=Math.max(215,Math.min(340,width*.52));
+  const width=battleMap.clientWidth,height=battleMap.clientHeight;
   const plane=([x,y,z])=>camera.top?[x,-y]:[(x-y)*.866,(x+y)*.5-z];
   const points=marks.flatMap(m=>[plane(xyz(m)),plane([...xyz(m).slice(0,2),0])]);
   points.push([0,0]);
@@ -49,7 +49,11 @@ function drawBattleMap(){
   const [vx,vy]=plane([5,0,0]),[wx,wy]=plane([0,5,0]);
   const grid=svgNode("pattern",{id:"map-grid",width:1,height:1,patternUnits:"userSpaceOnUse",
     patternTransform:"matrix("+[vx*scale,vy*scale,wx*scale,wy*scale,...origin].join(" ")+")"},defs);
-  svgNode("path",{d:"M0 1V0H1",fill:"none",stroke:pencil,"stroke-width":.6,"vector-effect":"non-scaling-stroke",opacity:.5},grid);
+  // The pattern matrix scales its strokes too. Use the projected spacing
+  // perpendicular to each grid line to keep its screen width at one pixel.
+  const spacing=scale*Math.abs(vx*wy-vy*wx)/Math.hypot(vx,vy);
+  svgNode("rect",{x:0,y:0,width:1,height:1,fill:"none",stroke:pencil,
+    "stroke-width":Math.min(.25,1/spacing),opacity:.32},grid);
   svgNode("rect",{width,height,fill:"url(#map-grid)"},svg);
   function disc(p,r,attrs,parent=svg){
     const [x,y]=project(p);
@@ -196,7 +200,4 @@ tacticalDetails.addEventListener("toggle",()=>{
   if(tacticalKey){try{sessionStorage.setItem(tacticalKey,tacticalDetails.open?"open":"folded");}catch{}}
   drawBattleMap();
 });
-let tacticalWidth=0;
-new ResizeObserver(([entry])=>{
-  if(entry.contentRect.width!==tacticalWidth){tacticalWidth=entry.contentRect.width;drawBattleMap();}
-}).observe(battleMap);
+new ResizeObserver(drawBattleMap).observe(battleMap);
