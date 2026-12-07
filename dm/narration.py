@@ -257,7 +257,7 @@ def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=No
                     raise ValueError("个人听闻只确认各人是否听见雷声。删去缺少现场依据的方位或震感："+detail[0])
     elapsed = max(0,state.get("minutes",0)-before.get("minutes",0))
     guide="""你核对游戏的最终叙述和记账。仅返回 JSON {"ok":true,"issues":""} 或 {"ok":false,"issues":"直接指出具体矛盾，以及应按何种已发生的事实修订"}。
-引擎结算具有权威。本轮没有trade或item操作时，本轮场景不得叙述钱货已交付、物品已经到手；没有cast等相应操作时不能叙述本轮实际施法。可呈现未完成的前置条件。核对文本中声称的剩余背包数量与结算后行囊。provisions 是实物装载与饮食，travel.forage 仅发现当地食水；按实际扣除与分配区分现场存量、容器内水量和每人已摄入量。检查物品名称与数量、成交价（1金币=10银币=100铜币）、是否已完成、法术/生命/休息/死亡状态、行动与检定成败。已入账的成交不能叙成还在还价或让玩家再决定；不得把失败写成成功、把未花费写成已经花费。不需要在正文逐项重复引擎的数值。
+引擎结算具有权威。尚未实际执行攻击或敌对施法时，不得宣告命中、法术喷发、伤害或击倒；开战仅掷先攻时，停在双方就位。本轮没有trade或item操作时，本轮场景不得叙述钱货已交付、物品已经到手；没有cast等相应操作时不能叙述本轮实际施法。可呈现未完成的前置条件。核对文本中声称的剩余背包数量与结算后行囊。provisions 是实物装载与饮食，travel.forage 仅发现当地食水；按实际扣除与分配区分现场存量、容器内水量和每人已摄入量。检查物品名称与数量、成交价（1金币=10银币=100铜币）、是否已完成、法术/生命/休息/死亡状态、行动与检定成败。已入账的成交不能叙成还在还价或让玩家再决定；不得把失败写成成功、把未花费写成已经花费。不需要在正文逐项重复引擎的数值。
 检查实际经过的时间。赴约最低分钟若为正，表示玩家明确从上次现场等到次日，本轮合计包含两次会面之间的整段时间。传入的引擎耗时是本轮最低耗时，minutes是场景本轮合计；最终用两者较大值。如果行动用了更长的剧情时间，minutes必须充分包括整段。明确在旅店住了两晚后到了第三天，不可能只过去8小时；住若干晚需要跨相邻夜晚。不把过去传闻、未来期限或尚未做的计划算在本轮内。若等待被事件提前打断，则只计实际经过的时间。
 逐项核对保管承诺，逐句查正文、对白及对昨夜的追述。人物自称“一夜没动”不能抵消随后描述的触摸或重新收放。承诺不碰的物件不能凭手感获得新线索；留在原处和不触碰是两个独立条件。玩家回访问变化时，若承诺物品留在原处，场景却取出、转交或挪动，须指出原句并要求改写；允许观察、打开容器或玩家明确授权的移动。隔柜听声和看见朝外表面的痕迹都可直接发生，不能仅因观察距离近就推断曾触碰。
 若传入辨认依据，核对正文及拟写入的记忆。成功可以凭知识认出原文指定的对象；新增可复查的身份证据（例如铭文、家徽、署名）须在现场原文或此前已见事实中有依据。检定只揭示身份或传说；不能顺带确认原文没有的可调查痕迹，或替既有现象补设成因（如地基被暗中撬动），除非此前事实已记载该变化。失败时保留未辨认的信息。氛围描写和人物感想不需要逐字对应。
@@ -414,6 +414,8 @@ class InvalidScene(deepseek.ModelError):
 
 
 def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
+    if plan.get("unrolled") and not plan.get("ops"):
+        return {"observations":plan["unrolled"],"location":ctx["当前地点"],"minutes":0,"memories":[],"canonical_scene":True}
     if facts:=observation:
         return {"observations":play_scene(facts)["scene"],"location":facts["地点"],"minutes":0,"canonical_scene":True}
     if wager:=next((o for o in plan.get("ops",[]) if o.get("op")=="wager"),None):
@@ -493,6 +495,10 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
     lens=(retrieval.survey_context(ctx) if ctx.get("此处原模组与实际变化") and retrieval.ordinary_survey(ctx.get("输入",""),state)
           and all(o.get("op")=="check" for o in plan.get("ops",[])) else ctx)
     request = {k:v for k,v in lens.items() if k not in ("权威角色与战局","资料摘录","_prior_secrets","_registered_story","_engine_settled")}
+    if (leg:=state.get("travel",{}).get("hero_last",{})).get("arrived") and any(op.get("op")=="travel" for op in plan.get("ops",[])):
+        request["抵达现场"]="已到达"+leg["location"]+"。演出角色看见的场所及可互动对象。"
+    if route:=state.get("road_journey"):
+        request["已结算护送路程"]={"当前路段":route.get("section"),"累计里程":route.get("miles",0),"距转入小径里数":max(0,route.get("turnoff_miles",0)-route.get("miles",0))}
     if hero:=state["party"].get("hero"):
         request["第二人称视角"]=f"本轮的「你」就是{hero['name']}。"
     if shared:=ctx.get("权威角色与战局",{}).get("仅当前交谈对象亲历的双方私语"):

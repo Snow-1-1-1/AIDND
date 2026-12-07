@@ -1,4 +1,5 @@
-from adventures import hooks as adventure_hooks
+from engine import encounter_difficulty
+from engine import campaign_hooks as adventure_hooks
 from engine import rules_barbarian_attack as barbarian_attacks
 from engine import barbarian_instinct
 from engine import rules_bardic as bardic
@@ -143,6 +144,7 @@ def end_combat(state,out):
     location=state.get("scene_location","")
     if location or location in state.get("scene_positions",{}):
         state.setdefault("scene_positions",{}).setdefault(location,{}).update(state["combat"]["positions"])
+    encounter_difficulty.restore(state)
     state["combat"]["active"]=False
     rage.leave_combat(state)
     tactical_cantrips.leave_combat(state,out)
@@ -164,6 +166,7 @@ def next_turn(state,out,legendary_choices=None):
              and units[key].get("status")=="alive" and not units[key].get("away")
              and (key in c.get("positions",{}) or units[key].get("in_maze")) and not units[key].get("banished")}
     if len(present)<2:
+        if adventure_hooks.for_campaign(state).settle_defeat(state,out):return
         out.append("一方已无人能继续行动，先攻轮转结束。")
         end_combat(state,out)
         return
@@ -267,6 +270,8 @@ def start_combat(state,op,out):
     checks.require(any(k in state["party"] for k in ids) and any(k in state["enemies"] and not checks.actor(state,k).get("allied_mount") for k in ids),"须有敌我双方")
     pos=op.get("positions",{})
     checks.require(isinstance(pos,dict),"positions 应为对象")
+    original_ids=set(ids)
+    ids=encounter_difficulty.adapt(state,ids,out)
     order=[]
     for key in ids:
         unit=checks.actor(state,key); checks.require(unit["status"]=="alive","参战者已失能")
@@ -330,8 +335,8 @@ def start_combat(state,op,out):
             checks.require(positions[rider]==positions[mount],"骑乘中的骑手与坐骑应在同一位置")
         use_mount=rider not in pos and (mount in pos or rider not in scene_positions and mount in scene_positions)
         positions[mount]=positions[rider]=positions[mount if use_mount else rider]
-    checks.require(isinstance(surprised,list) and all(k in ids for k in surprised),"突袭对象须为本次参战生物")
-    for k in dict.fromkeys(surprised):
+    checks.require(isinstance(surprised,list) and all(k in original_ids or k in positions for k in surprised),"突袭对象须为本次参战生物")
+    for k in dict.fromkeys(k for k in surprised if k in positions):
         card=checks.actor(state,k)
         if "预警术" in effects.effect_names(card):continue
         if "警觉" in card.get("feats",[]) and "昏迷" not in effects.effect_names(card):

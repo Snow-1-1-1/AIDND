@@ -3,7 +3,8 @@ from functools import lru_cache
 import re
 
 from books import library
-from dm import worldbook
+from books.adventure_index import outline
+from adventures.opening import opening_request
 
 
 PLACE="无冬城 · 货车旁"
@@ -23,7 +24,7 @@ TERMS=re.compile(r"(?:我(?:想|要)?|请)?(?:回忆|回想|回顾)(?:一下)?(?
 
 @lru_cache(maxsize=2)
 def _sources(path,stamp):
-    docs={title:library.read(ref) for title,chapter,ref,_ in worldbook._outline(path,stamp)
+    docs={title:library.read(ref) for title,chapter,ref,_ in outline(path,stamp)
           if (chapter,title) in {("简介","在凡达林见我"),("地精箭矢","地精箭矢")}}
     hook=docs.get("在凡达林见我");road=docs.get("地精箭矢")
     if not hook or not road:return None
@@ -57,7 +58,7 @@ def checkpoint(text,state,world,witnessed=None):
     if first:
         explicit=any(START.fullmatch(p) for p in parts) and all(
             any(pat.fullmatch(p) for pat in (READY,START,HEAR,WAIT)) for p in parts)
-        return standard_opening(state) if explicit or worldbook.opening_request(text) else None
+        return standard_opening(state) if explicit or opening_request(text) else None
     # A request to recall recruitment draws only on this character's witnessed offer.
     if not payment_query and (not all(HEAR.fullmatch(p) or TERMS.fullmatch(p) for p in parts) or not re.search(r"回想|回忆|回顾|当时|当初",text)):return None
     epoch=world.get("epoch",0)

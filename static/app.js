@@ -104,6 +104,7 @@ function addButton(container, label, handler, secondary = false) {
 }
 function controls() {
   $("#switch-table").disabled=busy;
+  $("#combat-difficulty").disabled=busy || !!game?.pending;
   const pending = readPending();
   $("#input").disabled = !game || busy || !!pending;
   $("#send").disabled = $("#input").disabled || !$("#input").value.trim();
@@ -387,6 +388,9 @@ function accept(snapshot, animateId = null) {
     outstanding = null;
     storageSet("pending",null);
   }
+  const selector = $("#combat-difficulty");
+  selector.replaceChildren(...Object.entries(game.difficulty_options || {}).map(([value,label]) => new Option(label,value)));
+  selector.value = game.combat_difficulty;
   $("#location").textContent = game.location || "冒险桌";
   $("#game-time").textContent = dayTime(game.minutes);
   const combat = game.combat || {};
@@ -402,7 +406,7 @@ function accept(snapshot, animateId = null) {
 }
 async function request(path, init) {
   let response;
-  if (activeTable && /^\/api\/(game|turn|pending|catalog|references?)(?:[/?]|$)/.test(path)) path=path.replace("/api/","/api/tables/"+encodeURIComponent(activeTable)+"/");
+  if (activeTable && /^\/api\/(game|settings|turn|pending|catalog|references?)(?:[/?]|$)/.test(path)) path=path.replace("/api/","/api/tables/"+encodeURIComponent(activeTable)+"/");
   try { response = await fetch(path, {...init, cache:"no-store"}); }
   catch { throw new Error("本地服务连接中断，请检查服务后重试。"); }
   const payload = await response.json().catch(() => null);
@@ -413,6 +417,16 @@ async function request(path, init) {
   }
   return payload;
 }
+$("#combat-difficulty").addEventListener("change", async event => {
+  const table = activeTable, selector = event.target;
+  selector.disabled = true;
+  try {
+    const updated = await request("/api/settings", {method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({combat_difficulty:selector.value})});
+    if (table === activeTable) accept(updated);
+  } catch (failure) { error = failure.message; selector.value = game.combat_difficulty; controls(); }
+  finally { controls(); }
+});
 async function loadGame() {
   if (busy) return;
   busy = true; error = ""; controls();

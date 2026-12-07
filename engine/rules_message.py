@@ -11,7 +11,7 @@ from engine import rules_forms
 from engine import rules_hiding
 from engine import rules_silence
 from engine import rules_web
-from adventures import hooks as adventure_hooks
+from engine import campaign_hooks as adventure_hooks
 """Message (PHB 259). Keep the whispered speech and the return whisper with their actual participants."""
 import math
 import re

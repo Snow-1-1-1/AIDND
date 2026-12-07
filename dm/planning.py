@@ -11,6 +11,8 @@ def plan_ops(ctx, feedback=""):
         return {"ops":[],"guidance":"依已记听闻演出当面对话。"}
     if check_request.intent(question)=="current":ctx={**ctx,"本轮掷骰要求":check_request.INSTRUCTIONS}
     state=ctx.get("权威角色与战局",{})
+    from engine import encounter_difficulty
+    ctx={**ctx,"突发遭遇预算":encounter_difficulty.budget(state)}
     image_request=rules_images.requested(state,question)
     sources=ctx.get("资料摘录")
     if sources is None:
@@ -43,7 +45,7 @@ pickup 用于 ground_items 已登记的掉落物，须遵守地点、距离、�
 
 def audit_empty_plan(ctx, plan):
     verdict = deepseek.ask("""你复核本轮D&D主持是否遗漏必须落到账本的动作，只返回 JSON
-{"missing":false,"reason":"简述"}。只看本轮意图、已记录的实物与能力、现场交易条件。若明确授权且能实际执行的购买、出售、拾取现场已确认的物品、接过已经交付的物品、施法、攻击、休息、升级、建卡等被空动作跳过，missing=true，说明具体需补的操作。
+{"missing":false,"reason":"简述"}。只看本轮意图、已记录的实物与能力、现场交易条件。现场已有敌对目标时，玩家明确攻击、施放伤害或控制法术而尚未掷先攻也算遗漏，须missing=true。若明确授权且能实际执行的购买、出售、拾取现场已确认的物品、接过已经交付的物品、施法、攻击、休息、升级、建卡等被空动作跳过，missing=true，说明具体需补的操作。
 明确的市价交易无需双方重复确认。想打听、仅议价、等待答复、缺实物、缺钱或有真正未决条件时允许空动作。只以引擎背包为准，旧叙述中的库存可能有误。""",
         {"行动":ctx["输入"],"队伍和世界状态":ctx["权威角色与战局"],"本轮地点":ctx["当前地点"],
          "最近对话":ctx["近期对话"][-4:],"规划":plan},temperature=0,stage="空动作复核",max_tokens=320)

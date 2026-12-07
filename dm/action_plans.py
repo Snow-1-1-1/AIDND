@@ -231,8 +231,16 @@ def apply_plan(ctx, state, sources, *, world=None):
                     from engine.trade import _number
                     casts[0]["rank"]=_number(explicit["rank"])
                     if explicit["pool"]!="法术位":casts[0]["pact"]=explicit["pool"].startswith("契约")
+            if re.search(r"过夜|次日|翌日|明[天早晨]",request):
+                for op in plan["ops"]:
+                    if op.get("op")=="rest" and op.get("kind")=="long":op["overnight"]=True
+            if not plan.get("need") and not plan["ops"] and any(
+                c.get("match",{}).get("op")=="cast" for c in ctx.get("operation_choices",[]) if isinstance(c,dict)):
+                from dm import spell_case
+                refusal=spell_case.empty_cast(ctx,state)
+                if refusal:return refusal,state,[],[]
             if not plan.get("need"):
-                plan_contracts.validate(plan["ops"],ctx.get("operation_choices"))
+                plan_contracts.validate(plan["ops"],ctx.get("operation_choices"),exploring=not state.get("combat",{}).get("active"))
             if commission and not plan.get("need") and adventure_hooks.for_campaign(state).adventure_road.planned_departure(state,plan.get("ops",[]),ctx):
                 moved=copy.deepcopy(state)
                 departure=local_actions.road_checkpoint("resume",moved,world)
@@ -402,10 +410,13 @@ def apply_plan(ctx, state, sources, *, world=None):
                         {"玩家":ctx["输入"],"行动":bespoke,"证据":proof,"据以裁定的全文":[h["text"][:5000] for h in sources if h["id"] in {o.get("source") for o in bespoke}],"队伍":ctx["权威角色与战局"]["party"]},
                         temperature=0,stage="特殊条文核验",max_tokens=380)
                     if verdict.get("ok") is not True:raise ValueError(str(verdict.get("issue","规则依据不足")))
-            if not plan["ops"] and ctx.get("先查书"):
+            if not plan["ops"] and (ctx.get("先查书") or "combat" in ctx.get("protocol_intents",())):
                 from dm import spell_case
                 no_cast=spell_case.empty_cast(ctx,state)
                 if no_cast:return no_cast,state,[],[]
+            if not state.get("combat",{}).get("active") and "combat" in ctx.get("protocol_intents",()) and not any(o.get("op")=="start_combat" for o in plan["ops"]):
+                if not plan.get("unrolled") and not plan.get("declined_spell"):
+                    raise ValueError("交火先实体化现场敌人并提交 start_combat；先攻决出后才能结算攻击或施法。")
             if not plan["ops"] and narration.mechanical_request(ctx["输入"]):
                 omitted = planning.audit_empty_plan(ctx,plan)
                 if omitted:
@@ -494,6 +505,10 @@ def apply_plan(ctx, state, sources, *, world=None):
             labels=[card.get("name"),{"hero":"主角","companion":"同伴"}.get(exc.actor)]
             labels.extend(o.get("spell") for o in plan["ops"] if o.get("actor","hero")==exc.actor)
             block=(exc.actor,str(exc))
+            if exc.actor=="hero" and not any(c.get("name") in request for k,c in state["party"].items() if k!="hero" and c.get("name")):
+                budget=state.get("combat",{}).get("budgets",{}).get(exc.actor,{})
+                hint=f" 剩余移动 {budget.get('feet',0)} 尺，附赠动作 {budget.get('bonus',0)} 次。可回复「结束回合」。" if budget else ""
+                return {"ops":[],"unrolled":f"{card.get('name','主角')}：{exc}。本次行动未执行。"+hint},state,[],[]
             if block==prior_block and any(label and label in request for label in labels):
                 return {"ops":[],"unrolled":f"{card.get('name',exc.actor)}：{exc}。本次行动未执行。"},state,[],[]
             prior_block=block
@@ -528,4 +543,4 @@ def apply_plan(ctx, state, sources, *, world=None):
             feedback = "上一批动作全部未执行。请修正：" + str(exc)[:600] + " 上一批：" + persistence.dump(locals().get("plan",{}))[:2200]
             if supplied:
                 feedback += " 已补入资料摘录：" + "、".join(supplied) + "。请直接阅读并引用。"
-    raise deepseek.ModelError("本轮动作未通过规则校验。可继续此回合，或撤回并分别说明想尝试的动作。")
+    raise deepseek.ModelError("本轮动作未通过规则校验。请重试本回合。")

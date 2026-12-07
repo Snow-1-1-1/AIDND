@@ -33,7 +33,7 @@ LABELS = {"phb": "玩家手册", "dmg": "城主指南", "monster": "怪物手册
 from books.supplements import FILES as OPTIONAL
 LABELS.update({kind:Path(file).stem for kind,file in OPTIONAL.items()})
 ROUTES={"phb":("tce","xge","mpmm","sac","ftd","bgg","scag"),"dmg":("xge","tce","sac","scag","ftd","bgg"),"monster":("mpmm","ftd","bgg")}
-VERSION = 19
+VERSION = 20
 
 
 def search_kinds(kinds):
@@ -220,6 +220,8 @@ def _parse_monster(lines, source):
         return None
     record = {"name":name,"english":en,"xp":int(xp.rstrip(",").replace(",","")),
               "hp":int(hp),"ac":int(ac),"source":source}
+    dice=re.search(r"\*\*生命值\*\*\s*\d+\s*\(\s*(\d+)d(\d+)\s*([+-]\s*\d+)?",text,re.I)
+    if dice:record["hit_dice_max"]=max(int(hp),int(dice[1])*int(dice[2])+int((dice[3] or "0").replace(" ","")))
     speed = match(r"\*\*速度\*\*\s*(\d+)")
     stats = match(r"^>\|(\s*\d+\s*\([+-]\d+\)\s*\|.*)")
     if speed is not None:

@@ -46,11 +46,11 @@ from engine import rules_beasts as beasts
 from engine import rules_exploration_magic as exploration_magic
 
 CORE = """ops按顺序执行，actor/target 填槽位键（hero/companion/敌方编号），勿填32位id。move(actor,feet)，attack(actor,target,weapon,two_handed,nonlethal)，check(actor,ability,skill,dc,reason,save,hidden)，后续操作可填when:success/failure。
-拾取已登记地面物件用pickup；item(actor,item,quantity,reason)入账或交接，trade(actor,side,item,lots,merchant,quote_id)成交。equip(actor,main,off,armor,shield)，use(actor,name,action)，advance(minutes)，等待遇到已安排的事件时只推进到中断。
+已登记地面物用pickup；item(actor,item,quantity,reason)入账或交接，trade(actor,side,item,lots,merchant,quote_id)成交。equip(actor,main,off,armor,shield)，use(actor,name,action)，advance(minutes)，等待仅推进到中断。
 cast(actor,spell,target或targets,rank,spell_class,ritual,pact,innate,item)，prepare(actor,spells,prepared)，end_concentration(actor)。持续裁定用book_binding/effect，注明source、target、minutes、reason。按书裁定的能力用feature(actor,name,source,target,action)。
-rest(kind:short/long,hit_dice:{角色ID:数量})。隐藏威胁用plan.concealed:{key,place,owner,object,truth,sign,inference,surface,consequence,dc或skill/modifier}，保密至察觉。对赌用wager(opponent,stake_cp,place,ignored,profile)，引擎一次结清双方骰、钱。"""
+rest(kind:short/long,hit_dice:{角色ID:数量})。隐藏威胁用plan.concealed:{key,place,owner,object,truth,sign,inference,surface,consequence,dc或skill/modifier}，保密至察觉。对赌用wager(opponent,stake_cp,place,ignored,profile)，一次结清骰、钱。"""
 BUILD = """roll_abilities(actor)，create(actor,name,race,class,background,abilities,skills,spells,prepared,subclass,equipment,choices,feat_choices)，custom_background:{base,skill_base,feature_from,languages,tools}。level(actor,class,hp_method,asi,feat,spells,subclass)，兼职需满足属性前提。"""
-BATTLE = """spawn(id,monster,name)，start_combat(actors,positions)，turn，end_combat。按先攻轮转，每人一个动作、一个附赠动作、一次反应和速度范围内移动。monster_action(actor,name,target,targets,option,point)。随机射线由引擎抽取；操控现场实物用object、mode:move/open/close/manipulate，位移用feet。"""
+BATTLE = """spawn(id,monster,name)，start_combat(actors,positions)，turn，end_combat。use(actor,name:疾走/撤离/闪避/躲藏)，举盾防御用闪避。每轮动作/附赠/反应各一，移动限速度。monster_action(actor,name,target,targets,option,point)。射线随机；控物用object、mode:move/open/close/manipulate，位移用feet。"""
 FEATURES = (
     ("圣武士",14,"净化之触用feature(name:净化之触,target,spell,willing:true)。"),
     ("武僧",18,"空灵体用feature(name:空灵体)花4气获得一分钟隐形及力场以外伤害抗性。"),
@@ -273,9 +273,16 @@ def assemble(state=None,world=None,sources=()):
     if "downtime" in intents:parts.append(rules_downtime.SCHEMA)
     if any(light.get("name")==exploration_magic.dancing.NAME for light in state.get("light_sources",[])):
         parts.append(exploration_magic.dancing.SCHEMA)
-    if "combat" in intents or state.get("combat",{}).get("active") or any(x in relevant for x in ("先攻","突袭","开战")):
+    from engine import rules_spells
+    hostile_cast=any(name in question for name in (*rules_spells.SAVE_DAMAGE,*rules_spells.SAVE_CONDITIONS,*rules_spells.ROLL_ATTACK)) and any(verb in question for verb in ("释放","施展","施放","使用"))
+    matches=[choice.get("match",{}) for choice in world.get("operation_choices",()) if isinstance(choice,dict)]
+    hostile_cast |= any(match.get("op")=="cast" and match.get("spell") in
+                        (rules_spells.SAVE_DAMAGE.keys() | rules_spells.SAVE_CONDITIONS.keys() | rules_spells.ROLL_ATTACK.keys())
+                        for match in matches)
+    declared_attack=any(match.get("op")=="attack" for match in matches) or any(verb in question for verb in ("我攻击","发起攻击","再砍","突袭他们"))
+    if hostile_cast or declared_attack or "combat" in intents or state.get("combat",{}).get("active") or any(x in relevant for x in ("先攻","突袭","开战")):
         parts.append(BATTLE)
         if not state.get("combat",{}).get("active"):
-            parts.append("探索中发起攻击或突袭，本批只提交必要的 spawn 与 start_combat 掷先攻；等轮到玩家单位，再提交其 move、attack 等回合动作。")
+            parts.append("场上敌人未登记先按预算spawn（monster原名、name现场称呼）。本批只提交spawn与start_combat，己方顺位再行动。")
     if building:parts.extend((BUILD,ability_generation.SCHEMA))
     return "\n".join(dict.fromkeys(parts))

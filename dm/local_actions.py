@@ -611,3 +611,12 @@ def creation_checkpoint(text,state,world,recent):
     if created is None and quick_build.guidance_only(text):
         return quick_build.guided_checkpoint(text,state,world)
     return created
+
+def difficulty_setting(text,state):
+    from engine.encounter_difficulty import MODES, set_mode
+    if not re.fullmatch(r"(?:请|帮我|把|将|战斗|难度|设置|调成|调为|换成|改成|改为|切换到|切回|切到|恢复|模式|\s)*(?:"+"|".join(MODES.values())+r")(?:模式|难度|吧|[。！!\s])*",text):
+        return None
+    for mode,label in MODES.items():
+        if label in text:
+            set_mode(state,mode)
+            return f"本桌战斗难度已设为「{label}」。"

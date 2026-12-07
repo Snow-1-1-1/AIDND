@@ -1,4 +1,4 @@
-from adventures import hooks as adventure_hooks
+from engine import campaign_hooks as adventure_hooks
 from books.catalog import ABILITIES
 from books.library import AMMO_ALIASES
 from engine import ability_generation
@@ -282,6 +282,7 @@ def process(state,op,out,sources,*,ki_movement=False):
     elif kind=="use":
         c=checks.actor(state,key);name=checks.string(op.get("name"),"行动名")
         checks.require(not feat_support.rider_of(state,key) or name in {"疾走","疾行","撤离","撤退","闪避","回避"},"受控坐骑的动作只可疾走、撤离或闪避")
+        if name in {"防御","举盾防御"}:name="回避"
         if name in {"点亮武器","熄灭武器"}:
             weapon=op.get("item") or c["hands"]["main"]
             spec=book_actions.equipment(weapon)
@@ -293,7 +294,7 @@ def process(state,op,out,sources,*,ki_movement=False):
         if name in {"起立","起身","站起来"}:return conditions.stand(state,key,out)
         kind_action=op.get("action","action")
         if name in {"回避","闪避"}:
-            checks.require(kind_action=="action","普通回避消耗动作；武僧用附赠动作回避请使用坚强防御并花费1点气")
+            checks.require(kind_action=="action","普通回避消耗动作。" + ("武僧可用坚强防御花费1点气。" if c.get("class_levels",{}).get("武僧") else "请使用标准动作。"))
         if kind_action=="bonus" and not ki_movement and name in {"疾走","疾行","撤离","撤退"}:
             checks.require(c.get("class_levels",{}).get("游荡者",0)>=2 or name in {"撤离","撤退"} and "迅捷逃逸" in c.get("stat_traits",{}),"灵巧动作需要至少2级游荡者")
         if kind_action=="haste":checks.require(name in {"疾走","疾行","撤离","撤退","躲藏","躲避藏身","使用物件","使用物品"},"加速额外动作只可攻击一次、疾行、撤离、躲藏或使用物件")

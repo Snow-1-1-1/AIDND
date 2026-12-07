@@ -80,6 +80,9 @@ def _run(action_id, text):
         stage, ck = row["stage"], json.loads(row["checkpoint"])
         if isinstance(ck.get("state"), dict):
             persistence.recover_unfinished_hero(ck["state"])
+        if stage=="new" and (setting:=local_actions.difficulty_setting(text,state)):
+            persistence.advance(action_id,stage,"resolved",{"state":state,"world":world,"before_adventure":not state["party"].get("hero"),"plan":{},"sources":[],"outcomes":[],"fixed_reply":setting})
+            continue
         if stage=="done":
             return projection.snapshot()
         if not ck.get("state",state)["party"].get("hero") and not (stage=="resolved" and ck.get("before_adventure")):
@@ -569,6 +572,7 @@ def _run(action_id, text):
                 if not ck["plan"].get("road_scene"):adventure_hooks.for_campaign(world).adventure_kennel.observe(after,ctx,draft)
 
                 adventure_hooks.for_campaign(world).adventure_delivery.observe(after,ctx,draft)
+                adventure_hooks.for_campaign(world).adventure_road.sync_campsite(after,ctx,ck["plan"],draft)
             elapsed = max(0,after.get("minutes",0)-state.get("minutes",0))
             ck["witness_receipt"]=party_witnesses.settle(after,ck["plan"],draft,text)
             if "witnessed_for" in ck["witness_receipt"]:

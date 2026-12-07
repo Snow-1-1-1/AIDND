@@ -44,6 +44,11 @@ def rest(state,op,out):
     checks.require(resting,"队伍无人可以开始休息")
     resting_beasts=[(k,p) for k,p in beasts.units(state).items() if p["status"]=="alive" and (kind!="long" or p["hp"]>0)]
     if kind=="long":
+        if op.get("overnight") and state.get("travel",{}).get("march"):
+            starts=[row["start"] for _,c in resting if (row:=state["travel"]["march"].get(c["id"]))]
+            if starts:
+                wait=max(0,max(starts)+1440-hours*60-state["minutes"])
+                if wait:initiative.clock(state,wait,out)
         end=state["minutes"]+hours*60
         def eligible(participant):
             key,card=participant
@@ -106,6 +111,7 @@ def rest(state,op,out):
             if "portents" in c:c["portents"]=[checks.dice(20) for _ in c["portents"]]
             if recuperation.long_rest_block(c):out.append(f"{c['name']}受下水道瘟疫影响，这次长休无法恢复生命值。")
             else:c["hp"]=c["max_hp"]
+            state.get("travel",{}).get("march",{}).pop(c["id"],None)
             c["last_long_rest"]=state["minutes"]; c["prepared_at"]=state["minutes"]
             c.pop("initial_preparation",None)
             recuperation.plague_after_rest(state,key,out)

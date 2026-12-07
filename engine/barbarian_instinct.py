@@ -2,7 +2,7 @@ from engine import checks
 from engine import rules_conditions
 from engine import rules_exploration_magic
 from engine import rules_forms
-from adventures import hooks as adventure_hooks
+from engine import campaign_hooks as adventure_hooks
 """PHB 48–49. Only a witnessed effect can supply Danger Sense."""
 
 DANGER="phb:r48-710"

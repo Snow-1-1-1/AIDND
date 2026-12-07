@@ -1,4 +1,5 @@
-from adventures import hooks as adventure_hooks
+from engine import encounter_difficulty
+from engine import campaign_hooks as adventure_hooks
 from engine import rules_barbarian_attack as barbarian_attacks
 from engine import rules_beasts as beasts
 from engine import rules_build as build
@@ -339,6 +340,7 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
         frost=vigor.frost(foe) if melee else 0
         actual_adv=next((row["advantage"] for row in reversed(state["rolls"]) if "advantage" in row),adv)
         critical=face>=critical_at or conditions.critical_near(state,a,b)
+        if critical and encounter_difficulty.suppress_critical(state,a,b):critical=False
         if expr=="—":
             foe.setdefault("conditions",[]).append("束缚")
             checks.require(op.get("maneuver")!=maneuvers.SWEEP,"这次攻击没有可传递给横扫目标的伤害类型。")

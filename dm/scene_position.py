@@ -5,7 +5,7 @@ from engine import rules_web
 import math
 import re
 
-_QUOTED=re.compile(r'“[^”]*”|「[^」]*」|『[^』]*』|"[^"]*"|‘[^’]*’')
+from engine.scene_coordinates import _QUOTED, _position, _moved
 _HOLD=re.compile(r"(?:留|待|停|站|蹲|守|坐|趴)(?:着)?在(?:原地|原处|原位|这里不动)|(?:原地|原处)(?:不动|站定|等着|等候|站着|蹲着)|(?:双脚|两脚|脚下|脚步).{0,5}(?:不动|没动|留在原处|留在刚才的地方)|(?:不|别)(?:再)?(?:移动脚步|挪(?:动)?(?:脚步|一步|位置)|移动位置|离开原地|往前走|前进一步)")
 _AVOID=re.compile(r"(?:不|别|不要)(?:再|会|去|主动|继续)?(?:靠近|接近|走近|往前走|向前走|上前)")
 _OTHER=re.compile(r"(?:让|叫|命令|嘱咐|告诉|劝|叮嘱|指挥|示意|要求|提醒|希望)(?:队友|同伴|其他人|他们|她们|他|她|它|你|.{1,6})(?:先|都|暂时|自己)?$|(?:同伴|队友|伙伴|守卫|他|她|它|向导|地精|商人|他们|你们)(?:仍|就|会|先|继续|要)?$")
@@ -88,23 +88,6 @@ def guidance(text):
     if _SENSORY.search(text):
         cue+="听不清的声音可写实际听感。声源、方位或距离须来自当前地点的书摘、既有世界事实或本轮成功辨认；自创环境声不能充当既定模组线索。"
     return {"玩家指定的观察位置":cue}
-
-
-def _position(state):
-    hero=state.get("party",{}).get("hero",{})
-    combat=state.get("combat",{})
-    pos=combat.get("positions",{}).get("hero") if combat.get("active") else None
-    return hero.get("travel_location") or state.get("scene_location"),pos
-
-
-def _moved(ctx,after):
-    if not after:return False
-    before=ctx.get("权威角色与战局",{})
-    a,b=_position(before);c,d=_position(after)
-    if a and c and a!=c or b is not None and d is not None and b!=d:return True
-    prior=before.get("travel",{}).get("hero_last",{})
-    leg=after.get("travel",{}).get("hero_last",{})
-    return bool("hero" in leg.get("party",[]) and leg.get("sequence",0)>prior.get("sequence",0) and leg.get("distance_miles",0)>0)
 
 
 def _hero_clauses(scene,name):

@@ -454,7 +454,8 @@ def effect(state, op, out, key, s, level, rank, bonus,affinity=0,evocation=0):
             hit,face=checks.d20(state,out,s,bonus,v["ac"],op.get("advantage",0),attack=True,actor_key=key,target_key=t,context={**op,"reckless":op.get("reckless",False) if ray==1 else False,"ranged_attack":s!="荆棘之鞭"})
             if hit:
                 frost=rules_vigor.frost(v) if s=="荆棘之鞭" else 0
-                critical=face==20 or rules_conditions.critical_near(state,key,t)
+                from engine.encounter_difficulty import suppress_critical
+                critical=(face==20 or rules_conditions.critical_near(state,key,t)) and not suppress_critical(state,key,t)
                 applied=affinity if op.get("affinity_ray",ray)==ray else 0
                 empowered=evocation if op.get("evocation_ray",ray)==ray else 0
                 amount=attacks.damage_roll(state,f"{count}d{sides}",out,s,critical,caster=key,element=dmg,affinity=applied,evocation=empowered)

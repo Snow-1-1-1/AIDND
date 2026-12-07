@@ -48,6 +48,11 @@ def offline():
     from dm import player_catalog, growth_drafts
     from engine import rules, rules_build
     groups=player_catalog.catalog()["groups"]
+    from dm import quick_build
+    from itertools import product
+    for race,job,background in product(catalog.RACE,catalog.CLASS,catalog.BACKGROUND):
+        refs=quick_build.evidence({"race":race,"class":job,"background":background})
+        assert refs and all(row.get("quote") for row in refs), (race,job,background)
     for race in catalog.RACE:
         state=character(race=race)
         state["party"]["hero"]["xp"]=300

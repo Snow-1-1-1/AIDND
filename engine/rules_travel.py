@@ -3,7 +3,7 @@ from engine import initiative
 from engine import rules_beasts
 from engine import rules_conditions
 from engine import rules_effects
-from adventures import hooks as adventure_hooks
+from engine import campaign_hooks as adventure_hooks
 """Overland foot travel, navigation and tracking using local PHB/DMG tables."""
 from fractions import Fraction
 from functools import lru_cache
@@ -29,7 +29,7 @@ OP="travel"
 SCHEMA="""travel 是战斗外的陆上徒步行程。pace=快速/正常/慢速，hours 或 minutes 或 days 或 miles 四选一，使用所选时间栏。mode 默认 walk，迷失后可用 recover 主动花时间寻路，track 独立处理判迹；丢失踪迹后的重新搜索传 mode:retrack。destination 可为空，也可只作目标，途中任何分岔、危险或决定处可结束本段。已知路程可传 route_miles、route_quote（已给出的模组或以往主持已说出口的原句，含起终点及里数），没有依据就保留目的地为未抵达，不能把玩家自称的距离当事实。新目的地或绕行时先阐明路线。party 默认结伴的在世队员。terrain 用书中地名，difficult:true 表示困难地形。野外适当时机传 navigate:角色位，沿明确道路/河流填 road:true，无需另派 navigate 或做野外导航检定；有太阳或星星可见传 sky_visible:true，准确区域地图需用 map_item 填真实持有的物品。超过每日8小时默认就地停步，只有玩家决定强行军才传 push_on:true。慢步且有遮蔽时可传 stealth:true。tracking={actor,surface:雪地/草地/石地等,days_old,clues,obvious,no_signs,indoors}；可随 travel 分工追踪，单独首次判迹无需虚增时间。二次寻迹在户外花一小时、室内十分钟。旅行自己计时，不用另外 advance；采集通过 forage 记录，装载和饮食通过 provisions 入账。"""
 ALIASES={"森林":"森林","丛林":"森林","林地":"森林","密林":"森林","雪原":"极地","沙漠":"荒漠","山脉":"山地","山峦":"山地","田野":"农场","草地":"草原"}
 PACE_ALIAS={"快":"快速","快步":"快速","普通":"正常","常速":"正常","慢":"慢速","缓慢":"慢速"}
-REQUEST=re.compile(r"旅行|远行|行军|赶路|赶往|徒步|步调|启程|上路|沿路|沿途|前往|一路向|出发去|动身去|步行|野外导航|辨认方向|寻路|追踪|循迹|搜寻踪迹|(?:沿|顺着|跟着).{0,12}(?:脚印|血迹|踪迹|走|前进)|(?:继续|接着|往前)(?:走|赶路|前进)|(?:走|跋涉|穿行).{0,6}(?:里|英里|小时|分钟|半天|一天)")
+REQUEST=re.compile(r"(?:继续|接着)赶|驾车去|旅行|远行|行军|赶路|赶往|徒步|步调|启程|上路|沿路|沿途|前往|一路向|出发去|动身去|步行|野外导航|辨认方向|寻路|追踪|循迹|搜寻踪迹|(?:沿|顺着|跟着).{0,12}(?:脚印|血迹|踪迹|走|前进)|(?:继续|接着|往前)(?:走|赶路|前进)|(?:走|跋涉|穿行).{0,6}(?:里|英里|小时|分钟|半天|一天)")
 
 
 SCHEMA+=" 已实际受托或持有的客车、货车等陆上载具可用 transport 填名称，按 PHB 181–182 旅行步调计时。destination 填实际目的地；遇到途中需要决定的新情况先结束本段。"
@@ -45,11 +45,11 @@ def accepts_forced_march(ctx):
     from books.book_tables import NUM, integer
     text=ctx["request"]
     if re.search(r"(?:不|别|不要|拒绝)(?:再|想|打算)?(?:强行军|硬撑|冒险|继续走|继续赶路)|(?:走满|最多|满)(?:八|8)小时.{0,8}(?:就停|便停|扎营)|不超过(?:八|8)小时",text):return False
-    if re.search(r"强行军|强行(?:赶路|继续)|坚持.{0,6}(?:走|前进|赶路)|硬撑|(?:不休息|不停歇).{0,5}(?:继续|赶路|走)|(?:冒|承担).{0,6}力竭",text):return True
+    if re.search(r"不扎营|不休息|强行军|强行(?:赶路|继续)|坚持.{0,6}(?:走|前进|赶路)|硬撑|(?:不休息|不停歇).{0,5}(?:继续|赶路|走)|(?:冒|承担).{0,6}力竭",text):return True
     times=re.findall(fr"(?:走|行军|赶路|跋涉|步行)(?:够|满|上|上足|足|完|连续)?\s*({NUM})\s*(?:个)?小时",text)
     if any((integer(t) or 0)>8 for t in times):return True
     prompted=re.search(r"强行军|已满八小时|走满了?八小时|八小时.{0,12}(?:继续|停下)",ctx.get("last_scene",""))
-    return bool(prompted and re.search(r"继续|接着走|再走|再赶|^\s*(?:好|可以|行|同意|愿意)[。！!\s]*$",text))
+    return bool(prompted and re.search(r"继续|接着(?:走|赶)|再走|再赶|^\s*(?:好|可以|行|同意|愿意)[。！!\s]*$",text))
 
 
 def references(text,state=None):
@@ -400,6 +400,12 @@ def apply(state,op,out,sources,ctx=None):
         if not known:
             raise VehicleUnavailable("请先核实现场实际可用的陆上车辆。")
     route=itinerary(state,op,party,sources,ctx)
+    town=route["origin"].split(" · ")[0]
+    landmark=route["destination"]
+    local_visit=bool(landmark and route["total"] is None and op.get("transport") in (None,"步行","foot")
+                     and any(h.get("kind")=="campaign" and town in h.get("title","")
+                             and landmark in h.get("title","").split(" · ")[-1] for h in sources)
+                     and isinstance(op.get("minutes"),(int,float)) and 0<op["minutes"]<=60 and mode=="walk")
     start=state["minutes"]
     waypoint=None
     ranger_note=""
@@ -458,6 +464,9 @@ def apply(state,op,out,sources,ctx=None):
         elif tracking and not tracking[0] and op["tracking"].get("actor",party[0]) in rangers:
             ranger_note="你在途中失去了踪迹。若想重新找到同一条线索，可以停下来搜索。"
         if town_limit is not None and moved>=fraction(town_limit):stopped="抵达凡达林"
+        if local_visit and moved and not stopped and not route.get("lost"):
+            route.update(arrived=True,total=route["miles"])
+            stopped="抵达目的地"
         if moved:
             if route.get("arrived"):route["location"]=route["destination"]
             elif route.get("lost"):route["location"]=f"{route['origin']}附近 · 偏离原路线"
@@ -487,6 +496,8 @@ def apply(state,op,out,sources,ctx=None):
         state["travel"]["last"].update(watchers=route["watchers"],stealth_attempted=bool(op.get("stealth")))
         if op.get("transport") not in (None,"步行","foot"):
             state["travel"]["last"]["transport"]=op["transport"]
+    if not moved and state.get("road_journey",{}).get("section"):
+        state["travel"]["last"]["road_section"]=state["road_journey"]["section"]
     if ranger_note:state["travel"]["last"]["ranger_trail"]=ranger_note
     if "hero" in party:state["travel"]["hero_last"]=state["travel"]["last"].copy()
     if waypoint is not None and (moved or waypoint==0):

@@ -179,8 +179,10 @@ def start(action_id, text):
             if r["input"]!=text:
                 raise Conflict("同一行动编号已用于另一段输入。")
             return
-        if db.execute("SELECT 1 FROM turns WHERE stage!='done'").fetchone():
-            raise Conflict("请先继续或撤回待完成的行动。")
+        other=db.execute("SELECT * FROM turns WHERE stage!='done'").fetchone()
+        if other:
+            choice="继续或撤回" if can_discard(other,*game(db)) else "继续"
+            raise Conflict(f"请先{choice}待完成的行动。")
         db.execute("INSERT INTO turns(id,input,stage,started_ms) VALUES(?,?,'new',?)",(action_id,text,time.time_ns()//1_000_000))
 
 

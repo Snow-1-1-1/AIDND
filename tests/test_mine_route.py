@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from adventures.lost_mine import adventure_mine_route as mine
-from dm import director
+from dm import director, deepseek
 from engine import rules
 from dm import worldbook
 
@@ -23,7 +23,7 @@ class MineRouteTests(unittest.TestCase):
         return mine.checkpoint(text,self.s,self.w,key)
 
     def ask(self,choice="出示"):
-        with patch.object(mine.deepseek,"ask",return_value={"decision":choice,"reply":"谢谢你之前救我"}):
+        with patch.object(deepseek,"ask",return_value={"decision":choice,"reply":"谢谢你之前救我"}):
             return self.run_turn(self.request,"提供路线")
 
     def test_unknown_stays_put_and_refusal_is_a_real_choice(self):

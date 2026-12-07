@@ -1,3 +1,4 @@
+from engine import encounter_difficulty
 from contextvars import ContextVar
 from engine import rules_beasts as beasts
 from engine import rules_build as build
@@ -204,6 +205,8 @@ def harm(state,target,amount,out,killer=None,critical=False,nonlethal=False,dama
         accumulated=amount+packet["remainder"]
         amount,packet["remainder"]=divmod(accumulated,2)
     if amount and "驱散" in effects.effect_names(unit):effects.remove(state,target,lambda fx:fx["name"]=="驱散")
+    if amount>0 and state.get("combat_difficulty")=="story" and encounter_difficulty.enemy_hit(state,killer,target):
+        amount=max(1,amount*3//5)
     was=unit["hp"]
     if hp_floor:
         amount=min(amount,max(0,was-hp_floor)+unit.get("temp_hp",0))
@@ -227,12 +230,14 @@ def harm(state,target,amount,out,killer=None,critical=False,nonlethal=False,dama
     if suffered and killer:social_magic.harmed(state,killer,[target],out,damage=True)
     if suffered>0:familiars.awaken(state,target,out)
     if suffered>0:sleep_magic.remove(state,target,out)
+    hostile=target in state["enemies"] and not unit.get("allied_mount") and unit.get("controller") not in state["party"]
     absorbed=min(amount,unit.get("temp_hp",0))
     if absorbed:
         unit["temp_hp"]-=absorbed;amount-=absorbed
         source=unit.get("temp_hp_source")
         origin=f"（{source}）" if source else ""
-        out.append(f"{unit['name']}的临时 HP{origin}吸收 {absorbed} 点伤害，由 {unit['temp_hp']+absorbed} 点降至 {unit['temp_hp']} 点。")
+        remaining="" if hostile else f"，由 {unit['temp_hp']+absorbed} 点降至 {unit['temp_hp']} 点"
+        out.append(f"{unit['name']}的临时 HP{origin}吸收 {absorbed} 点伤害{remaining}。")
     if unit.get("form_state") and amount>=was:
         amount=forms.spill(state,target,amount,out)
         was=unit["hp"]
@@ -251,6 +256,8 @@ def harm(state,target,amount,out,killer=None,critical=False,nonlethal=False,dama
     hp_result=f"剩余 HP {unit['hp']}"
     if absorbed:
         hp_result=f"生命值保持在 {was} 点" if was==unit["hp"] else f"生命值由 {was} 点变为 {unit['hp']} 点"
+    if hostile:
+        hp_result="倒地" if not unit["hp"] else "重伤" if unit["hp"]*2<=unit["max_hp"] else "轻伤" if unit["hp"]<unit["max_hp"] else "未受伤"
     out.append(f"{unit['name']} 受到 {suffered} 点伤害，{hp_result}。")
     if suffered and unit.get("concentration"):
         from books.catalog import spell_details
@@ -271,7 +278,7 @@ def harm(state,target,amount,out,killer=None,critical=False,nonlethal=False,dama
         unit["status"]="dead"
     elif amount-was>=unit["max_hp"]:
         unit["status"]="dead"
-        out.append(f"降至 0 HP 后余下 {amount-was} 点伤害，达到生命值上限 {unit['max_hp']}，触发立即死亡。")
+        out.append(f"{unit['name']}伤势过重，立即死亡。" if hostile else f"降至 0 HP 后余下 {amount-was} 点伤害，达到生命值上限 {unit['max_hp']}，触发立即死亡。")
     elif was==0:
         if unit["status"]=="stable": unit["death_fail"]=unit["death_success"]=0
         failures=2 if critical else 1
@@ -312,6 +319,9 @@ def heal(unit,amount,out):
         unit.pop("death_due",None)
     gained=unit["hp"]-previous
     receipt=f"{unit['name']}实际恢复 {gained} 点生命值，当前 HP {unit['hp']}/{unit['max_hp']}。"
+    if unit.get("species") and not any(unit.get(k) for k in ("owner","controller","allied_mount")):
+        out.append(f"{unit['name']}的伤势得到治疗。" if gained else f"{unit['name']}的伤势没有变化。")
+        return
     if amount>gained:receipt+=f"超过上限的 {amount-gained} 点治疗未计入。"
     if previous==0 and gained>0:
         if was_dying:receipt+=" 已脱离濒死，死亡豁免的成功与失败次数均已清零。"

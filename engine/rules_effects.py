@@ -9,7 +9,7 @@ from engine import rules_images
 from engine import rules_inspiration
 from engine import rules_silence
 from engine import rules_spell_hits
-from adventures import hooks as adventure_hooks
+from engine import campaign_hooks as adventure_hooks
 """Mechanical duration and targeting rules shared by spellcasting and turn resolution."""
 import copy
 import re

@@ -134,3 +134,5 @@ dialog::backdrop{background:#14271f77}
 .battle-map{overflow-x:auto;max-width:100%;background:linear-gradient(105deg,#f4efdf,#ece3cd 70%,#f2ecd9)}
 .battle-map svg{display:block;font:12px var(--sans);color:var(--ink)}
 @media(max-height:570px){.tactical-body{max-height:18dvh}}
+
+.scene-meta select { color: #315a48; font: inherit; background: transparent; border: 1px solid #b39564; border-radius: 3px; }

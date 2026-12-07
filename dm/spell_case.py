@@ -106,17 +106,28 @@ def empty_cast(ctx,state):
     """Resolve an unexecuted, named spell request without narrating a cast."""
     from dm import handbook_service as handbook
     text=ctx.get("输入","")
-    if not re.search(r"我(?:们)?(?:想|要|决定|打算|请|让|用|试|施|使|叫)|^(?:施放|施展|使用)",text):return None
+    if not re.search(r"我(?:们)?(?:想|要|决定|打算|请|让|用|试|施|使|叫)|^(?:(?:对|向|朝).{1,24})?(?:释放|施放|施展|使用)",text):return None
     if re.search(r"另外|接着(?:去|拿|买|攻击)|同时(?:去|买|攻击)|随后(?:去|买|攻击)",text):return None
     refs=handbook.spell_references(text)
     if len(refs)!=1:return None
     ref=refs[0]
     lines=ref["text"].splitlines()
     name=(lines[0].lstrip("# ") if ":L" in ref["id"] else lines[1]).split()[0]
-    if not re.search(r"(?:施放|施展|施法|使用|动用|用|让|命令|试试).{0,12}"+re.escape(name),text):return None
+    if not re.search(r"(?:释放|施放|施展|施法|使用|动用|用|让|命令|试试).{0,12}"+re.escape(name),text):return None
     bound=[{"对象":b.get("subject"),"到期":b.get("until")} for b in state.get("book_bindings",{}).values() if b.get("name")==name]
     bound.extend({"对象":image["name"],"到期":image["until"],"编号":image["id"]} for image in rules_images.context(state,state.get("scene_location","")) if image["spell"]==name)
     active=bool(bound) or any(any(e.get("name")==name for e in c.get("effects",[])) or c.get("concentration")==name for c in state["party"].values())
+    hero=state.get("party",{}).get("hero",{})
+    if not active and hero.get("spellbooks") and not any(c.get("name") and c["name"] in text for k,c in state["party"].items() if k!="hero") and not any(word in text for word in ("卷轴","法杖","魔杖","仪式","物品")):
+        from engine import rules_build, checks
+        from copy import deepcopy
+        try:
+            rank,_,_,_,gift=rules_build.spell_context(hero,{},name)
+            if rank and not gift:rules_build.spend_slot(deepcopy(hero),rank,{})
+        except checks.ActionUnavailable as exc:
+            return {"ops":[],"unrolled":f"{name}：{exc}。本次未施法。"}
+        except ValueError:
+            pass
     actors={k:{f:c.get(f) for f in ("name","spells","prepared","slots","hands","inventory","status","resources")} for k,c in state["party"].items()}
     result=deepseek.ask('本轮引擎尚未施法。只核查当前玩家明确要求的用途。若已具备条件且明确决定要新施法，返回 JSON {"status":"execute"}。'
         '若已有该持续效果且本次仅要求一个原文准许的用途，返回 {"status":"ongoing","requires_action":原书是否要求动作}。即便已有法术，超出原文限制也应选 blocked，不得重演召唤、解除或替换现存效果。'

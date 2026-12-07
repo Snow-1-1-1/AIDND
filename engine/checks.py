@@ -1,4 +1,4 @@
-from adventures import hooks as adventure_hooks
+from engine import campaign_hooks as adventure_hooks
 from books.catalog import ABILITIES
 from books.catalog import SKILL
 from books.catalog import SKILL_ALIAS
@@ -8,7 +8,7 @@ import secrets
 
 
 def initial():
-    return {"party": {}, "enemies": {}, "combat": {}, "fallen": [], "rolls": [], "minutes": 0}
+    return {"combat_difficulty":"raw", "party": {}, "enemies": {}, "combat": {}, "fallen": [], "rolls": [], "minutes": 0}
 
 
 def require(condition, message):
@@ -336,6 +336,8 @@ def d20(state, out, reason, bonus, dc, advantage=0, hidden=False, attack=False, 
         state["combat"].pop("melee_miss",None)
         if not success and context and context.get("ranged_attack") is False:state["combat"]["melee_miss"]=[actor_key,target_key]
     text=f"{reason}：d20 {faces} {bonus:+}{added} = {total}，目标 {dc}，{'成功' if success else '失败'}"
+    if attack and target_key in state.get("enemies",{}) and actor_key in state["party"]:
+        text=f"{reason}：d20 {faces} {bonus:+}{added} = {total}，{'命中目标' if success else '未命中目标'}"
     if receipt.get("legendary_resistance"):text+="（原始未过，因传奇抗性改为成功）"
     if attack and critical_at<20 and face>=critical_at:
         text+=f"（勇士武器重击，骰面 {critical_at}–20）"

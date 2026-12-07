@@ -2,7 +2,7 @@
 import re
 
 from books import library
-from dm import scene_position
+from engine import scene_coordinates as scene_position
 
 
 SITE = "campaign:L1254"

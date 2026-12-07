@@ -1,5 +1,5 @@
 """A witnessed map reading and the published approach from Phandalin to Wave Echo Cave."""
-from dm import narration
+
 from engine import checks as checks_module
 from engine import initiative
 from engine import rules_conditions
@@ -7,7 +7,7 @@ from engine import transactions
 from functools import lru_cache
 import re
 
-from dm import deepseek
+from adventures import hosting
 from books import library
 from engine import rules_travel as travel
 from books.book_tables import integer
@@ -134,14 +134,14 @@ def _result(state,world,turn,text,source,start,out=(),record=True,update=None,ar
            "storyline":{"route":world.get("route","主线")}}
     if update:
         draft.update(update)
-    narration.remember(world,draft,state["minutes"]-start,turn,outcomes=out)
+    hosting.host.remember(world,draft,state["minutes"]-start,turn,outcomes=out)
     return {"state":state,"world":world,"sources":[h for ref in dict.fromkeys((source,*additional_sources)) if (h:=library.read(ref))],
             "recall":"","plan":{},"outcomes":list(out),"draft":draft}
 
 
 def _show_map(text,state,world,turn,owner):
     refs,geo,entry=sources();hero=state["party"]["hero"]
-    decision=deepseek.ask("主持这次当面询问。原书中获救的刚铎主动请救援者去矿井找兄弟。依这个动机和真实前史决定是否当面指路；"
+    decision=hosting.host.ask("主持这次当面询问。原书中获救的刚铎主动请救援者去矿井找兄弟。依这个动机和真实前史决定是否当面指路；"
              "若有已发生的危险、信任破裂或不愿示图的具体理由，保留他的选择。返回 JSON，decision 为 出示、暂缓、拒绝。"
              "reply 是人物对此请求的一句简短回应，若暂缓或拒绝请说明眼前的具体顾虑。路线由本地原图另行展示。不要代玩家承诺、交接地图、增加报酬或讲述地图内容。",
              {"玩家的请求":text,"人物":DWARF,"已发生的事实":[r["fact"] for r in owner.get("history",[])[-3:]],
@@ -149,7 +149,7 @@ def _show_map(text,state,world,turn,owner):
               "模组条件":next(line for line in refs[1929]["text"].splitlines() if "如果" in line and "幸存" in line).split("他知道")[0]},
              stage="地图持有人的回应",max_tokens=160)
     choice=decision.get("decision")
-    if choice not in {"出示","暂缓","拒绝"}:raise deepseek.ModelError("未能确定持图人对请求的答复，请续办本次交谈。")
+    if choice not in {"出示","暂缓","拒绝"}:raise hosting.host.invalid_reply("未能确定持图人对请求的答复，请续办本次交谈。")
     start=state["minutes"];initiative.clock(state,2)
     reply=str(decision.get("reply","")).strip(" “”。")
     if len(reply)>54 or re.search(r"英里|[东西南北]|地标|矿井|溪|荆棘|洞内|洞口|黑蜘蛛|金币|地图给你",reply):

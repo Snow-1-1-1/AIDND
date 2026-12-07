@@ -140,6 +140,20 @@ def table_call(save,operation,*args):
     except deepseek.ModelError as exc:raise HTTPException(502,str(exc)) from exc
 
 
+class DifficultySetting(BaseModel):
+    combat_difficulty: str
+
+
+@app.post("/api/settings")
+def legacy_settings(body:DifficultySetting):
+    return table_call("legacy","settings",body.combat_difficulty)
+
+
+@app.post("/api/tables/{save}/settings")
+def table_settings(save:str,body:DifficultySetting):
+    return table_call(save,"settings",body.combat_difficulty)
+
+
 @app.get("/api/lobby")
 def lobby():
     return table_store.lobby()

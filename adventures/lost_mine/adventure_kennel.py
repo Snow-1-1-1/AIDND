@@ -386,8 +386,8 @@ def _withdraw(s,here,dest,party,out):
 def execute(op,s,world):
     here=world["location"];mode=op["mode"];party=_party(s,here,op["solo"]);out=[];start=s["minutes"];e=record(s)
     if mode=="listen":
-        from dm import check_request
-        scene=_audible(s,"hero",here,out,reroll=check_request.intent(op["text"])=="current");party=["hero"]
+        from adventures import hosting
+        scene=_audible(s,"hero",here,out,reroll=hosting.host.current_check(op["text"]));party=["hero"]
     elif mode=="look":scene=_aware(s,"hero",here,op.get("focus"));party=["hero"]
     elif mode in {"steps","stairs_back","withdraw","bypass"}:
         dest={"steps":STEPS,"stairs_back":STEPS,"withdraw":DOOR,"bypass":HALL}[mode]

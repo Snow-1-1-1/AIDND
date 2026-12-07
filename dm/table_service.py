@@ -41,6 +41,7 @@ def create(book):
             attach(db)
             s,w=persistence.game(db);w["campaign_id"]=book
             s["campaign_id"]=book
+            s["combat_difficulty"]="adaptive"
             db.execute("UPDATE game SET state=?,world=? WHERE id=1",(persistence.dump(s),persistence.dump(w)))
             db.execute("INSERT INTO roster.saves(id,campaign_id) VALUES(?,?)",(table["id"],book))
     return table
@@ -82,12 +83,25 @@ def seat(table,hero):
     return turns.run(uuid.uuid4().hex,"我准备好了，按战役书的开场开始冒险。")
 
 
+def settings(value):
+    from engine import encounter_difficulty
+    with persistence.connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM turns WHERE stage!='done'").fetchone():
+            raise persistence.Conflict("请先完成当前回合，再切换难度。")
+        state,_=persistence.game(db)
+        encounter_difficulty.set_mode(state,value)
+        db.execute("UPDATE game SET state=? WHERE id=1",(persistence.dump(state),))
+    return projection.snapshot()
+
+
 def _worker(book):
     library.bind_adventure(book)
 
 
 def _execute(table,operation,args):
     with scope(table):
+        if operation=="settings":return settings(*args)
         if operation=="seat":return seat(table,*args)
         if operation=="turn":return turns.run(*args)
         if operation=="snapshot":return projection.snapshot()

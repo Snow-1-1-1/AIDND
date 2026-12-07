@@ -1,5 +1,5 @@
 """Custody and settlement of Gundren's one consignment to Barthen."""
-from dm import narration
+from adventures import hosting
 from engine import initiative
 from engine import rules_travel
 from engine import transactions
@@ -24,7 +24,7 @@ SCHEMA = "在凡达林的巴森补给店真实交付刚铎的受托货车及完�
 @lru_cache(maxsize=2)
 def _sources(path, stamp):
     # Resolve by title and chapter to permit line changes in the user's book.
-    from dm.worldbook import _outline
+    from books.adventure_index import outline as _outline
     titles = {title: ref for title, chapter, ref, _ in _outline(path, stamp)
               if chapter in {"凡达林", "地精箭矢", "简介"} and title in {"在凡达林见我", "地精箭矢", "凡达林", "巴森补给", "运送补给"}}
     refs = {title: library.read(ref) for title, ref in titles.items()}
@@ -388,6 +388,6 @@ def checkpoint(text, state, world, action_id):
                                  "fact": scene if signed else "艾尔玛·巴森经营凡达林的巴森补给店。", "cause": "在补给店当面交谈", "source": refs[source]["id"]}]
     if signed:
         draft["storyline"].update(id=refs["运送补给"]["id"], cause="艾尔玛·巴森签收受托货车及补给，并支付护送费。")
-    narration.remember(world, draft, state["minutes"]-start, action_id)
+    hosting.host.remember(world, draft, state["minutes"]-start, action_id)
     return {"state": state, "world": world, "sources": list(refs.values()), "evidence": [], "recall": "", "plan": {},
             "outcomes": out, "draft": draft}

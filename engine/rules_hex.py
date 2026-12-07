@@ -4,7 +4,7 @@ from engine import rules_divination
 from engine import rules_effects
 from engine import rules_exploration_magic
 from engine import rules_images
-from adventures import hooks as adventure_hooks
+from engine import campaign_hooks as adventure_hooks
 """PHB 251, Hex. A curse belongs to this caster and this incarnation of its target."""
 import re
 

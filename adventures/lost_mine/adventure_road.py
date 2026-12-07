@@ -10,8 +10,8 @@ from functools import lru_cache
 import re
 
 from books import library
-from dm import deepseek
-from dm import worldbook
+from adventures import hosting
+from books.adventure_index import outline
 
 
 FORMATION_PROMPT="货车还在出发地。启程前，你想让其余同行者坐车、在旁随行，还是走在队伍前后？"
@@ -36,7 +36,7 @@ DRIVE=rf"(?:亲自|亲手|自己)?(?:来)?(?:{REINS}|执缰|驾车|赶车)"
 
 @lru_cache(maxsize=2)
 def _sources(path,stamp):
-    sections={title:ref for title,chapter,ref,depth in worldbook._outline(path,stamp)
+    sections={title:ref for title,chapter,ref,depth in outline(path,stamp)
               if chapter==ROAD and title in (ROAD,AMBUSH)}
     hits=[library.read(sections[k]) for k in (ROAD,AMBUSH) if k in sections]
     if len(hits)!=2:return ()
@@ -54,7 +54,7 @@ def sources():
 
 @lru_cache(maxsize=2)
 def _hook(path,stamp):
-    return next((ref for title,_,ref,_ in worldbook._outline(path,stamp) if title=="在凡达林见我"),"")
+    return next((ref for title,_,ref,_ in outline(path,stamp) if title=="在凡达林见我"),"")
 
 
 def has_hook(trail):
@@ -364,7 +364,7 @@ def local_intent(text,state,world):
 
 def interpret_transition(text,state,world,recent,phase):
     party={k:{"name":c["name"],"id":c["id"]} for k,c in state["party"].items() if c.get("status")=="alive" and not c.get("travel_separated")}
-    data=deepseek.ask("将本轮玩家实际选择转成JSON，不编写叙事。phase=ambush时，靠近或翻查路障、马尸、鞍袋，"
+    data=hosting.host.ask("将本轮玩家实际选择转成JSON，不编写叙事。phase=ambush时，靠近或翻查路障、马尸、鞍袋，"
         "实际进入灌木检查或攻击、沿该路段继续前进返回intent=contact；保持距离观察、撤退、绕道或其他做法返回other。"
         "phase=origin时只有明确接受并现在执行原货车护送才返回depart，否则other。"
         "phase=formation时，回复队形返回depart，撤销或改做其他事情返回cancel，仅询问或未分配完返回clarify。"
@@ -400,9 +400,9 @@ def checkpoint(choice,state,world,request=None):
         state["pending_departure"]["request"]=request
     hits=list(sources());verified=[]
     if choice in {"resume","journey","formed"}:
-        from dm import spell_case
+        from books.handbook import exact_clause
         for i,quote in ((rules_travel.PACE,"正常 300 尺 3 里 24 里"),(rules_travel.MARCH,"乘坐客车，货车，或其他陆上载具的角色可以自选旅行步调")):
-            hit=library.read(i);hits.append(hit);verified.append(spell_case.exact_clause(hit,quote))
+            hit=library.read(i);hits.append(hit);verified.append(exact_clause(hit,quote))
         if draft["location"]==SITE:
             outcomes.append("行程依据：战役书写大公路上数日、三猪小径上约半天；本桌将前段按正常步调两天计，两段共60里。")
     return {"sources":hits,"recall":"","state":state,"plan":{"ops":[],"road_scene":draft,"verified":verified,"citations":[e["id"] for e in verified]},
@@ -573,6 +573,8 @@ def validate_journey(draft,ctx,state):
     moved=leg.get("sequence",0)>previous
     if moved:
         if leg.get("road_section")!="大公路":return
+    elif state.get("road_journey",{}).get("section")=="大公路" and state["road_journey"].get("at")==ctx.get("当前地点"):
+        pass
     elif not (ctx.get("已见证的原货车出发地")==ctx.get("当前地点") and ctx.get("受托货车仍可用") and wants_reins(ctx.get("输入",""))):
         return
     fields=[draft.get("observations",""),draft.get("location",""),(draft.get("storyline") or {}).get("cause","")]
@@ -580,7 +582,7 @@ def validate_journey(draft,ctx,state):
     for field in fields:
         for clause in re.split(r"[。！？；，,\n]",field):
             if re.search(r"将要|准备|打算|打听|听说|传闻|若是|如果|才能|才会|才(?:转入|拐进|抵达)|还需|还得|还要|还没|尚未|没有|未到|想起|之后要|接下来要|届时|提醒|路牌上|指向|通往",clause):continue
-            if re.search(r"(?:转入|拐入|拐进|转进|驶入|驶上|进入|拐上|转上|抵达|来到|走上|踏上|行至|正在|已经在|已在|沿着?).{0,9}三猪小径|三猪小径(?:上|的碎石|的弯道)|(?:距离?|离|距)凡达林.{0,10}(?:半天|半日)|(?:到了|就在|已到|行至|眼前|在一处).{0,8}(?:三猪小径入口|岔口分出向东的小径)",clause):
+            if re.search(r"(?:转入|拐入|拐进|转进|驶入|驶上|进入|拐上|转上|抵达|来到|走上|踏上|行至|正在|已经在|已在|沿着?).{0,9}三猪小径|三猪小径(?:已在眼前|就在眼前|上|的碎石|的弯道)|(?:距离?|离|距)凡达林.{0,10}(?:半天|半日)|(?:到了|就在|已到|行至|眼前|在一处).{0,8}(?:三猪小径入口|岔口分出向东的小径)",clause):
                 raise ValueError("本桌本段仍在大公路；转入东向三猪小径、离镇半日等事实须到实际里程后才能写入场景和记事。")
             if not moved and re.search(r"(?:驾车|赶车|货车|牛车|车轮|驾驶).{0,12}(?:离开无冬城|出城|出了南门|驶出|沿大公路南下)",clause):
                 raise ValueError("本轮没有实际行车里程，请停在已经核实的地点。")
@@ -591,7 +593,7 @@ def waypoint_scene(state,ctx):
     previous=ctx.get("权威角色与战局",{}).get("travel",{}).get("sequence",0)
     if leg.get("sequence",0)<=previous:return None
     if leg.get("adventure_waypoint")!=KEY:
-        if not leg.get("commission_leg") or not leg.get("road_section"):return None
+        if not leg.get("distance_miles") or not leg.get("commission_leg") or not leg.get("road_section"):return None
         location=leg["location"]
         reason=leg.get("stopped") or "你可以在这里决定是否继续赶路。"
         scene=f"你驾着受托的货车沿{leg['road_section']}行驶，本段行进了{leg['distance_miles']:g}里。{reason}"
@@ -744,21 +746,25 @@ def opening_tactics(state,key,ctx):
              **({"nonlethal":True} if melee and len(targets)==1 else {})}]
 
 
-def defeat(state,out):
+def defeat(state,out,*,settling=False):
     """Apply the module's robbery when the party is actually down and stable."""
     site=record(state)
     combat=state["combat"]
     if (not site or site.get("robbed") or state.get("scene_location")!=SITE or not combat.get("active")
             or not set(combat["actors"])&set(site["roster"])):return False
     group=[k for k in combat["actors"] if k in state["party"]]
-    if not group or not any(state["party"][k]["status"]=="stable" for k in group):return False
-    if any(state["party"][k]["status"] not in ("stable","dead") for k in group):return False
+    statuses={state["party"][k]["status"] for k in group}
+    down={"stable","dying"} if settling else {"stable"}
+    if not statuses & down or statuses-down-{"dead"}:return False
     surviving=_foes(state)
     if not surviving or any(k not in site["roster"] for k in combat["actors"] if k in state["enemies"] and not state["enemies"][k].get("allied_mount")):return False
     from engine.trade import COINS
     loot={};actions=[]
     for k in group:
         c=state["party"][k]
+        if c["status"]=="dying":
+            from engine.rules_stabilizing import mark_stable
+            mark_stable(state,c)
         purse={coin:c["inventory"][coin] for coin in COINS if c["inventory"].get(coin,0)>0}
         loot[c["id"]]=purse
         actions.extend({"op":"item","actor":k,"item":coin,"quantity":-n,"reason":"在路上战败后钱袋被夺走"} for coin,n in purse.items())
@@ -776,3 +782,17 @@ def defeat(state,out):
     note="路上再度安静下来。醒来时，"+("货车不见了。" if wagon else "路上已没人影。")+("身上的钱袋也被搜走了。" if any(loot.values()) else "")
     out.append(note)
     return True
+
+def sync_campsite(state,ctx,plan,draft):
+    from adventures.lost_mine import adventure_delivery
+    progress=state.get("road_journey",{})
+    old=ctx["当前地点"]
+    place=draft.get("location") or old
+    if progress.get("at")!=old or not (place.startswith(old+" · ") or place.startswith(old.split("里处")[0]+"里处 · ") and "里处" in old) or any(op.get("op")=="travel" for op in plan.get("ops",())):
+        return
+    shipment=adventure_delivery.ledger(state)
+    if not progress.get("wagon") or record(state).get("robbed") or shipment and shipment["custody"]!="escorting":
+        return
+    progress["at"]=place
+    if shipment:shipment["location"]=place
+    _place(state,place,arrival=True)

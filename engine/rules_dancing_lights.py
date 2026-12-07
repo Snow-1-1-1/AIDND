@@ -6,7 +6,7 @@ from engine import rules_exploration_magic
 from engine import rules_forms
 from engine import rules_hiding
 from engine import rules_images
-from adventures import hooks as adventure_hooks
+from engine import campaign_hooks as adventure_hooks
 """PHB p.230. Floating lights share one spell and never act as creatures."""
 import re
 from books.catalog import DANCING_NAME as NAME

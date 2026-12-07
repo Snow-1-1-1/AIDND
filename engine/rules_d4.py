@@ -7,7 +7,7 @@ from engine import rules_effects
 from engine import rules_exploration_magic
 from engine import rules_familiar
 from engine import rules_forms
-from adventures import hooks as adventure_hooks
+from engine import campaign_hooks as adventure_hooks
 """PHB 205, 216, 219, 248 and 272. Four concentration spells which modify d20 rolls."""
 import re
 

@@ -134,8 +134,8 @@ def _can_fly(s,key):
         if not isinstance(effect.get("until"),(int,float)) or effect["until"]<=s["minutes"]+.2:continue
         caster=rules_effects.all_units(s).get(effect.get("caster"),{})
         if effect.get("concentration_spell")!="飞行术" or caster.get("concentration")!="飞行术":continue
-        from dm import handbook_service as handbook
-        if any(x["id"]==effect.get("source") for x in handbook.spell_references("飞行术")):return True
+        from adventures import hosting
+        if any(x["id"]==effect.get("source") for x in hosting.host.spell_references("飞行术")):return True
     return False
 
 

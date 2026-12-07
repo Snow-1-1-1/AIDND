@@ -235,3 +235,20 @@ def sections_for(query, location, trail, people, rows, follow_module):
                     if n != base.room:
                         add(next((r for r in rows if r.site == base.site and r.room == n and NUMBERED.match(r.title)), None))
     return found[:4]
+
+
+@lru_cache(maxsize=3)
+def outline(path, stamp):
+    result=[]
+    chapter=""
+    appendix=False
+    for n,line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(),1):
+        match=re.match(r"^(#{1,4})\s+(.{1,100})$",line)
+        if not match: continue
+        depth=len(match[1]); title=match[2].strip()
+        if depth==1:
+            chapter=title
+            appendix=appendix or title.startswith("附录")
+        if not appendix:
+            result.append((title,chapter,f"campaign:L{n}:1",depth))
+    return result

@@ -112,7 +112,11 @@ class RacialSelectionTests(unittest.TestCase):
         for race,fields in cases:
             with self.subTest(race=race,fields=fields):
                 state=rules.initial()
-                self.assertIsNone(qb.checkpoint(choice(request(race=race,job="战士",bg="士兵"),*fields),state,director.fresh_world()))
+                result=qb.checkpoint(choice(request(race=race,job="战士",bg="士兵"),*fields),state,director.fresh_world())
+                if race=="龙裔":
+                    self.assertIn("龙裔可选血统",result["fixed_reply"])
+                else:
+                    self.assertIsNone(result)
                 self.assertFalse(state["party"])
 
     def test_committed_magic_initiate_uses_revised_warlock_choices(self):

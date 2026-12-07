@@ -1,4 +1,4 @@
-from adventures import hooks as adventure_hooks
+from engine import campaign_hooks as adventure_hooks
 from books.library_trade import (COINS, _number, _prices, _exact_prices, balance)
 """Settle PHB market lots from a character's actual purse."""
 import re

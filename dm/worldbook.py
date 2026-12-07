@@ -8,21 +8,7 @@ from books.adventure_registry import is_lost
 from dm import npc_identity
 
 
-@lru_cache(maxsize=3)
-def _outline(path, stamp):
-    result=[]
-    chapter=""
-    appendix=False
-    for n,line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(),1):
-        match=re.match(r"^(#{1,4})\s+(.{1,100})$",line)
-        if not match: continue
-        depth=len(match[1]); title=match[2].strip()
-        if depth==1:
-            chapter=title
-            appendix=appendix or title.startswith("附录")
-        if not appendix:
-            result.append((title,chapter,f"campaign:L{n}:1",depth))
-    return result
+from books.adventure_index import outline as _outline
 
 
 def manuscript_rows(world):
@@ -241,9 +227,7 @@ storyline={"route":"主线或支线","id":"真正据以推进的本轮campaign�
 主线沿战役书的初始事实、因果、地点及人物动机推进。玩家可跳过遭遇、解散势力或离开主线；只在行为改变局势后登记新的主线锚点。支线保留上个锚点。NPC给线索、机会或有期限的邀请，让玩家决定是否行动。"""
 
 
-def opening_request(text):
-    return text.strip().rstrip("。！？!?").strip() in {
-        "开始吧","开始","我准备好了","准备好了","出发","出发吧","启程","动身","走吧"}
+from adventures.opening import opening_request
 
 
 def validate(draft,ctx,*,last_attempt=False):
@@ -257,6 +241,8 @@ def validate(draft,ctx,*,last_attempt=False):
             raise ValueError("人物变更缺少人物名、事实或原因")
         if row["field"] not in ("身份","性格","目标","所在","关系","知识","承诺","变化"):
             raise ValueError("人物变更类别无效")
+        if row.get("source") in ("当面交谈","现场对话","本次亲历","现场交谈","当面听闻"):
+            row["source"]="现场"
         if row.get("source","现场") not in ids|{"现场"}: raise ValueError("人物来源须为现场或本轮资料id")
         if event:=row.get("interest"):
             if not isinstance(event,dict) or row["name"] in interests:raise ValueError("每人每轮只记录一次利害变化")

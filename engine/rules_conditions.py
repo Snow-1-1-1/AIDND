@@ -5,7 +5,7 @@ from engine import rules_exploration_magic
 from engine import rules_forms
 from engine import rules_silence
 from engine import rules_spell_hits
-from adventures import hooks as adventure_hooks
+from engine import campaign_hooks as adventure_hooks
 """Player's Handbook Appendix A (local pages 290–292), plus prone movement on p.190."""
 import re
 from functools import lru_cache

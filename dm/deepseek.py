@@ -90,13 +90,14 @@ def open_response(req, *, timeout):
 
 
 def ask(system, payload, *, temperature=0.45, stage="主持", max_tokens=6500):
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             return _request(system,payload,temperature=temperature,stage=stage,max_tokens=max_tokens)
         except ModelError as exc:
             cause=exc.__cause__
             transient=cause.code in {408,429,500,502,503,504} if isinstance(cause,urllib.error.HTTPError) else isinstance(cause,(OSError,http.client.HTTPException))
-            if attempt or not transient:raise
+            limit=2 if isinstance(cause,json.JSONDecodeError) else 1 if transient else 0
+            if attempt>=limit:raise
             time.sleep(.6)
 
 

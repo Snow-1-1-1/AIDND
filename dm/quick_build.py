@@ -587,20 +587,22 @@ def first_patron_spells(patron):
 def creation_evidence(key,base,source):
     refs=[]
     lines=source["text"].splitlines()
-    if source["id"].startswith(("tce:","mpmm:")):
-        quote=next((line for line in lines if line.strip() and not line.startswith("#")),lines[0])
+    fallback=next((line.strip() for line in lines if line.strip() and not line.startswith("#")),source["text"].strip())
+    if source["id"].partition(":")[0] in library.OPTIONAL:
+        quote=fallback
         return [{"id":source["id"],"title":source["title"],"quote":quote}]
     if key=="class":
         quote=source["text"].partition("\n")[2].strip()
     elif key=="race":
-        start=next(i for i,s in enumerate(lines) if s.startswith(("属性值加成","属性值提升"))
-                   and (base!="敦实半身人" or "体质" in s))
+        start=next((i for i,s in enumerate(lines) if s.startswith(("属性值加成","属性值提升"))
+                   and (base!="敦实半身人" or "体质" in s)),None)
+        if start is None:return [{"id":source["id"],"title":source["title"],"quote":fallback}]
         end=start
         while end+1<len(lines) and (not lines[end].endswith("。") or end==start and lines[start].endswith("Increase。")):
             end+=1
         quote="\n".join(lines[start:end+1])
     else:
-        quote=next((s for s in lines if s.startswith("技能熟练项")),lines[1])
+        quote=next((s for s in lines if s.startswith("技能熟练项")),fallback)
     refs.append({"id":source["id"],"title":source["title"],"quote":quote})
     if key=="race":
         inherited={"矮人":"phb:r20-979","精灵":"phb:r23-1169","半身人":"phb:r28-0","侏儒":"phb:r36-1723"}
@@ -823,6 +825,8 @@ def setup_dialogue(text,state,world,recent):
         return {**ck,"fixed_reply":"请确认角色姓名、具体种族、职业和背景，再保存角色卡。"}
     op={k:raw[k] for k in fields}
     choices_text=" ".join([*(m["text"] for m in recent if m["role"]=="user"),text])
+    for ancestry in rules_catalog.supplements.ANCESTRIES.get(op["race"],{}):
+        if ancestry.removesuffix("龙") in choices_text.replace("紫晶","紫水晶"):choices_text+=" "+ancestry
     for alias,canonical in rules_catalog.supplements.ALIASES.items():
         if alias in choices_text:choices_text+=" "+canonical
     if op["name"] not in choices_text and op["name"]!=state.get("unfinished_hero",{}).get("name"):
@@ -838,6 +842,10 @@ def setup_dialogue(text,state,world,recent):
         values=value if isinstance(value,list) else [value]
         if not values or not all(isinstance(v,str) and v.strip() for v in values):
             return {**ck,"fixed_reply":"有一项建卡选择格式不对，请把所选内容逐项告诉我。"}
+        if key=="ancestry" and op["race"] in rules_catalog.supplements.ANCESTRIES:
+            values=[v.replace("紫晶","紫水晶").removesuffix("龙")+"龙" for v in values]
+            if any(v not in rules_catalog.supplements.ANCESTRIES[op["race"]] for v in values):
+                return {**ck,"fixed_reply":op["race"]+"可选血统："+"、".join(rules_catalog.supplements.ANCESTRIES[op["race"]])+"。"}
         values=[v for v in values if v in choices_text or (key=="subclass" and v=="龙族血脉" and raw.get("dragon_ancestor") in rules_build.DRAGONS)]
         if not values:continue
         if key in ("spells","book","known","prepared","cantrips"):
@@ -1003,6 +1011,13 @@ def commit_creation(text,state,world,op,physique=None,known_override=None):
         ck["fixed_reply"]=f"{label}位置已有{current['name']}。可以打开队伍面板继续使用这张角色卡。"
         return ck
     selected=op.pop("selection",{})
+    if selected.get("ancestry"):
+        options=rules_catalog.supplements.ANCESTRIES.get(op["race"],rules_build.DRAGONS)
+        raw=selected["ancestry"][0].removesuffix("龙")
+        canonical={"紫晶":"紫水晶"}.get(raw,raw)+"龙"
+        if canonical not in options:
+            return {**ck,"fixed_reply":op["race"]+"可选血统："+"、".join(options)+"。"}
+        selected["ancestry"]=[canonical]
     if known_override is not None:selected["known"]=known_override
     for item_label,(field,background) in BACKGROUND_ITEM_FIELDS.items():
         if field not in selected:

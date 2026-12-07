@@ -16,7 +16,7 @@ import re
 
 from adventures.lost_mine import adventure_road as road
 from books import library
-from dm import worldbook
+from books.adventure_index import outline
 from books.book_tables import integer
 
 
@@ -39,7 +39,7 @@ SPECIAL=re.compile(r"[?？]|假如|假设|如果我|本来想|原本想|不想|�
 
 @lru_cache(maxsize=2)
 def _sources(path,stamp):
-    names={t:i for t,chapter,i,_ in worldbook._outline(path,stamp) if chapter==road.ROAD and t in {"地精踪迹","1. 洞口"}}
+    names={t:i for t,chapter,i,_ in outline(path,stamp) if chapter==road.ROAD and t in {"地精踪迹","1. 洞口"}}
     if len(names)!=2:return ()
     docs=tuple(library.read(names[n]) for n in ("地精踪迹","1. 洞口"))
     return docs if all(v in docs[0]["text"] for v in ("五英里","DC 12","DC 15","75点经验值","两具人类体型")) else ()
@@ -197,8 +197,8 @@ def _check(s,key,skill,dc,out,*,passive=False,save=False,fast=False,hidden=False
 
 
 def _inspect(s,e,text,out,here):
-    from dm import party_witnesses
-    key=party_witnesses.observer(text,s["party"])
+    from adventures import hosting
+    key=hosting.host.observer(text,s["party"])
     if key not in _group(s,here) or not rules_feat_support.awake(s["party"][key]):return "你指定检查的人没有在这里参与调查。"
     e["found"]=True
     detail="北侧灌木后有一条向西北延伸的小径。来回踩踏的地面表明这里曾反复设伏。"
@@ -428,8 +428,8 @@ def execute(op,s,world):
            "storyline":{"route":world.get("route","主线"),"id":src,"cause":scene}}
     if s.get("trail_fall_choice"):draft["observations"]+=" "+fall_prompt(s)
     if mode=="inspect":
-        from dm import party_witnesses
-        actor=party_witnesses.observer(op["text"],s["party"])
+        from adventures import hosting
+        actor=hosting.host.observer(op["text"],s["party"])
         draft["personal_observer"]=actor
         draft["trail_witnesses"]={k:v for k,v in draft["trail_witnesses"].items() if k==actor}
     return draft,out

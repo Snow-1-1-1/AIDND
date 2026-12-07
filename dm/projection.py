@@ -179,13 +179,14 @@ def unfinished_class_spells(state):
 
 
 def snapshot():
+    from engine.encounter_difficulty import MODES
     from dm import renown
     with persistence.connection() as db:
         state, world = persistence.game(db)
         row = db.execute("SELECT * FROM turns WHERE stage!='done'").fetchone()
         chat = party_witnesses.player_messages(persistence.messages(db,world["epoch"]))
         notes = player_journal.notebook(world,chat)
-        return {"id":(table_store.current.get() or {}).get("id","local"),"campaign_id":world.get("campaign_id","lost_mine"),"party":public_party(state),"location":world["location"],"minutes":world["elapsed"],"rules_minutes":state["minutes"],
+        return {"combat_difficulty":state.get("combat_difficulty","raw"),"difficulty_options":MODES,"id":(table_store.current.get() or {}).get("id","local"),"campaign_id":world.get("campaign_id","lost_mine"),"party":public_party(state),"location":world["location"],"minutes":world["elapsed"],"rules_minutes":state["minutes"],
                 "unfinished_hero_name":state.get("unfinished_hero",{}).get("name",""),
                 "unfinished_ability_allocation":ability_generation.recover_fixed(state),
                 "unfinished_hero_choices":{k:v for k,v in state.get("unfinished_hero",{}).items()
