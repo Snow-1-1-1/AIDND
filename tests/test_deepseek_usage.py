@@ -22,7 +22,7 @@ class UsageTests(unittest.TestCase):
 
     def test_retry_records_both_attempts_and_only_reported_tokens(self):
         busy = HTTPError("https://example.invalid", 503, "busy", {}, None)
-        with patch("urllib.request.urlopen", side_effect=[
+        with patch("dm.deepseek.open_response", side_effect=[
             busy, response({"prompt_tokens": 100, "completion_tokens": 20,
                             "prompt_cache_hit_tokens": 75})
         ]), patch("dm.deepseek.time.sleep") as delay:
@@ -35,7 +35,7 @@ class UsageTests(unittest.TestCase):
     def test_invalid_usage_keeps_valid_reply_and_valid_counts(self):
         for usage in ([], "unknown", {"prompt_tokens": True, "completion_tokens": 0,
                                       "prompt_cache_hit_tokens": -2}):
-            with self.subTest(usage=usage), patch("urllib.request.urlopen", return_value=response(usage)):
+            with self.subTest(usage=usage), patch("dm.deepseek.open_response", return_value=response(usage)):
                 self.assertEqual(deepseek.ask("主持", {}), {})
                 event = self.events[-1]
                 self.assertTrue(event["ok"])
@@ -45,7 +45,7 @@ class UsageTests(unittest.TestCase):
 
     def test_malformed_reply_records_one_failure(self):
         for body in (b"[]", b'{"choices":[null]}', b'{"choices":null}'):
-            with self.subTest(body=body), patch("urllib.request.urlopen", return_value=io.BytesIO(body)) as send:
+            with self.subTest(body=body), patch("dm.deepseek.open_response", return_value=io.BytesIO(body)) as send:
                 with self.assertRaises(deepseek.ModelError):
                     deepseek.ask("主持", {})
                 send.assert_called_once()

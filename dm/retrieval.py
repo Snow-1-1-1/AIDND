@@ -124,10 +124,10 @@ protocol_intents列出本轮确实涉及的操作类别，可多选build（建�
 claims 包含实际出示/使用/交付的携带物，每项加 mention，逐字摘录本轮玩家指代该物件的原话。只从本轮提取；先前谈到的凭据、场景中的物体不属于个人背包。
 requires_items 仅在整条行动均依赖这些物品时为true。例如“我出示国王签过的通行证”必须核对通行证，而“我声称自己有证，实际是想诈他”只需裁定谎言。
 选择最多四个与本次行动相关的查找，人物建卡优先职业和背景、遭遇用怪物名称、开场查冒险引子。每条只用一种kind。不需资料时返回空列表。""",
-                         {"玩家":text,"地点":world["location"],"当前路线":world.get("route","主线"),
+                         {"地点":world["location"],"当前路线":world.get("route","主线"),
                           "上次主线进展":[r["cause"] for r in world.get("story",[])[-1:]],
                           "路线判断":"延续当前场景、回访其人物或履行原约定，选沿用。玩家明确重接模组事务才切回主线。",
-                          "上局":state.get("wagers",{}).get("rounds",[])[-1:],"背包":{k:c["inventory"] for k,c in state["party"].items()},"最近":compact_dialogue(recent[-4:])}, temperature=0,stage="分流与检索词",max_tokens=700)
+                          "上局":state.get("wagers",{}).get("rounds",[])[-1:],"背包":{k:c["inventory"] for k,c in state["party"].items()},"最近":compact_dialogue(recent[-4:]),"玩家":text}, temperature=0,stage="分流与检索词",max_tokens=700)
 
 
 def look_up(text, recent, state, world):
@@ -542,7 +542,10 @@ def context(text, recent, state, world, sources, recall):
     if worldbook.is_lost(world):adventure_hooks.for_campaign(world).adventure_opening.frame(ctx,world)
     from dm import player_languages
     player_languages.context(ctx,state,world)
-    return adventure_hooks.for_campaign(world).adventure_mine_route.guidance(adventure_hooks.for_campaign(world).adventure_threshold.frame(ctx,world),world) if worldbook.is_lost(world) else ctx
+    if worldbook.is_lost(world):
+        hooks=adventure_hooks.for_campaign(world)
+        ctx=hooks.adventure_mine_route.guidance(hooks.adventure_threshold.frame(ctx,world),world)
+    return deepseek.ordered_payload(ctx)
 
 
 def brief_wait(ctx):

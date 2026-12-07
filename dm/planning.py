@@ -34,7 +34,7 @@ pickup 用于 ground_items 已登记的掉落物，须遵守地点、距离、�
 长休、短休、仪式和长时间施法的时长由对应操作自己推进。若玩家另外安排了需要 advance 的独立活动，通过 additional_for 引用其安排额外活动的原话。
 操作协议如下：
 """ + protocol
-    obj = deepseek.ask(system, {**ctx,"引擎上次提示":feedback}, temperature=0.15,stage="规则裁定",max_tokens=3200)
+    obj = deepseek.ask(system, deepseek.ordered_payload({**ctx,"引擎上次提示":feedback}), temperature=0.15,stage="规则裁定",max_tokens=3200)
     if not isinstance(obj.get("ops"), list) or len(obj["ops"])>40:
         raise ValueError("ops 需要是动作列表")
     if image_request:rules_images.require_interaction(ctx["权威角色与战局"],obj,question)

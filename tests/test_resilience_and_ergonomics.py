@@ -61,7 +61,7 @@ class TurnResilience(unittest.TestCase):
 
     def test_incomplete_body_retries_once(self):
         with patch.dict(os.environ,MODEX_REVIEWER_API_KEY="fixture"), patch.object(deepseek.time,"sleep"), patch(
-                "urllib.request.urlopen",side_effect=http.client.IncompleteRead(b"{}")) as transport:
+                "dm.deepseek.open_response",side_effect=http.client.IncompleteRead(b"{}")) as transport:
             with self.assertRaises(deepseek.ModelError) as error:deepseek.ask("test",{})
         self.assertIsInstance(error.exception.__cause__,http.client.IncompleteRead)
         self.assertEqual([c.kwargs["timeout"] for c in transport.call_args_list],[60,60])

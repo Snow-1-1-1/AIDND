@@ -1,5 +1,9 @@
 """The only outbound network client; credentials never leave this module."""
 import http.client
+import base64
+import threading
+from urllib.parse import urlsplit, unquote
+import io
 import json
 import os
 import urllib.error
@@ -32,6 +36,59 @@ class AccountError(ModelError):
         self.status_code=status_code
 
 
+STABLE=("campaign_id","当前主角视角编号","当前地点","主线与人物","世界档案","权威角色与战局")
+TAIL=("资料摘录","近期对话","输入","引擎上次提示","修正要求","刚才的草稿")
+
+
+def ordered_payload(payload):
+    if not isinstance(payload,dict):return payload
+    middle=[key for key in payload if key not in STABLE and key not in TAIL]
+    return {key:payload[key] for key in (*STABLE,*middle,*TAIL) if key in payload}
+
+
+_transport=threading.local()
+
+
+def open_response(req, *, timeout):
+    url=urlsplit(req.full_url)
+    if url.scheme not in ("http","https"):raise ValueError("模型服务地址须使用 HTTP 或 HTTPS")
+    proxy=urllib.request.getproxies().get(url.scheme)
+    if proxy and urllib.request.proxy_bypass(url.netloc):proxy=None
+    if proxy and "://" not in proxy:proxy="http://"+proxy
+    route=urlsplit(proxy) if proxy else None
+    if route and route.scheme!="http":
+        return urllib.request.urlopen(req,timeout=timeout)
+    origin=(url.scheme,url.hostname,url.port,proxy,timeout)
+    conn=getattr(_transport,"connection",None)
+    headers=dict(req.header_items())
+    path=url.path or "/"
+    if url.query:path+="?"+url.query
+    if route and url.scheme=="http":path=req.full_url
+    proxy_headers={}
+    if route and route.username:
+        credentials=unquote(route.username)+":"+unquote(route.password or "")
+        proxy_headers["Proxy-Authorization"]="Basic "+base64.b64encode(credentials.encode()).decode()
+    if conn is None or _transport.origin!=origin:
+        if conn:conn.close()
+        cls=http.client.HTTPSConnection if url.scheme=="https" else http.client.HTTPConnection
+        conn=cls(route.hostname if route else url.hostname,(route.port or 80) if route else url.port,timeout=timeout)
+        if route and url.scheme=="https":conn.set_tunnel(url.hostname,url.port or 443,headers=proxy_headers)
+        _transport.connection=conn
+        _transport.origin=origin
+    if route and url.scheme=="http":headers.update(proxy_headers)
+    try:
+        conn.request("POST",path,body=req.data,headers=headers)
+        with conn.getresponse() as response:
+            if response.status>=300:
+                raise urllib.error.HTTPError(req.full_url,response.status,response.reason,response.headers,None)
+            # A complete read releases the socket for the next request and detects truncated bodies.
+            return io.BytesIO(response.read())
+    except (OSError,http.client.HTTPException,urllib.error.HTTPError):
+        conn.close()
+        _transport.connection=None
+        raise
+
+
 def ask(system, payload, *, temperature=0.45, stage="主持", max_tokens=6500):
     for attempt in range(2):
         try:
@@ -53,7 +110,7 @@ def _request(system, payload, *, temperature, stage, max_tokens):
     body = {
         "model": os.environ.get("MODEX_REVIEWER_MODEL_ID", "deepseek-flash"),
         "messages": [{"role": "system", "content": system}, {
-            "role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
+            "role": "user", "content": json.dumps(ordered_payload(payload), ensure_ascii=False)}],
         "response_format": {"type": "json_object"}, "max_tokens": max_tokens,
         "temperature": temperature, "thinking": {"type": "disabled"},
     }
@@ -63,7 +120,7 @@ def _request(system, payload, *, temperature, stage, max_tokens):
     usage = {}
     ok = False
     try:
-        with urllib.request.urlopen(req, timeout=60) as response:
+        with open_response(req, timeout=60) as response:
             envelope = json.load(response)
             if not isinstance(envelope, dict):
                 raise ValueError("响应外层应为对象")

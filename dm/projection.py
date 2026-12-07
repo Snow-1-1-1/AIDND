@@ -284,6 +284,32 @@ def public_party(state):
     return result
 
 
+def turn_preview(ck,request):
+    from collections import defaultdict, deque
+    from dm import party_witnesses
+    state=ck.get("state")
+    receipt=ck.get("witness_receipt",{})
+    if not state or ck.get("private_message_query") or receipt.get("withheld") or receipt.get("private_spell"):
+        return {}
+    ops=ck.get("plan",{}).get("ops",[])
+    from engine import rules_message
+    if any(o.get("spell")==rules_message.NAME or o.get("name")==rules_message.MIND or
+           o.get("op") in ("message_reply","message_decline") for o in ops):return {}
+    # The narrator has not yet established the audience of an observation.
+    if not receipt and (party_witnesses.OBSERVE.search(request) or
+            any(o.get("hidden") or o.get("sense") or o.get("skill") in party_witnesses.OBS_SKILLS for o in ops)):
+        return {}
+    rows=ck.get("rolls",[])
+    hidden={r.get("text") for r in state.get("rolls",[]) if r.get("hidden")}
+    hidden.update(r.get("text") for r in rows if r.get("hidden"))
+    faces=defaultdict(deque)
+    for row in rows:
+        if not row.get("hidden"):faces[row.get("text")].append(row.get("faces") or None)
+    lines=[line for line in ck.get("outcomes",[]) if isinstance(line,str) and line not in hidden]
+    return {"rolls":lines,"faces_by_row":[faces[line].popleft() if faces[line] else None for line in lines],
+            "combat":public_combat(state)}
+
+
 def public_combat(state):
     combat = state.get("combat") or {}
     if not combat.get("active"):

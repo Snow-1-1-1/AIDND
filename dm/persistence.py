@@ -161,10 +161,14 @@ def call_totals(db,action_id):
 
 def public_progress(action_id):
     with connection() as db:
-        row=db.execute("SELECT stage FROM turns WHERE id=?",(action_id,)).fetchone()
+        row=db.execute("SELECT stage,input,CASE WHEN stage IN ('rolled','resolved') THEN checkpoint END AS preview FROM turns WHERE id=?",(action_id,)).fetchone()
         if row is None:return None
         labels={"new":"正在查阅资料","retrieved":"正在核对行动","initiative":"正在结算场景","resolved":"正在保存回复","done":"回复已保存"}
-        return {"label":labels.get(row["stage"],"正在处理行动"),"stats":call_totals(db,action_id)}
+        info={"label":labels.get(row["stage"],"正在处理行动"),"stats":call_totals(db,action_id)}
+        if row["preview"]:
+            from dm.projection import turn_preview
+            info.update(turn_preview(json.loads(row["preview"]),row["input"]))
+        return info
 
 
 def start(action_id, text):

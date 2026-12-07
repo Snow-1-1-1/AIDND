@@ -61,6 +61,30 @@ def scene_paragraphs(scene):
     return paragraphs
 
 
+def align_witnesses(draft):
+    """Recover a literal span, keeping factual words, names and negations intact."""
+    scene=draft.get("observations")
+    if not isinstance(scene,str) or not isinstance(draft.get("memories"),list):return
+    def significant(char):
+        return char not in "，。！？、；：‘’“’,.!?;:的了" and not char.isspace()
+    for row in draft["memories"]:
+        if not isinstance(row,dict) or row.get("audience")!="hero" or row.get("kind")=="secret":continue
+        quote=row.get("witness")
+        if not isinstance(quote,str) or quote in scene:continue
+        needle="".join(c for c in quote if significant(c))
+        if len(needle)<4 or any(c.isdigit() for c in needle):continue
+        matches=[]
+        for paragraph in scene_paragraphs(scene):
+            indices=[i for i,c in enumerate(paragraph) if significant(c)]
+            normalized="".join(paragraph[i] for i in indices)
+            start=normalized.find(needle)
+            if start>=0:
+                if normalized.find(needle,start+1)>=0:break
+                matches.append(paragraph[indices[start]:indices[start+len(needle)-1]+1])
+        else:
+            if len(matches)==1:row["witness"]=matches[0]
+
+
 def clean_scene_labels(draft):
     scene=draft.get("observations")
     if not isinstance(scene,str):return
@@ -593,25 +617,12 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             work_guide+="\n"+renown.GUIDE
         if ctx.get("已见门扇") or "门" in ctx.get("输入",""):
             work_guide+="\n"+scene_doors.GUIDE
-        draft = deepseek.ask(retrieval.PRINCIPLES + "\n" + MEMORY_SCHEMA + worldbook.SCHEMA+work_guide,request,stage="场景与记忆",max_tokens=3400)
+        draft = deepseek.ask(retrieval.PRINCIPLES + "\n" + MEMORY_SCHEMA + worldbook.SCHEMA+work_guide,deepseek.ordered_payload(request),stage="场景与记忆",max_tokens=3400)
         try:
             if anchored_time is not None:draft["minutes"]=anchored_time
             if minimum and isinstance(draft.get("minutes",0),(int,float)):draft["minutes"]=max(draft.get("minutes",0),minimum)
             clean_scene_labels(draft)
-            # If the short quote drifted twice, store the actual visible passage.
-            # Hidden anchors and every other invariant are still validated below.
-            if attempt and "witness" in request.get("修正要求",""):
-                scene=draft.get("observations","")
-                if isinstance(scene,str) and scene.strip():
-                    paragraphs=scene_paragraphs(scene)
-                    for m in draft.get("memories",[]):
-                        if isinstance(m,dict) and m.get("audience")=="hero" and m.get("kind")!="secret":
-                            needle=str(m.get("witness") or m.get("text",""))
-                            if needle not in scene and not (re.fullmatch(r"P[1-9]\d?",needle) and int(needle[1:])<=len(paragraphs)):
-                                words={w for w in library._terms(str(m.get("text",""))+" "+needle) if len(w)>1}
-                                score=lambda p:sum(w in p for w in words)
-                                candidate=max(paragraphs,key=score)
-                                if score(candidate)>=2:m["witness"]=candidate
+            align_witnesses(draft)
             attach_clues(draft,ctx,allow_observation=attempt==2,settled_spell_die=bool(attempt and plan.get("settled_spell_die")),
                          settled_assistance=attempt==2 and any(row.get("assisted_by") and not row.get("hidden") for row in rolls))
             _validate_scene(draft,ctx,state)

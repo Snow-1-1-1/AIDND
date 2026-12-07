@@ -429,12 +429,38 @@ async function loadGame() {
   finally { busy = false; controls(); if (game && activePanel !== "chat") renderSheet(); }
 }
 function showTurnProgress(id) {
+  let lastPreview, previewNode;
+  const seen = new Set();
+  function preview(info) {
+    if (!info.combat && !info.rolls) return;
+    const signature = JSON.stringify([info.rolls, info.faces_by_row, info.combat]);
+    if (signature === lastPreview && (!previewNode || previewNode.isConnected)) return;
+    lastPreview = signature;
+    if (info.combat) renderTactics(info.combat, game.id);
+    if (info.rolls?.length) {
+      const log = $("#transcript");
+      const atEnd = log.scrollHeight - log.clientHeight - log.scrollTop < 40;
+      const previewed = [];
+      info.rolls.forEach((line, i) => {
+        if (seen.has(line)) previewed.push(i);
+        seen.add(line);
+      });
+      const node = buildMessage({role:"assistant", text:info.rolls.join("\n"), rolls:info.rolls,
+        faces_by_row:info.faces_by_row, previewed_roll_rows:previewed}, true);
+      if (previewNode?.isConnected) previewNode.replaceWith(node);
+      else log.append(node);
+      previewNode = node;
+      refreshIcons(node);
+      if (atEnd) log.scrollTop = log.scrollHeight;
+    }
+  }
   let stopped = false;
   const start = performance.now();
   const poll = async () => {
     try {
       const info = await request("/api/turn/" + encodeURIComponent(id) + "/progress");
       if (stopped || outstanding?.id !== id) return;
+      preview(info);
       const {calls, input_tokens, output_tokens} = info.stats;
       const elapsed = Math.floor((performance.now() - start) / 1000);
       const usage = calls ? ` · 已返回 ${calls} 次调用，已报告 ${input_tokens + output_tokens} token` : "";
@@ -443,7 +469,7 @@ function showTurnProgress(id) {
     if (!stopped) timer = setTimeout(poll, 2500);
   };
   let timer = setTimeout(poll, 2500);
-  return () => { stopped = true; clearTimeout(timer); };
+  return {seen, stop() { stopped = true; clearTimeout(timer); }};
 }
 
 async function submitTurn(turn) {
@@ -454,9 +480,15 @@ async function submitTurn(turn) {
   storageSet("draft",null);
   $("#input").value = "";
   renderMessages(true); controls();
-  const stopProgress = showTurnProgress(turn.id);
+  const progress = showTurnProgress(turn.id);
   try {
     const snapshot = await request("/api/turn", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(outstanding)});
+    progress.stop();
+    const reply = snapshot.messages.find(m => m.action_id === turn.id && m.role === "assistant");
+    if (reply?.rolls && progress.seen.size) {
+      reply.previewed_roll_rows = [...(reply.previewed_roll_rows || []),
+        ...reply.rolls.flatMap((line,i) => progress.seen.has(line) ? [i] : [])];
+    }
     accept(snapshot, turn.id);
     if (!snapshot.pending) { outstanding = null; storageSet("pending",null); }
   } catch (err) {
@@ -465,7 +497,7 @@ async function submitTurn(turn) {
       accept(await request("/api/game"));
       if (!readPending()) error = "";
     } catch { /* Preserve the action UUID while the local service is offline. */ }
-  } finally { stopProgress(); busy = false; controls(); if (game && activePanel !== "chat") renderSheet(); if (!readPending()) $("#input").focus(); }
+  } finally { progress.stop(); busy = false; controls(); if (game && activePanel !== "chat") renderSheet(); if (!readPending()) $("#input").focus(); }
 }
 async function discardPending() {
   if (busy || !game.pending?.can_discard) return;
