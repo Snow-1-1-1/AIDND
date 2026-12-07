@@ -14,7 +14,7 @@ from dm import table_service as table_store
 from view import reference_service
 from dm import campaign
 from llm import deepseek
-from books import library
+from books import adventure_maps, library
 
 ROOT = Path(__file__).resolve().parent
 RUNTIME_PACKAGES = ("books", "llm", "engine", "adventures", "storage", "view", "builder", "dm")
@@ -55,6 +55,15 @@ class Turn(BaseModel):
 @app.get("/")
 def index():
     return FileResponse(ROOT / "static" / "index.html")
+
+
+@app.get("/api/maps/{book_id}/{map_id}")
+def player_map(book_id: str, map_id: str):
+    path = adventure_maps.player_file(book_id, map_id)
+    if path is None:
+        raise HTTPException(404, "没有这张玩家地图。")
+    media_type = "image/jpeg" if path.suffix.lower() in {".jpg",".jpeg"} else "image/" + path.suffix.lower()[1:]
+    return FileResponse(path, media_type=media_type)
 
 
 @app.get("/api/game")

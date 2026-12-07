@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/sheet.css">
   <link rel="stylesheet" href="/static/journal.css">
+  <link rel="stylesheet" href="/static/maps.css">
+  <script defer src="/static/maps.js"></script>
   <script defer src="/static/background.js"></script>
   <script defer src="/static/sheet.js"></script>
   <script defer src="/static/spells.js"></script>
@@ -29,6 +31,7 @@
   <aside class="sidebar">
     <div class="nav-label">冒险桌</div>
     <nav aria-label="冒险桌">
+      <button type="button" data-atlas-open aria-haspopup="dialog"><i data-icon="pin"></i>地图</button>
       <button type="button" data-panel="chat" aria-current="page"><i data-icon="chat"></i>跑团对话</button>
       <button type="button" data-panel="party"><i data-icon="party"></i>角色与建卡</button>
       <button type="button" data-panel="inventory"><i data-icon="pack"></i>背包</button>
@@ -42,7 +45,7 @@
     <section class="campaign" aria-label="当前战役">
       <div class="campaign-content"><div class="campaign-label"><i data-icon="book"></i>当前战役</div>
         <h1 id="campaign-title">冒险桌</h1>
-        <div class="scene-meta"><label>战斗难度 <select id="combat-difficulty"></select></label><span><i data-icon="pin"></i><b id="location">读取中</b></span><span><i data-icon="clock"></i><b id="game-time">—</b></span><button type="button" id="place-notes" hidden>此地手记</button></div>
+        <div class="scene-meta"><label>战斗难度 <select id="combat-difficulty"></select></label><span><i data-icon="pin"></i><b id="location">读取中</b></span><button type="button" data-atlas-open aria-haspopup="dialog">查看地图</button><span><i data-icon="clock"></i><b id="game-time">—</b></span><button type="button" id="place-notes" hidden>此地手记</button></div>
       </div>
     </section>
     <div class="desk">
@@ -79,6 +82,17 @@
     </div>
   </main>
 </div>
+<dialog id="atlas" aria-labelledby="atlas-title">
+  <header class="dialog-head"><h2 id="atlas-title">战役地图</h2><button type="button" data-atlas-action="close" aria-label="关闭地图">关闭</button></header>
+  <div class="atlas-controls">
+    <button type="button" data-atlas-action="world">区域大地图</button><button type="button" data-atlas-action="local">局部地图</button>
+    <select aria-label="已到访地点"></select>
+  </div>
+  <div class="atlas-window" tabindex="0" aria-label="地图视口，可用方向键平移">
+    <div class="atlas-paper"></div><p class="atlas-empty" role="status"></p>
+  </div>
+  <footer class="atlas-controls"><button type="button" data-atlas-action="minus" aria-label="缩小地图">−</button><output>100%</output><button type="button" data-atlas-action="plus" aria-label="放大地图">＋</button><button type="button" data-atlas-action="reset">重置视角</button><button type="button" data-atlas-action="locate">定位当前</button></footer>
+</dialog>
 <dialog id="sheet" aria-labelledby="sheet-title">
   <header class="dialog-head"><h2 id="sheet-title"></h2><button id="close-sheet" class="inline-button" aria-label="关闭面板"><i data-icon="close"></i></button></header>
   <div id="sheet-body"></div>

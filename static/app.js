@@ -381,6 +381,7 @@ function selectPanel(panel) {
 function accept(snapshot, animateId = null) {
   if (!snapshot || !Array.isArray(snapshot.messages) || !snapshot.id) throw new Error("存档响应不完整，请重新读取。");
   game = snapshot;
+  window.travelAtlas.update(snapshot.maps, snapshot.id);
   if (game.pending) {
     outstanding = {id:game.pending.id,text:game.pending.text};
     storageSet("pending",JSON.stringify({...outstanding,game:game.id}));
