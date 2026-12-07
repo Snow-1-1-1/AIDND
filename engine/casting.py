@@ -463,7 +463,7 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
     if uses_concentration:
         effects.stop_concentration(state,key,out)
         c["concentration"]=s; c["concentration_until"]=state["minutes"]+(duration_minutes(duration) or 1)
-    out.append(f"{c['name']}施放{s}（{'仪式' if ritual else str(rank)+'环' if rank else '戏法'}）。"+(f" PHB 第{meta['page']}页。" if meta else ""))
+    out.append(f"{c['name']}施放{s}（{'仪式' if ritual else str(rank)+'环' if rank else '戏法'}）。"+(f" 依据 {meta['source']}。" if meta.get("source") else f" PHB 第{meta['page']}页。" if meta else ""))
     delivery=familiars.delivery(state,key,op,meta,out)
     if s=="疗伤术":
         recipient=op["target"]

@@ -32,8 +32,8 @@ PATTERNS = {"phb": "*玩家手册*.pdf", "dmg": "*城主指南*.pdf",
 LABELS = {"phb": "玩家手册", "dmg": "城主指南", "monster": "怪物手册", "campaign": "凡戴尔的失落矿坑"}
 from books.supplements import FILES as OPTIONAL
 LABELS.update({kind:Path(file).stem for kind,file in OPTIONAL.items()})
-ROUTES={"phb":("tce","xge","mpmm","sac"),"dmg":("xge","tce","sac"),"monster":("mpmm",)}
-VERSION = 18
+ROUTES={"phb":("tce","xge","mpmm","sac","ftd","bgg","scag"),"dmg":("xge","tce","sac","scag","ftd","bgg"),"monster":("mpmm","ftd","bgg")}
+VERSION = 19
 
 
 def search_kinds(kinds):
@@ -464,9 +464,25 @@ def _publish_index(tmp,dest):
         source.backup(target,pages=512,sleep=.05)
 
 
+_batch=threading.local()
+
+
+@contextmanager
+def fixed_book_snapshot():
+    """Reuse immutable source reads during a single bulk validation."""
+    prepare()
+    old=getattr(_batch,"reads",None)
+    _batch.reads={}
+    try:
+        yield
+    finally:
+        _batch.reads=old
+
+
 def prepare():
     """Build under a private temporary name; parallel readers see a whole index."""
     global _ready
+    if getattr(_batch,"reads",None) is not None:return
     files = _files()
     signature = str((VERSION, [(str(p.resolve()), p.stat().st_size, p.stat().st_mtime_ns) for p in files.values()]))
     if _ready == signature and DB.is_file():
@@ -510,7 +526,15 @@ def prepare():
             Path(tmp).unlink(missing_ok=True)
 
 
-def _single(query, args):
+def _single(query,args):
+    cache=getattr(_batch,"reads",None)
+    if cache is None:return _query_one(query,args)
+    key=(query,args)
+    if key not in cache:cache[key]=_query_one(query,args)
+    return cache[key]
+
+
+def _query_one(query, args):
     prepare()
     with closing(sqlite3.connect(DB)) as db:
         row = db.execute(query,args).fetchone()
@@ -700,6 +724,14 @@ def _read_anchor_spans(db,sid):
 
 
 def read(source_id):
+    cache=getattr(_batch,"reads",None)
+    if cache is None:return _read(source_id)
+    from copy import deepcopy
+    if source_id not in cache:cache[source_id]=_read(source_id)
+    return deepcopy(cache[source_id])
+
+
+def _read(source_id):
     """Resolve a section, page, or cited passage to a complete source reading."""
     if isinstance(source_id,str) and re.match(r"^(phb|dmg):t-",source_id):
         from books.book_tables import read as read_table
@@ -924,7 +956,7 @@ def lookup(query,kinds=None,limit=4):
             norm_leaf=book_index.compact(leaf)
             exact=norm_leaf==book_index.compact(q)
             entity_bonus=min(24,len(norm_leaf)*3) if len(norm_leaf)>=2 and norm_leaf in book_index.compact(q) else 0
-            rows.append((h["_score"]-entity_bonus-(10000 if exact else 0),h["id"].rsplit(":",1)[0]))
+            rows.append((h["_score"]-entity_bonus-(9900 if exact else 0),h["id"].rsplit(":",1)[0]))
     answer=[];seen=set()
     for _,sid in sorted(rows,key=lambda row:row[0]):
         if sid not in seen:

@@ -104,7 +104,7 @@ def racial_profile(card):
                 line=next((v for v in lines if name in v and v.strip()),None)
                 return reference(hit,line) if line else None
             return {"race":race,"traits":[{"name":n,"origin":race,"source":source(n)} for n in card["traits"]],
-                    "native_languages":["通用语"],"languages":card.get("languages",[]),
+                    "native_languages":["通用语",*(["半身人语"] if race=="鬼智半身人" else [])],"languages":card.get("languages",[]),
                     "ability_bonuses":[f"{ATTR[k]} +{v}" for k,v in card["ability_generation"]["racial"].items() if v]}
     if not allowed:return {}
     library.prepare()

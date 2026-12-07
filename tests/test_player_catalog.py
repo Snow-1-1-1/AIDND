@@ -92,13 +92,15 @@ class PlayerCatalogTests(unittest.TestCase):
         import re
         from books.book_tables import spell_entries
         rows=player_catalog.catalog()["groups"]["spell"];classes=spell_entries()
-        self.assertEqual(len(rows),361);self.assertEqual(len({s["source_id"] for s in rows}),361)
+        from books.supplements import CANTRIPS
+        self.assertEqual(len(rows),361+len(CANTRIPS));self.assertEqual(len({s["source_id"] for s in rows}),len(rows))
         compact=lambda s:re.sub(r"\s+","",s)
         for row in rows:
             with self.subTest(spell=row["name"]):
-                hit=library.read(row["source_id"]);self.assertEqual(hit["kind"],"phb")
+                hit=library.read(row["source_id"]);self.assertEqual(hit["kind"],"scag" if row["name"] in CANTRIPS else "phb")
+                if hit["kind"]=="scag":self.assertEqual(set(row["owners"]),{"法师","术士","邪术师","奇械师"})
                 self.assertEqual({job:pool[row["name"]][0] for job,pool in classes.items() if row["name"] in pool},
-                                 {job:row["rank"] for job in row["owners"] if job in classes})
+                                 {job:row["rank"] for job in row["owners"] if job in classes and row["name"] not in CANTRIPS})
                 for key in ("time","distance","components","duration"):
                     self.assertTrue(row[key]);self.assertIn(compact(row[key]),compact(hit["text"]))
         self.assertIn("动物交谈术",next(r for r in rows if r["name"]=="动物交谈")["aliases"])

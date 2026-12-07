@@ -23,11 +23,16 @@ class SpellClausesTests(unittest.TestCase):
             self.assertEqual(name,rows[0]["spell"]);self.assertGreater(len(rows),5)
             source=rows[0]["source"];self.assertNotIn(source,unique);unique.add(source)
             ref=library.read(source)
+            if ":L" in source:
+                for row in rows:
+                    self.assertEqual(row,sc.read(row["id"]))
+                    self.assertTrue(all(p["quote"] in ref["text"] for p in row["parts"]))
+                continue
             pieces=sc.verify(ref,rows,pages)
             for p in pieces:
                 start=p.page_start;end=start+p.hi-p.lo
                 self.assertFalse(any(claims[p.page][start:end]),source);claims[p.page][start:end]=b"\1"*(end-start)
-        self.assertEqual(len(unique),361)
+        self.assertEqual(len(unique),len(names))
         for page,source in pages.items():
             start=source.index("酸液飞溅 Acid Splash") if page==211 else 0
             unmatched="".join(ch for i,ch in enumerate(source[start:],start) if not claims[page][i] and not ch.isspace())

@@ -82,7 +82,7 @@ def first_level_magic(job):
         # spell allowance. A preview never touches the campaign or its dice.
         limits={race:default_prepared(race,job) for race in RACE}
     expanded={k:v.split()[:2] for k,v in PATRON.items()} if job=="邪术师" else {}
-    domain={k:v.split()[:2] for k,v in characters.DOMAIN.items()} if job=="牧师" else {}
+    domain={k:v.split()[:2] for k,v in (characters.DOMAIN | rules_catalog.supplements.DOMAIN_SPELLS).items()} if job=="牧师" else {}
     return {"mode":mode,"expanded_sources":PATRON_TABLES if job=="邪术师" else {},"cantrips":characters.CANTRIPS[job],"known":6 if mode=="book" else characters.KNOWN[job][0] if mode=="known" else 0,
             "prepared_limits":limits,"casting_ability":rules_catalog.CASTER[job],"racial_bonus":{r:casting_score(r,job)-15 for r in limits},
             "recommended":QUICK_SPELLS.get(job,"").split(),"expanded":expanded,"domain":domain,
@@ -99,16 +99,16 @@ def catalog():
         attrs = "、".join(f"{ABILITY_NAMES[k]} +{n}" for k,n in Counter(bonuses.split()).items() if k in ABILITY_NAMES)
         if name=="变体人类": attrs="两项不同属性各 +1，另选一项技能和一项专长"
         expanded=rules_catalog.supplements.RACES.get(name)
-        if expanded:attrs="两项不同属性 +2、+1，或三项不同属性各 +1"
+        if expanded and not bonuses:attrs="两项不同属性 +2、+1，或三项不同属性各 +1"
         traits = " ".join(expanded["traits"]) if expanded else build.TRAITS.get(name, "")
         if traits: attrs += " · " + "、".join(traits.split())
         if name=="半精灵": attrs += "，另选两项非魅力属性各 +1"
-        choices=int(bool(expanded) or name in {"人类","变体人类","半精灵","高等精灵"})
+        choices=int(bool(expanded and not bonuses) or name in {"人类","变体人类","半精灵","高等精灵"})
         preview=checks.initial()
         characters.create(preview,{"name":"目录","race":name,"class":"战士","background":"士兵"},[])
         languages=preview["party"]["hero"]["languages"]
         skills=["察觉"] if name in {"木精灵","高等精灵","卓尔"} else ["威吓"] if name=="半兽人" else []
-        selectable=[v for k,v in ABILITY_NAMES.items() if expanded or name=="变体人类" or name=="半精灵" and k!="cha"]
+        selectable=[v for k,v in ABILITY_NAMES.items() if expanded and not bonuses or name=="变体人类" or name=="半精灵" and k!="cha"]
         entry=creation_source("race",name)
         groups["race"].append(option(name,attrs,entry["title"],source_id=entry["id"],extra_languages=choices,
                                      **build.racial_dimensions(name),size_choices=expanded["sizes"] if expanded else [],
@@ -156,7 +156,7 @@ def catalog():
         prereq=body.pop(0) if body and body[0].startswith("先决条件") else "可用专长选择机会习得"
         desc="".join(line.strip() for line in body)
         if len(desc)>95:desc=desc[:95]+"…"
-        groups["feat"].append(option(name,prereq+" · "+desc if desc else prereq,record["title"] if record["kind"]=="tce" else citation("专长",record["start"]),
+        groups["feat"].append(option(name,prereq+" · "+desc if desc else prereq,record["title"] if record["kind"]!="phb" else citation("专长",record["start"]),
                                      source_id=record["id"]))
     details = spell_details()
     spell_ids=handbook._spell_index(library._ready)
@@ -177,7 +177,7 @@ def catalog():
         heading=meta.get("school") or ("戏法" if not levels[name] else f"{levels[name]} 环法术")
         heading=re.sub(r"^\d+\s*[级环换]",f"{levels[name]} 环",heading)
         groups["spell"].append(option(name,heading,
-                                      citation("第11章 法术",meta.get("page")),owners=owners[name],rank=levels[name],source_id=spell_ids[name],
+                                      (library.LABELS[meta["source"].split(":")[0]] if meta.get("source") else citation("第11章 法术",meta.get("page"))),owners=owners[name],rank=levels[name],source_id=spell_ids[name],
                                       aliases=[s for s in aliases[spell_ids[name]] if s!=name],
                                       time=meta.get("time",""),distance=meta.get("distance",""),components=meta.get("components",""),
                                       duration=meta.get("duration","")))
@@ -188,6 +188,10 @@ def catalog():
         save="体质" if breath["save"]=="con" else "敏捷"
         groups["ancestry"].append(option(name,f"{breath['area']} · {save}豁免 · {dmg}伤害与抗性",citation("第2章 龙裔",34)))
         groups["dragonAncestor"].append(option(name,dmg+"伤害",citation("第3章 术士·巨龙先祖",102)))
+    for race,ancestors in rules_catalog.supplements.ANCESTRIES.items():
+        sid=rules_catalog.supplements.SOURCES["race",race]
+        for name,damage in ancestors.items():
+            groups["ancestry"].append(option(name,damage+"伤害与抗性",library.LABELS["ftd"],owner=race,source_id=sid))
     for feat in groups["feat"]:
         name=feat["name"]
         feat["parameters"]=dict(FEAT_PARAMETERS.get(name,{}))
@@ -195,6 +199,8 @@ def catalog():
             feat["spell_classes"]=list(build.feat_spell_classes(name))
             feat["spell_choices"]={job:build.feat_spell_options(name,job) for job in feat["spell_classes"]}
         feat["attributes"]=[ABILITY_NAMES[a] for a in build.FEAT_ABILITY.get(name,"").split()]
+        if name=="巨人打击":feat["strikes"]=list(rules_catalog.supplements.STRIKE_REQUIREMENTS.values())
+        if name in ("符文塑形者","金属龙赋礼"):feat["casting_attributes"]=["智力","感知","魅力"]
         if feat["attributes"]:feat["parameters"]["ability"]=1
     groups["feat_tools"]=[option(name,"工具熟练",citation("第5章 装备")) for name in build.TOOLS]
     groups["maneuver"]=[option(name,"战技",citation("第3章 战士")) for name in MANEUVERS]
@@ -293,7 +299,7 @@ def spellbook(card):
             row.setdefault("ritual_blockers",{})[owner]=blockers
         origin_scopes.extend(scope for scope in scopes if scope not in origin_scopes)
         row["ritual"] |= ritual and not material and can_ritual
-        row.update(source=citation("第11章 法术",meta.get("page")),source_id=spell_ids.get(name),**{k:meta.get(k,"") for k in ("time","distance","duration","components","school")})
+        row.update(source=(library.LABELS[meta["source"].split(":")[0]] if meta.get("source") else citation("第11章 法术",meta.get("page"))),source_id=spell_ids.get(name),**{k:meta.get(k,"") for k in ("time","distance","duration","components","school")})
 
     for job,book in card["spellbooks"].items():
         char = build.book_view(card,job)

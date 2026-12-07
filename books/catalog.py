@@ -64,7 +64,8 @@ PHB_CLASSES=CLASS.copy()
 PHB_SUBCLASSES=SUBCLASS.copy()
 PHB_RACES=RACE.copy()
 from books import supplements
-RACE.update(dict.fromkeys(supplements.RACES,""))
+RACE.update({name:info.get("fixed","") for name,info in supplements.RACES.items()})
+RACE_ALIAS.update(supplements.RACE_ALIASES)
 for name in supplements.RACES:
     if name.endswith("元素裔"):RACE_ALIAS["元素裔 ("+name[0]+")"]=name
 if ("class","奇械师") in supplements.SOURCES:
@@ -117,6 +118,8 @@ def tables():
         活化物件 毕格比之手 造物术 高等复原术 技能赋予 化石为泥 石墙术"""
         all_spells={s:n for pool in spells.values() for s,n in pool.items()}
         spells["奇械师"]={s:all_spells[s] for s in listed.split() if s in all_spells}
+    for job in ("法师","邪术师","术士","奇械师"):
+        if job in spells:spells[job].update(dict.fromkeys(supplements.CANTRIPS,0))
     return spells,weapons
 
 
@@ -147,6 +150,7 @@ def spell_details():
             if all(k in data for k in fields.values()): rows[name]=data
     for alias,canonical in {"动物交谈术":"动物交谈","植物交谈术":"植物交谈","异界盟誓":"异界誓盟"}.items():
         if canonical in rows: rows[alias]=rows[canonical]
+    rows.update(supplements.CANTRIPS)
     return rows
 
 

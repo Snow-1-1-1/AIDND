@@ -165,7 +165,7 @@ def assemble(state=None,world=None,sources=()):
             parts.append("已选专长："+"/".join(feats))
             parts.extend(line for guide in (rules_feat_support.SCHEMA,rules_feats.SCHEMA)
                          for line in guide.splitlines() if any(feat in line for feat in feats))
-        if "龙裔" in card.get("race",""):parts.append(rules_dragonborn.SCHEMA)
+        if "龙裔" in card.get("race",""):parts.append(rules_dragonborn.SCHEMA.replace("耗一个动作，短休或长休恢复","替换攻击动作的一次攻击，长休恢复") if card.get("race_source","").startswith("ftd:") else rules_dragonborn.SCHEMA)
         if "侏儒" in card.get("race",""):parts.append(rules_gnomes.SCHEMA)
         for field,module in (("familiar",familiars),("beast_companion",beasts),("downtime",rules_downtime)):
             if card.get(field):parts.append(module.SCHEMA)

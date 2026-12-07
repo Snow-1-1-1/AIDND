@@ -43,6 +43,7 @@ def _spell_index(signature):
             entries[chinese]=source
             english=re.split(r"[\d\u3400-\u9fff（(]",sep+rest)[0].strip().casefold()
             if english:entries[english]=source
+    entries.update({name:meta["source"] for name,meta in details.items() if "source" in meta})
     for alias,canonical in SPELL_NAMES.items():
         if canonical in entries:entries[alias]=entries[canonical]
     return entries

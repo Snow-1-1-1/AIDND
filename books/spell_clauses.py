@@ -215,6 +215,17 @@ def _cached(signature,name):
     idx=handbook._spell_index(signature);sid=idx.get(name.casefold())
     if sid is None:return []
     ref=library.read(sid)
+    if ":L" in sid:
+        rows=[]
+        for i,line in enumerate(ref["text"].splitlines()):
+            if not line.strip() or line.startswith(("#","---","___","**职业")):continue
+            match=re.match(r"^- \*\*(.+?):\*\*",line)
+            kind="环阶与学派" if i==1 else match[1] if match else "正文"
+            tags=[label for label,pattern in RULE_TAGS.items() if pattern.search(line)]
+            rows.append(dict(id=f"{sid}#c{len(rows)+1:03}",spell=name,source=sid,kind=kind,
+                             categories=tags or [LABEL.get(kind,kind)],context="",review=[],
+                             parts=[dict(page=ref["start"]+i,quote=line)]))
+        return rows
     printed=ref["text"].splitlines()[1].split()[0]
     return parse(_canonical(printed),ref)
 
@@ -266,9 +277,11 @@ def focus(name,query,limit=8):
 
 
 def read(clause_id):
-    m=re.fullmatch(r"(phb:r\d+-\d+)#c(\d+)",str(clause_id))
+    m=re.fullmatch(r"(phb:r\d+-\d+|[a-z]+:L\d+)#c(\d+)",str(clause_id))
     if not m:return None
     ref=library.read(m[1])
+    if ref and ":L" in m[1]:
+        return next((r for r in clauses_for(ref["text"].splitlines()[0].lstrip("# ").split()[0]) if r["id"]==clause_id),None)
     if not ref or not FIELDS.search(ref["text"]):return None
     name=_canonical(ref["text"].splitlines()[1].split()[0])
     return next((r for r in clauses_for(name) if r["id"]==clause_id),None)

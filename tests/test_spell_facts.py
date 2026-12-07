@@ -46,7 +46,7 @@ class SpellFactsTests(unittest.TestCase):
     def test_every_spell_has_cited_header_and_class_list(self):
         pools={j:v for j,v in tables()[0].items() if j in printed_catalog.PHB_CLASSES}
         names=set().union(*pools.values())
-        self.assertEqual(len(names),361)
+        self.assertEqual(len(names),361+len(printed_catalog.supplements.CANTRIPS))
         for name in sorted(names):
             with self.subTest(spell=name):
                 question=f"{name}的环阶、学派、施法时间、施法距离、成分、持续时间、专注、仪式和基础职业法术表？"

@@ -45,7 +45,7 @@ PICK_LABELS = {"知识祝福技能":"knowledge_skills","知识祝福语言":"kno
                "矮人工艺":"dwarf_tool","首级专长":"feat","专长属性":"feat_ability","专长元素":"feat_element",
                "专长施法职业":"feat_spell_class","专长戏法":"feat_cantrips","专长仪式":"feat_rituals",
                "专长一环法术":"feat_spell","专长语言":"feat_languages","专长熟练项":"feat_proficiencies",
-               "专长武器":"feat_weapons","专长战技":"feat_maneuvers"}
+               "巨人打击类型":"feat_strike","专长武器":"feat_weapons","专长战技":"feat_maneuvers"}
 ABILITY_KEYS=dict(zip("力量 敏捷 体质 智力 感知 魅力".split(),rules_catalog.ABILITIES))
 PICK_LABELS["掷骰属性"]="rolled"
 BACKGROUND_ITEM_FIELDS = {
@@ -69,7 +69,7 @@ SPELL_FIELDS=("cantrips","book","known","prepared","racial_spell","feat_spell","
 RANGER_FIELDS={"偏好地形":"ranger_terrain","宿敌":"ranger_enemy","宿敌语言":"ranger_language"}
 PICK_LABELS.update(RANGER_FIELDS)
 DWARF_TOOLS=["铁匠工具","酿酒工具","泥瓦匠工具"]
-FEAT_PARAMETERS={"元素导师":{"element":1},"语言学家":{"languages":3},"武器大师":{"weapons":4},
+FEAT_PARAMETERS={"巨人打击":{"strike":1},"金属龙赋礼":{"ability":1},"符文塑形者":{"ability":1},"元素导师":{"element":1},"语言学家":{"languages":3},"武器大师":{"weapons":4},
                  "熟习":{"proficiencies":3},"魔法学徒":{"spell_class":1,"cantrips":2,"spell":1},
                  "仪式施法者":{"spell_class":1,"rituals":2},"法术射手":{"spell_class":1,"cantrips":1},
                  "战技专家":{"maneuvers":2}}
@@ -143,7 +143,7 @@ def racial_selections(op,picks,approved_languages=()):
         op["size"]=picks["size"][0]
     if "race_abilities" in picks:
         names=picks["race_abilities"]
-        allowed=(2,3) if race in rules_catalog.supplements.RACES else (2,) if race in ("变体人类","半精灵") else ()
+        allowed=(2,3) if race in rules_catalog.supplements.RACES and not RACE[race] else (2,) if race in ("变体人类","半精灵") else ()
         if len(names) not in allowed or len(set(names))!=len(names) or not set(names)<=ABILITY_KEYS.keys():return False
         if race=="半精灵" and "魅力" in names:return False
         op["race_abilities"]=[ABILITY_KEYS[n] for n in names]
@@ -155,7 +155,7 @@ def racial_selections(op,picks,approved_languages=()):
         else:return False
         if not set(names)<=rules_catalog.SKILL.keys():return False
     for field,allowed,options in (("racial_spell",{"高等精灵"},{n for n,v in rules_catalog.tables()[0]["法师"].items() if v==0}),
-                                  ("ancestry",{"龙裔"},rules_build.DRAGONS),
+                                  ("ancestry",{"龙裔",*rules_catalog.supplements.ANCESTRIES},rules_catalog.supplements.ANCESTRIES.get(race,rules_build.DRAGONS)),
                                   ("dwarf_tool",{"丘陵矮人","山地矮人"},DWARF_TOOLS)):
         if field not in picks:continue
         names=picks[field]
@@ -176,7 +176,7 @@ def racial_selections(op,picks,approved_languages=()):
         if key not in fields or len(values)!=fields[key]:return False
         if key=="languages" and not set(values)<=STANDARD_LANGUAGES.union(approved_languages):return False
         if key=="ability" and values[0] not in ABILITY_KEYS:return False
-        value=ABILITY_KEYS[values[0]] if key=="ability" else values[0] if key in ("element","spell","spell_class") else values
+        value=ABILITY_KEYS[values[0]] if key=="ability" else values[0] if key in ("element","spell","spell_class","strike") else values
         op.setdefault("feat_choices",{})[key]=value
     return True
 

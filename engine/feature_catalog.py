@@ -96,6 +96,13 @@ def index(signature):
 
 def sources(card,name):
     if name not in owned(card):return []
+    from books import supplements
+    if sid:=supplements.SOURCES.get(("feat",name)):
+        return [library.read(sid)]
+    for owner in (card.get("race"),*card.get("subclasses",{}).values()):
+        if sid:=supplements.OPTION_FEATURES.get((owner,name)):
+            hit=library.read(sid)
+            return [hit] if hit else []
     if name in KI_TECHNIQUES and monk_level(card)>=2:return [library.read(KI_TECHNIQUES[name])]
     library.prepare()
     registry=index(library._ready)

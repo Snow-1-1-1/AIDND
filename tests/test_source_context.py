@@ -53,6 +53,7 @@ class ContextTests(unittest.TestCase):
             with self.subTest(job=job,rank=rank):
                 names={m[1].replace("／","/") for m in context.LIST_ITEM.finditer(h["text"])}
                 names={SPELL_NAMES.get(name,name) for name in names}
+                if job in {"法师","术士","邪术师"} and rank==0:names.update(printed_catalog.supplements.CANTRIPS)
                 self.assertEqual(names,{s for s,r in expected[job].items() if r==rank})
                 self.assertIn(h["text"],library.read(h["id"])["text"])
 

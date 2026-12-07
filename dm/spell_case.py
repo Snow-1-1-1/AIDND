@@ -111,7 +111,8 @@ def empty_cast(ctx,state):
     refs=handbook.spell_references(text)
     if len(refs)!=1:return None
     ref=refs[0]
-    name=ref["text"].splitlines()[1].split()[0]
+    lines=ref["text"].splitlines()
+    name=(lines[0].lstrip("# ") if ":L" in ref["id"] else lines[1]).split()[0]
     if not re.search(r"(?:施放|施展|施法|使用|动用|用|让|命令|试试).{0,12}"+re.escape(name),text):return None
     bound=[{"对象":b.get("subject"),"到期":b.get("until")} for b in state.get("book_bindings",{}).values() if b.get("name")==name]
     bound.extend({"对象":image["name"],"到期":image["until"],"编号":image["id"]} for image in rules_images.context(state,state.get("scene_location","")) if image["spell"]==name)

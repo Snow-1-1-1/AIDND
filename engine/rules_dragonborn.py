@@ -53,6 +53,14 @@ def guard(ops):
 
 def profile(card):
     name=card.get("choices",{}).get("龙族先祖")
+    from books.supplements import ANCESTRIES
+    if name in ANCESTRIES.get(card.get("race"),{}):
+        line=card["race"]=="色彩龙裔"
+        from books.supplements import OPTION_FEATURES
+        return dict(element=ANCESTRIES[card["race"]][name].replace("暗蚀","黯蚀"),shape="线状" if line else "锥状",
+                    length=30 if line else 15,area="长30尺、宽5尺的直线" if line else "15尺锥形",save="dex",
+                    ancestry=name,dc=8+checks.mod(card,"con")+checks.proficiency(card),save_name="敏捷",
+                    dice=f"{1+sum(card['level']>=n for n in (5,11,17))}d10",remaining=card["resources"][NAME]["remaining"],ref=OPTION_FEATURES[card["race"],NAME])
     if name not in ELEMENTS or NAME not in card.get("traits",()):return None
     data=ancestry(name)
     res=card.get("resources",{}).get(NAME,{})
@@ -181,7 +189,8 @@ def use(state,op,out,request=None,context=None):
     remember_field(state,context)
     affected=targets(state,key,op,request,context,spec)
     rules_conditions.check_hostility(state,key,affected)
-    initiative.spend(state,key,"action")
+    if spec["ref"]==REF:initiative.spend(state,key,"action")
+    else:attacks.spend_attack(state,key,op)
     c["resources"][NAME]["remaining"]-=1
     out.append(f"{c['name']}呼出{spec['element']}吐息，覆盖{spec['area']}。")
     amount=attacks.damage_roll(state,spec["dice"],out,NAME)
@@ -222,10 +231,12 @@ def checkpoint(text,state,world,recent):
     ids=[k for k,c in known if c["name"]==chosen]
     if isinstance(chosen,str) and len(ids)!=1:return None
     op={"op":"feature","name":NAME,**({"direction":chosen} if isinstance(chosen,int) else {"target":ids[0]})}
-    ref=library.read(REF)
+    ref=library.read(spec["ref"])
     row=next((s.strip() for s in ref["text"].splitlines() if re.match(re.escape(spec["ancestry"][:-1])+r"\s+"+spec["element"],s.strip())),None)
+    if spec["ref"]!=REF:
+        row=next((line for line in ref["text"].splitlines() if line.startswith("***吐息武器.")),None)
     if not row:return None
-    evidence=[{"id":REF,"title":ref["title"],"quote":line} for line in
+    evidence=[{"id":ref["id"],"title":ref["title"],"quote":line} for line in
               (row,"豁免成功则伤害减半。","使用吐息后，你必须完成一次长休或短休后才能再次使用。") if line in ref["text"]]
     place=world["location"];before=len(state["rolls"]);minutes=state["minutes"]
     local=local_scene(recent,place)
@@ -233,7 +244,7 @@ def checkpoint(text,state,world,recent):
     except ValueError as exc:
         return {"state":state,"world":world,"sources":[ref],"evidence":evidence,"plan":{},"outcomes":[],"fixed_reply":str(exc)}
     draft={"observations":"\n".join(lines),"location":place,"minutes":round(state["minutes"]-minutes,2),"memories":[],"canonical_scene":True}
-    return {"sources":[ref],"recall":"","state":state,"plan":{"ops":[op],"verified":evidence,"citations":[REF],"road_scene":draft,"intrinsic_time_only":True},
+    return {"sources":[ref],"recall":"","state":state,"plan":{"ops":[op],"verified":evidence,"citations":[ref["id"]],"road_scene":draft,"intrinsic_time_only":True},
             "outcomes":lines,"rolls":state["rolls"][before:]}
 
 

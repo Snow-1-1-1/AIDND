@@ -96,9 +96,12 @@ class Coverage(unittest.TestCase):
 
     def test_each_spell_learned_and_reloaded(self):
         lists,descriptions=source_spells()
+        from books.supplements import CANTRIPS
+        for j in ("法师","术士","邪术师"):lists[j].update(dict.fromkeys(CANTRIPS,0))
+        descriptions.update({n:spec["page"] for n,spec in CANTRIPS.items()})
         self.assertEqual(lists,{j:v for j,v in tables()[0].items() if j in CLASS})
         self.assertEqual(set(descriptions),set().union(*[set(v) for v in lists.values()]))
-        self.assertEqual(len(descriptions),361)
+        self.assertEqual(len(descriptions),361+len(CANTRIPS))
         prior=base_levels(lists)
         for name,pageno in descriptions.items():
             self.assertEqual(spell_details()[name]["page"],pageno)

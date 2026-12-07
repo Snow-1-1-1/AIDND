@@ -12,6 +12,9 @@ def get_reference(id: str):
         from books.spell_clauses import read
         clause=read(id)
         if not clause:raise LookupError("未找到该法术条款。")
+        if ":L" in clause["source"]:
+            return {"id":id,"kind":id.partition(":")[0],"title":clause["spell"]+" · "+clause["kind"],
+                    "text":"\n".join(p["quote"] for p in clause["parts"]),"full_id":clause["source"]}
         pages="、".join(str(p["page"]) for p in clause["parts"])
         parts=[f"〔PDF 第 {p['page']} 页〕\n{p['quote']}" for p in clause["parts"]]
         if clause["context"]:parts.insert(0,clause["context"])

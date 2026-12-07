@@ -17,7 +17,7 @@ class SupplementTests(unittest.TestCase):
                 self.assertLessEqual(len(hits),2)
                 for hit in hits:
                     self.assertEqual(reference_service.get_reference(hit["id"])["kind"],kind)
-        self.assertEqual(set(library.search_kinds(["monster"])),{"mpmm","monster"})
+        self.assertEqual(set(library.search_kinds(["monster"])),{"mpmm","monster","ftd","bgg"})
 
     def test_optional_discovery_and_excerpt_budget(self):
         from books import handbook
@@ -50,7 +50,7 @@ class SupplementTests(unittest.TestCase):
         self.assertIn("黯蚀",library.monster("扎瑞尔")["damage_immunities"])
 
     def test_race_features(self):
-        self.assertEqual(len(supplements.RACES),33)
+        self.assertEqual(sum(supplements.SOURCES["race",n].startswith("mpmm:") for n in supplements.RACES),33)
         custom=make(rules.initial(),"战士",race="木精灵",custom_origin=True,race_abilities=["str","con"])
         self.assertEqual(custom["ability_generation"]["racial"]["str"],2)
         for name,field,value in [("阿斯莫","darkvision",60),("人马","speed",40),
@@ -163,7 +163,7 @@ class SupplementTests(unittest.TestCase):
         self.assertEqual(card["innate_uses"]["解除魔法"],2)
 
     def test_catalog_and_protocol(self):
-        self.assertEqual(len(supplements.FEATS),15)
+        self.assertEqual(len(supplements.FEATS),26)
         self.assertIn("剑咏者",catalog.SUBCLASS["法师"][1].split())
         self.assertIn("暮光领域",catalog.SUBCLASS["牧师"][1].split())
         s=rules.initial()

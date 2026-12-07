@@ -11,7 +11,7 @@ categoryNames.customBackground="自定义背景";
 categoryNames.style="战斗风格";
 Object.assign(categoryNames,{blessingSkills:"知识祝福技能",blessingLanguages:"知识祝福语言"});
 Object.assign(categoryNames,{raceAbility:"种族加值",raceSkill:"种族技能",racialSpell:"种族戏法",dwarfTool:"矮人工艺",featChoices:"专长选项"});
-const featLabels={ability:"专长属性",element:"专长元素",spell_class:"专长施法职业",cantrips:"专长戏法",rituals:"专长仪式",
+const featLabels={strike:"巨人打击类型",ability:"专长属性",element:"专长元素",spell_class:"专长施法职业",cantrips:"专长戏法",rituals:"专长仪式",
   spell:"专长一环法术",languages:"专长语言",proficiencies:"专长熟练项",weapons:"专长武器",maneuvers:"专长战技"};
 const attrNames = {str:"力量",dex:"敏捷",con:"体质",int:"智力",wis:"感知",cha:"魅力"};
 
@@ -278,7 +278,7 @@ function drawSummary(root,card) {
   if(card.dragon_breath){
     const breath=card.dragon_breath, box=section(root,"吐息武器");
     facts(box,[["先祖",breath.ancestry],["范围",breath.area],["伤害",breath.dice+" "+breath.element],
-      ["豁免",breath.save_name+" DC "+breath.dc+"，成功减半"],["使用","一个动作 · 剩余 "+breath.remaining+" 次 · 短休或长休恢复"]]);
+      ["豁免",breath.save_name+" DC "+breath.dc+"，成功减半"],["使用",(breath.ref.startsWith("ftd:")?"替换一次攻击 · 长休恢复":"一个动作 · 短休或长休恢复")+" · 剩余 "+breath.remaining+" 次"]]);
     box.append(ruleAction("龙裔特质",breath.ref));
   }
   if(card.effective_conditions?.length || card.exhaustion) {
@@ -1074,7 +1074,7 @@ function featControls(root,model,feat,unavailableLanguages) {
   const caster=model.featParams?.spell_class?.[0]||"法师";
   const spells=bookData.spell.filter(s=>s.owners.includes(caster));
   const featSpells=feat.spell_choices?.[caster]||[];
-  const options={ability:feat.attributes,element:["强酸","冷冻","火焰","闪电","雷鸣"],spell_class:feat.spell_classes,
+  const options={strike:feat.strikes,ability:feat.casting_attributes||feat.attributes,element:["强酸","冷冻","火焰","闪电","雷鸣"],spell_class:feat.spell_classes,
     cantrips:featSpells,rituals:featSpells,spell:names(spells.filter(s=>s.rank===1)),languages:names(bookData.language),
     proficiencies:names([...bookData.skill,...bookData.feat_tools]),weapons:names(bookData.weapon),maneuvers:names(bookData.maneuver)};
   for(const [key,count] of Object.entries(feat.parameters)) {
@@ -1233,7 +1233,7 @@ function drawBuilder(root) {
     choices.push("cantrips",magic.mode==="prepared"?"prepared":"spell");
     if(magic.mode==="book")choices.push("prepared");
   }
-  if(model.race==="龙裔")choices.push("ancestry");
+  if(bookData.ancestry.some(row=>(row.owner||"龙裔")===model.race))choices.push("ancestry");
   if(model.subclass==="龙族血脉")choices.push("dragonAncestor");
   if(languages>0 || model.language?.length)choices.push("language");
   if(bookData.subclass?.some(s=>s.owner===model.class&&s.level===1))choices.push("subclass");
@@ -1424,6 +1424,7 @@ function drawBuilder(root) {
       }
     }
     if(tab==="language") rows=rows.filter(r=>model.language?.includes(r.name)||!unavailableExtraLanguages.has(r.name));
+    if(tab==="ancestry")rows=rows.filter(row=>(row.owner||"龙裔")===model.race);
     if(tab==="subclass") rows=rows.filter(s=>s.level===1&&s.owner===model.class);
     const search=element("input","wide-field");search.type="search";search.placeholder="搜索"+categoryNames[tab];search.setAttribute("aria-label",search.placeholder);
     if(rows.length>18)block.append(search);
@@ -1488,7 +1489,7 @@ function drawBuilder(root) {
     }
     if(last)block.append(actionButton("查「"+last+"」的原文",()=>openReference({query:last,id:
       ["spell","cantrips","prepared","racialSpell"].includes(tab)?bookData.spell.find(s=>s.name===last)?.source_id:
-      tab==="dragonAncestor"?"phb:r102-1563":tab==="ancestry"?"phb:p34":
+      tab==="dragonAncestor"?"phb:r102-1563":tab==="ancestry"?(rows.find(r=>r.name===last)?.source_id||"phb:p34"):
       ["language","blessingLanguages"].includes(tab)?bookData.language.find(s=>s.name===last)?.source_id:rows.find(r=>r.name===last)?.source_id}),"ref-action"));
   }
   const chosen=element("div","builder-footer");

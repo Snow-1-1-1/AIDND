@@ -251,7 +251,7 @@ def set_magic(card, op, old=None, *, daily=None):
         if extra:pool={s:rank for s,rank in pool.items() if s not in extra}
     rank=len(slot_max(card))
     cantrips,known=spell_counts(card)
-    domain=[SPELL_NAMES.get(s,s) for s in DOMAIN.get(card["subclass"],"").split()[:min(rank,5)*2]]
+    domain=[SPELL_NAMES.get(s,s) for s in supplements.DOMAIN_SPELLS.get(card["subclass"],DOMAIN.get(card["subclass"],"")).split()[:min(rank,5)*2]]
     divine=card["class"] in PREPARED-{"法师"}
     if divine and daily is None and "prepared" in op:
         daily=[SPELL_ALIAS.get(s,s) for s in checks.names(op["prepared"],"准备法术")]
@@ -380,7 +380,7 @@ def create(state,op,out):
     generation=ability_generation.scores_for(state,op,priority)
     scores=dict(generation["base"])
     legacy=race in op.get("_dmg_selected",{})
-    flexible=race in supplements.RACES and not legacy
+    flexible=race in supplements.RACES and not RACE[race] and not legacy
     bonuses=(dmg_options.RACES[race] if legacy else RACE[race]).split()
     customize=op.get("custom_origin",False)
     if customize:

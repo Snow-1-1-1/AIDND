@@ -324,7 +324,7 @@ def apply_plan(ctx, state, sources, *, world=None):
                     proof.append(e)
                     if not any(v["id"]==h["id"] for v in sources):sources.append(h)
                 cited_ids={e["id"] for e in proof}
-                plan["verified"]=[e for e in proof if e["id"].startswith(("phb:","dmg:"))]
+                plan["verified"]=[e for e in proof if e["id"].partition(":")[0] in {"phb","dmg",*library.OPTIONAL}]
                 cast_refs=[]
                 for index,op in enumerate(plan["ops"]):
                     if isinstance(op,dict) and op.get("op") in {"feature","resource","inspiration","wild_shape","bardic","beast"}:

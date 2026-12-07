@@ -104,7 +104,7 @@ def _feats(signature):
     for name in FEATS:
         record=library.read(index[name])
         lines=record["text"].splitlines()
-        if record["kind"]=="tce":
+        if record["kind"]!="phb":
             text=next((line for line in lines if line.startswith("先决条件")),next(line for line in lines if line.strip()))
             threshold=re.match(r"先决条件\s*[：:]\s*(.+)",text)
             rows[name]=(threshold[1] if threshold else None,record["start"],{"id":record["id"],"title":record["title"],"quote":text})
@@ -184,9 +184,9 @@ def _feat_effect(name,sig,topic):
     source_lines=record["text"].splitlines()
     if source_lines and source_lines[-1].strip()==str(record["end"]):
         source_lines.pop()
-    if record["kind"]=="tce":
+    if record["kind"]!="phb":
         body="\n".join(source_lines[1:]).strip()
-        return name+"（《塔莎的万事坩埚》）\n"+body,[{"id":record["id"],"title":record["title"],"quote":body}]
+        return name+"（《"+library.LABELS[record["kind"]]+"》）\n"+body,[{"id":record["id"],"title":record["title"],"quote":body}]
     heading=next(i for i,line in enumerate(source_lines) if line.startswith(name+" "))
     body="\n".join(source_lines[heading+1:]).strip()
     if not body:return None

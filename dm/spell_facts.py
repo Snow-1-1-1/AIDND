@@ -58,7 +58,7 @@ def _entry(signature, source):
     lines=hit["text"].splitlines()
     positions={}
     for i,line in enumerate(lines):
-        match=LABEL.match(line)
+        match=LABEL.match(line.removeprefix("- **"))
         if match:
             positions[match[1]]=i
             if match[1]=="持续时间":break
@@ -66,13 +66,14 @@ def _entry(signature, source):
         return None
     first=positions["施法时间"]
     if first<2:return None
-    school=lines[first-1]
+    markdown=":L" in source
+    school=lines[1] if markdown else lines[first-1]
     heads={}
     indices=list(positions.values())
     for i,(field,start) in enumerate(positions.items()):
         stop=indices[i+1] if i+1<len(indices) else start+1
         quote="\n".join(lines[start:stop])
-        value=LABEL.sub("",quote,count=1).replace("\n","").strip()
+        value=LABEL.sub("",quote.removeprefix("- **"),count=1).removeprefix("**").replace("\n","").strip()
         if not value:return None
         heads[field]=(value,quote)
     rank=re.search(r"(\d+)\s*[环级]",school)
@@ -84,13 +85,19 @@ def _entry(signature, source):
     duration,proof=heads["持续时间"]
     heads["专注"]=("需要专注" if "专注" in duration else "持续时间栏未列专注",proof)
     notes=_duration_notes("\n".join(lines[indices[-1]+1:]))
-    return hit["title"],lines[first-2].split()[0].replace("／","/"),heads,notes
+    return hit["title"],(lines[0].lstrip("# ") if markdown else lines[first-2]).split()[0].replace("／","/"),heads,notes
 
 
 @lru_cache(maxsize=512)
 def _class_rows(signature,name):
     from books import book_tables
     rows=[]
+    from books import catalog
+    if info:=catalog.supplements.CANTRIPS.get(name):
+        hit=library.read(info["source"])
+        quote=next(line for line in hit["text"].splitlines() if line.startswith("**职业:"))
+        proof={"id":hit["id"],"title":hit["title"],"quote":quote}
+        return [(j,p[name],proof) for j,p in catalog.tables()[0].items() if name in p]
     for job,pool in book_tables.spell_entries().items():
         if name not in pool:continue
         rank=pool[name][0]

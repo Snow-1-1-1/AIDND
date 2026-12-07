@@ -139,7 +139,7 @@ def query_hits(question, extra=()):
             if fig:
                 record=library.read(fig["id"])
                 if record:combined.setdefault(record["id"],record)
-    return list(combined.values())[:15]
+    return [hit for hit in combined.values() if hit["kind"] in books][:15]
 
 
 

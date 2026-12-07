@@ -124,6 +124,11 @@ def restore_ritual_book(c):
 
 def feat_prerequisites(c,name):
     checks.require(name in FEATS and (name not in c["feats"] or name=="元素导师"),"未知或重复的 PHB 专长："+str(name))
+    if name in supplements.STRIKE_REQUIREMENTS:
+        checks.require(c["level"]>=4 and c.get("choices",{}).get("专长·巨人打击",{}).get("strike")==supplements.STRIKE_REQUIREMENTS[name],"需要4级及对应的巨人打击")
+    if name=="巨人打击":
+        checks.require(c["background"]=="巨人养子" or any(attacks.weapon_proficient(c,w,v["category"]) for w,v in tables()[1].items() if "军用" in v["category"]),"需要军用武器熟练或巨人养子背景")
+    if name=="符文塑形者":checks.require(has_spell(c) or c["background"]=="符文雕刻者","需要施法能力或符文雕刻者背景")
     if name in FEAT_STAT: checks.require(c["abilities"][FEAT_STAT[name]]>=13,"不满足专长最低属性13的先决条件")
     if name in FEAT_ARMOR: checks.require(FEAT_ARMOR[name] in armor_types(c),"缺少所需护甲熟练")
     if name in {"元素导师","法术射手","战地施法者"}: checks.require(has_spell(c),"须已能施展法术")
@@ -152,6 +157,10 @@ def feat_spell_classes(name):
 def take_feat(c,name,choices):
     feat_prerequisites(c,name)
     data={}
+    if name=="巨人打击":
+        strike=choices.get("strike","火焰打击")
+        checks.require(strike in supplements.STRIKE_REQUIREMENTS.values(),"请选择一种巨人打击")
+        data["strike"]=strike
     if name in FEAT_ABILITY:
         options=FEAT_ABILITY[name].split()
         attr=choices.get("ability",options[0])
@@ -222,6 +231,12 @@ def take_feat(c,name,choices):
     if name in {"念动力","心灵感应"}:
         spell,rank=("法师之手",0) if name=="念动力" else ("侦测思想",2)
         innate(c,spell,rank,data["ability"],name,name if rank else None)
+    if name in {"金属龙赋礼","符文塑形者"}:
+        ability=choices.get("ability","int")
+        checks.require(ability in ("int","wis","cha"),"请选择智力、感知或魅力作为施法属性")
+        spell="疗伤术" if name=="金属龙赋礼" else "通晓语言"
+        innate(c,spell,1,ability,name,name+"·"+spell)
+        data.update(ability=ability,spells=[spell])
     if name=="奇械学徒":
         pool=tables()[0]["奇械师"]
         for field,rank in (("cantrip",0),("spell",1)):
@@ -277,7 +292,7 @@ def species(c,op):
         c["race_source"]=supplements.SOURCES["race",race]
     lang=next((v for k,v in {"矮人":"矮人语","精灵":"精灵语","卓尔":"精灵语","半身人":"半身人语","龙裔":"龙语","侏儒":"侏儒语","半兽人":"兽人语","提夫林":"炼狱语"}.items() if k in race),None)
     lang=rules_dmg_options.RACIAL_LANGUAGE.get(race,lang)
-    if info:lang=None
+    if info and not info.get("fixed"):lang=None
     c["languages"]=["通用语"]+([lang] if lang else [])
     grant_draconic_language(c)
     if custom:
@@ -288,7 +303,7 @@ def species(c,op):
         checks.require(not custom and c["background"]=="公会商人" and training in ("工匠工具","领航工具","额外语言"),"公会商人熟练项须选工匠工具、领航工具或额外语言。")
         c["choices"]["公会商人熟练项"]=training
     background_languages=(0 if custom else BG_LANG.get(bg,0))+int(training=="额外语言")
-    choices=background_languages+int(bool(info) or race in {"高等精灵","人类","变体人类","半精灵"})
+    choices=background_languages+int(bool(info and not info.get("fixed")) or race in {"高等精灵","人类","变体人类","半精灵"})
     feat=op.get("feat") if race=="变体人类" else None
     parameters=op.get("feat_choices",{})
     reserved_languages=checks.names(parameters.get("languages",[]),"语言学家") if feat=="语言学家" else []
@@ -298,7 +313,7 @@ def species(c,op):
     language_taken=c["languages"]+(reserved_languages if "languages" not in op else [])
     selected_languages=select(op.get("languages"),choices,LANGUAGES,"额外语言",language_taken)
     if choices:
-        c["creation_languages"]={"selected":selected_languages,"racial_count":int(bool(info) or race in {"高等精灵","人类","变体人类","半精灵"}),
+        c["creation_languages"]={"selected":selected_languages,"racial_count":int(bool(info and not info.get("fixed")) or race in {"高等精灵","人类","变体人类","半精灵"}),
                                  "background_count":background_languages}
     c["languages"]+=selected_languages
     c["tools"]=[];pick=op.get("tools",{})
@@ -349,12 +364,22 @@ def species(c,op):
         ancestry=op.get("ancestry","红龙");checks.require(ancestry in DRAGONS,"未知龙族先祖")
         c["choices"]["龙族先祖"]=ancestry;c["resistances"].append(DRAGONS[ancestry])
         c["resources"]["吐息武器"]={"max":1,"remaining":1,"rest":"short"}
+    if ancestors:=supplements.ANCESTRIES.get(race):
+        name=op.get("ancestry",next(iter(ancestors)))
+        checks.require(name in ancestors,"请选择本族血统："+"/".join(ancestors))
+        c["choices"]["龙族先祖"]=name
+        c["resistances"].append(ancestors[name].replace("暗蚀","黯蚀"))
     if race=="半兽人": c["resources"]["坚韧不屈"]={"max":1,"remaining":1,"rest":"long"}
     for s,rank in c.get("racial_spells",{}).items(): innate(c,s,rank,"int" if race in {"高等精灵","森林侏儒"} else "cha",race)
     refresh_race(c)
 
 
 def refresh_race(c):
+    if c["race"] in supplements.ANCESTRIES:
+        maximum=checks.proficiency(c)
+        resource=c["resources"].setdefault("吐息武器",{"max":0,"remaining":0,"rest":"long"})
+        resource["remaining"]+=maximum-resource["max"]
+        resource["max"]=maximum
     if c.get("race_source","").startswith("mpmm:"):return
     if c["race"] in rules_dmg_options.RACES:
         rules_dmg_options.racial_grants(c);return

@@ -24,7 +24,9 @@ class PrintedTableTests(unittest.TestCase):
     def test_spell_list_intersection_matches_all_class_tables(self):
         other=class_tables()[0]
         for c,entries in bt.spell_entries().items():
-            self.assertEqual({n:r[0] for n,r in entries.items()},other[c])
+            from books.supplements import CANTRIPS
+            extra=dict.fromkeys(CANTRIPS,0) if c in {"法师","术士","邪术师"} else {}
+            self.assertEqual({n:r[0] for n,r in entries.items()} | extra,other[c])
         q="吟游诗人和德鲁伊共同二环法术有哪些？"
         h=self.hit(q,"phb:t-spells-")
         rows=h["text"].splitlines()[2:-1]

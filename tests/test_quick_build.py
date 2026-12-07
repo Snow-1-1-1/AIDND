@@ -631,7 +631,7 @@ class QuickBuildTests(unittest.TestCase):
                            ("background",[*quick_build.BACKGROUND,*quick_build.BG_VARIANTS])):
             for value in values:
                 with self.subTest(key=key,value=value):
-                    self.assertTrue(library.read(index[key,value])["kind"] in {"phb","tce","mpmm"})
+                    self.assertTrue(library.read(index[key,value])["kind"] in {"phb","tce","mpmm","ftd","bgg","scag"})
                     full=request(**{{"race":"race","class":"job","background":"bg"}[key]:value})
                     self.assertEqual(quick_build.parse(full)[key],value)
         for job,options in quick_build.QUICK_SPELLS.items():
