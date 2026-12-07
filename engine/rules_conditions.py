@@ -1,3 +1,4 @@
+from engine import scene_coordinates as geo
 from engine import characters
 from engine import checks
 from engine import rules_divination
@@ -56,10 +57,9 @@ def sees_unit(state,observer,target,distance):
     if not (blind and distance<=blind) and state.get("spell_areas"):
         pos=state["combat"].get("positions",{})
         if observer in pos and target in pos:
-            low,high=sorted((pos[observer],pos[target]))
             for area in state["spell_areas"].values():
                 obscure=area["spell"]=="焚云术" or area["spell"]=="复仇风暴" and area["round"]>=5
-                if obscure and low<=area["point"]+area["radius"] and high>=area["point"]-area["radius"]:return False
+                if obscure and rules_exploration_magic.segment_sphere(pos[observer],pos[target],area["point"],area["radius"]) is not None:return False
     unseen=hidden&{"隐形","隐形术","高等隐形术"} and not (by_sense or "妖火" in hidden or vision&{"识破隐形","识破隐形术","真实目光"})
     return bool(not unit.get("concealed") and not unseen and ("目盲" not in vision or blind and distance<=blind)
                 and not rules_exploration_magic.dark_line(state,observer,target))
@@ -358,15 +358,76 @@ def squeezing(state,key):
     combat=state["combat"]
     position=combat.get("positions",{}).get(key)
     return combat.get("active") and position is not None and any(
-        p["start"]<position<p["end"] and rules_feat_support.size(checks.actor(state,key))==rules_feat_support.SIZE.index(p["size"])+1
+        p["start"]<geo.to_xyz(position)[0]<p["end"] and rules_feat_support.size(checks.actor(state,key))==rules_feat_support.SIZE.index(p["size"])+1
         for p in combat.get("passages",[]))
+
+
+def walk_spatial(state,key,start,end,out,step_cost,extra_terrain,*,forced=False,up_to=False):
+    """Split the path at terrain boundaries before spending movement or reactions."""
+    from engine import rules_feats
+    length=geo.distance(start,end)
+    if not length:return end,0
+    walls=[card["blade_barrier"] for card in rules_effects.all_units(state).values()
+           if card.get("concentration")=="剑刃护壁" and card.get("blade_barrier",{}).get("place")==rules_web.place_of(state,key)]
+    webs=rules_web.areas(state,key)
+    cuts={0,1}
+    for wall in walls:cuts.update(blade_wall.blade_wall_parameters(wall,start,end))
+    origin=geo.to_xyz(start)
+    vector=geo.delta(start,end)
+    for web in webs:
+        for axis,base in enumerate((web["point"],web.get("y",0),web.get("z",0))):
+            if vector[axis]:
+                sign=web["direction"] if axis==0 else 1
+                cuts.update(t for n in range(5) if 0<(t:=(base+5*n*sign-origin[axis])/vector[axis])<1)
+    available=initiative.turn_budget(state,key)["feet"]
+    spent=0
+    old={w["id"] for w in webs if rules_web.cell(w,start) is not None}
+    previous=start
+    last=0
+    for stop in sorted(cuts)[1:]:
+        point=geo.lerp(start,end,stop)
+        middle=geo.lerp(start,end,(last+stop)/2)
+        inside={w["id"] for w in webs if rules_web.cell(w,middle) is not None}
+        terrain=bool(inside or any(blade_wall.in_blade_wall(w,middle) for w in walls))
+        factor=0 if forced else step_cost+int(terrain and not extra_terrain)
+        x1,x2=geo.to_xyz(previous)[0],geo.to_xyz(point)[0]
+        segment=length*(stop-last)
+        extra=passage_cost(state,key,x1,x2)
+        if not forced and x2!=x1:
+            rough=adventure_hooks.for_campaign(state).difficult_segments(state,key,x1,x2,None)
+            extra+=sum(max(0,b-a) for a,b in rough) if not (terrain or extra_terrain) else 0
+            factor+=extra/abs(x2-x1)
+        limited=not forced and factor*segment+spent>available+1e-8
+        if limited:
+            checks.require(up_to,"剩余移动距离不足")
+            point=geo.lerp(previous,point,max(0,available-spent)/(factor*segment))
+        for w in webs:
+            if w["id"] in old-inside:rules_web.cleanse(state,w,key)
+            if w["id"] in inside-old and not forced:rules_web.save(state,w,key,out)
+        if not forced and rules_effects.speed(checks.actor(state,key))<=0:return previous,spent
+        reached=point if forced else rules_feats.interrupt_move(state,key,previous,point,out)
+        spent+=geo.distance(previous,reached)*factor
+        state["combat"]["positions"][key]=reached
+        blade_wall.blade_wall_trigger(state,key,out,travel=(previous,reached))
+        if reached!=point or limited or checks.actor(state,key)["status"]!="alive":return reached,spent
+        old,previous,last=inside,point,stop
+    for w in webs:
+        at_end=rules_web.cell(w,end) is not None
+        if not at_end and w["id"] in old:rules_web.cleanse(state,w,key)
+        if at_end and w["id"] not in old and not forced:rules_web.save(state,w,key,out)
+    return end,spent
 
 
 def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
     combat=state["combat"];c=checks.actor(state,key)
     checks.require(combat.get("active") and key in combat["positions"],"位移需要有效战场位置")
     budget=initiative.turn_budget(state,key);current=combat["positions"][key]
-    feet=checks.integer(op.get("feet"),-10000,10000,"位移尺数")
+    end=geo.destination(current,op,combat["positions"])
+    x,y,z=geo.to_xyz(end)
+    x=adventure_hooks.for_campaign(state).movement_endpoint(state,key,x,forced or up_to)
+    spatial=isinstance(current,(list,tuple)) or isinstance(end,(list,tuple))
+    end=geo.pack_point(x,y,z,prefer_3d=spatial)
+    feet=geo.distance(current,end) if spatial else end-current
     if "passage" in op:
         p=op["passage"]
         checks.require(isinstance(p,dict) and p.get("size") in rules_feat_support.SIZE,"请指定通道可容纳的体型")
@@ -377,21 +438,28 @@ def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
         if passage not in known:
             checks.require(all(start>=other["end"] or end<=other["start"] for other in known),"通道范围和已有记录重叠")
             known.append(passage)
-    feet=adventure_hooks.for_campaign(state).movement_endpoint(state,key,current+feet,forced or up_to)-current
+    drag=op.get("drag") if not forced else None
+    if drag:
+        checks.require(drag in combat["positions"] and any(e["caster_id"]==key for e in origins(checks.actor(state,drag),"擒抱")),"拖行需要正擒抱的目标")
     if not forced:
         for fx in origins(c,"驱散"):
             source=combat["positions"].get(fx["caster_id"])
-            if source is not None and abs(current+feet-source)<=30:
-                checks.require((current-source)*feet>=0,"受驱散时不能主动靠近引导神力者")
+            if source is not None and rules_exploration_magic.segment_sphere(current,end,source,30) is not None:
+                checks.require(geo.dot(geo.delta(source,current),geo.delta(current,end))>=0,"受驱散时不能主动靠近引导神力者")
         if rules_familiar.own(state,key):c["moving_by"]=op.get("mode","walk")
         checks.require(not rules_feat_support.active_mount(state,c),"骑乘时须移动坐骑或先下马")
         checks.require(c["status"]=="alive" and (reaction or rules_beasts.on_turn(state,key)) and rules_effects.speed(c)>0,"当前不能自主移动")
-        checks.require(all((combat["positions"][s]-current)*feet<=0 for s in
+        checks.require(all(geo.dot(geo.delta(current,combat["positions"][s]),geo.delta(current,end))<=0 for s in
                       (fx["caster_id"] for fx in origins(c,"恐慌")) if s in combat["positions"]),"不能主动靠近恐慌的源头")
         checks.require(not budget.get("sentinel_stop"),"哨兵命中使本回合速度为零")
         extra_terrain=bool(op.get("difficult")) and not ("灵活移动" in c.get("feats",[]) and budget.get("dashed"))
         step_cost=1+int("倒地" in all_names(c))+int(extra_terrain)
-        if op.get("mode") in ("climb","攀爬") and key in state["party"] and not rules_forms.active(c):
+        movement=c.get("movement") or {}
+        native=movement if isinstance(movement,dict) else {}
+        flying=c.get("flight_speed") or native.get("flight_speed") or c.get("dragon_wings") or "飞行术" in all_names(c)
+        climbing=op.get("mode") in ("climb","攀爬") or (z>geo.to_xyz(current)[2] and not flying)
+        if drag and rules_feat_support.size(c)-rules_feat_support.size(checks.actor(state,drag))<2:step_cost*=2
+        if climbing and not (c.get("climb_speed") or native.get("climb_speed")) and not rules_forms.active(c):
             free_climb=rules_mobility.second_story(c) or "运动员" in c.get("feats",[]) or "蛛行术" in all_names(c)
             step_cost+=int(not free_climb)
         if op.get("mode") in ("swim","游泳") and key in state["party"] and not rules_forms.active(c):
@@ -404,17 +472,22 @@ def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
                 other.extend(blade_wall.blade_wall_terrain(state,key,start,end))
                 extra=rules_web.difficult(state,key,start,end,other)
             return abs(end-start)*step_cost+extra+passage_cost(state,key,start,end)
-        if up_to:
-            direction=1 if feet>0 else -1
-            for step in range(1,abs(feet)+1):
-                try:affordable=cost(current+direction*step)<=budget["feet"]
-                except ValueError:affordable=False
-                if not affordable:
-                    feet=direction*(step-1)
-                    break
-        checks.require(cost(current+feet)<=budget["feet"],"剩余移动距离不足")
-        endpoint,spent=blade_wall.walk_past_blades(state,key,current,current+feet,out,cost)
-        feet=endpoint-current
+        if spatial:
+            end,spent=walk_spatial(state,key,current,end,out,step_cost,extra_terrain,up_to=up_to)
+            feet=geo.distance(current,end)
+        else:
+            if up_to:
+                direction=1 if feet>0 else -1
+                for step in range(1,int(abs(feet))+1):
+                    try:affordable=cost(current+direction*step)<=budget["feet"]
+                    except ValueError:affordable=False
+                    if not affordable:
+                        feet=direction*(step-1)
+                        break
+            checks.require(cost(current+feet)<=budget["feet"],"剩余移动距离不足")
+            endpoint,spent=blade_wall.walk_past_blades(state,key,current,current+feet,out,cost)
+            feet=endpoint-current
+            end=endpoint
         budget=initiative.turn_budget(state,key)
         own_turn=combat["order"][combat["index"]]==key
         if own_turn and budget.get("supreme_sneak"):
@@ -435,17 +508,19 @@ def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
         owner=checks.actor(state,c["stomach"]["owner"])
         checks.require(owner["status"]=="dead","须先脱离吞咽才能移动")
     if forced:
-        passage_cost(state,key,current,current+feet)
-        rules_web.walk(state,key,current,current+feet,out,True)
-    state["combat"]["positions"][key]=current+feet
+        if spatial:walk_spatial(state,key,current,end,out,0,False,forced=True)
+        else:
+            passage_cost(state,key,current,end)
+            rules_web.walk(state,key,current,end,out,True)
+    state["combat"]["positions"][key]=end
     if state.get("spell_areas"):
         from engine import spell_areas
-        spell_areas.enter(state,key,current,current+feet,out)
+        spell_areas.enter(state,key,current,end,out)
     stopped=combat.get("stopped_time")
-    if stopped and stopped["actor"]==key and abs(current+feet-stopped["origin"])>1000:
+    if stopped and stopped["actor"]==key and geo.distance(end,stopped["origin"])>1000:
         combat.pop("stopped_time")
         out.append("施法者离开千尺范围，时间恢复流动。")
-    if forced:blade_wall.blade_wall_trigger(state,key,out,travel=(current,current+feet))
+    if forced:blade_wall.blade_wall_trigger(state,key,out,travel=(current,end))
     rider=rules_feat_support.rider_of(state,key)
     if rider:
         rider_key=next(k for k,v in state["party"].items() if v is rider)
@@ -454,9 +529,13 @@ def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
             if not ok:
                 rider.pop("mounted_on",None);checks.actor(state,key).pop("mount_rider",None)
                 apply_condition(state,rider_key,"倒地",{},out)
-        rules_web.walk(state,rider_key,current,current+feet,out,True)
-        state["combat"]["positions"][rider_key]=current+feet
-        blade_wall.blade_wall_trigger(state,rider_key,out,travel=(current,current+feet))
+        if spatial:walk_spatial(state,rider_key,current,end,out,0,False,forced=True)
+        else:rules_web.walk(state,rider_key,current,end,out,True)
+        state["combat"]["positions"][rider_key]=end
+        blade_wall.blade_wall_trigger(state,rider_key,out,travel=(current,end))
+    if drag:
+        dest=geo.shift(state["combat"]["positions"][drag],*geo.delta(current,end))
+        move(state,drag,{"to":dest},out,forced=True)
     release_grapples(state)
     out.append(f"{c['name']}{'被移动' if forced else '移动'}{abs(feet)}尺。")
 

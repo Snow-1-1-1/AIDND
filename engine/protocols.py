@@ -45,12 +45,12 @@ from engine import rules_bardic as bardic
 from engine import rules_beasts as beasts
 from engine import rules_exploration_magic as exploration_magic
 
-CORE = """ops按顺序执行，actor/target 填槽位键（hero/companion/敌方编号），勿填32位id。move(actor,feet)，attack(actor,target,weapon,two_handed,nonlethal)，check(actor,ability,skill,dc,reason,save,hidden)，后续操作可填when:success/failure。
-已登记地面物用pickup；item(actor,item,quantity,reason)入账或交接，trade(actor,side,item,lots,merchant,quote_id)成交。equip(actor,main,off,armor,shield)，use(actor,name,action)，advance(minutes)，等待仅推进到中断。
-cast(actor,spell,target或targets,rank,spell_class,ritual,pact,innate,item)，prepare(actor,spells,prepared)，end_concentration(actor)。持续裁定用book_binding/effect，注明source、target、minutes、reason。按书裁定的能力用feature(actor,name,source,target,action)。
-rest(kind:short/long,hit_dice:{角色ID:数量})。隐藏威胁用plan.concealed:{key,place,owner,object,truth,sign,inference,surface,consequence,dc或skill/modifier}，保密至察觉。对赌用wager(opponent,stake_cp,place,ignored,profile)，一次结清骰、钱。"""
+CORE = """顺序ops。actor/target 填槽位键（hero/companion/敌方编号），勿填32位id。move(actor,feet或to:[x,y,z]或dx/dy/dz)，attack(actor,target,weapon,two_handed,nonlethal)，check(actor,ability,skill,dc,reason,save,hidden)，后续when:success/failure。
+地面实物pickup；item(actor,item,quantity,reason)入账或交接，trade(actor,side,item,lots,merchant,quote_id)成交。equip(actor,main,off,armor,shield)，use(actor,name,action)，advance(minutes)，等待仅推进到中断。
+cast(actor,spell,target或targets,rank,spell_class,ritual,pact,innate,item)，prepare(actor,spells,prepared)，end_concentration(actor)。持续裁定book_binding/effect填source、target、minutes、reason。能力feature(actor,name,source,target,action)。
+rest(kind:short/long,hit_dice:{角色ID:数量})。隐患plan.concealed:{key,place,owner,object,truth,sign,inference,surface,consequence,dc或skill/modifier}，未察觉保密。对赌wager(opponent,stake_cp,place,ignored,profile)，一次结清。"""
 BUILD = """roll_abilities(actor)，create(actor,name,race,class,background,abilities,skills,spells,prepared,subclass,equipment,choices,feat_choices)，custom_background:{base,skill_base,feature_from,languages,tools}。level(actor,class,hp_method,asi,feat,spells,subclass)，兼职需满足属性前提。"""
-BATTLE = """spawn(id,monster,name)，start_combat(actors,positions)，turn，end_combat。use(actor,name:疾走/撤离/闪避/躲藏)，举盾防御用闪避。每轮动作/附赠/反应各一，移动限速度。monster_action(actor,name,target,targets,option,point)。射线随机；控物用object、mode:move/open/close/manipulate，位移用feet。"""
+BATTLE = """spawn(id,monster,name)，start_combat(actors,positions)，优先[x前,y侧,z高]每格5尺，可附公开landmarks:[{name,coords}]。turn，end_combat。use(actor,name:疾走/撤离/闪避/躲藏)，防御用闪避。动作/附赠/反应各一。monster_action(actor,name,target,targets,option,point)。射线随机；控物用object、mode:move/open/close/manipulate，位移用feet。"""
 FEATURES = (
     ("圣武士",14,"净化之触用feature(name:净化之触,target,spell,willing:true)。"),
     ("武僧",18,"空灵体用feature(name:空灵体)花4气获得一分钟隐形及力场以外伤害抗性。"),
@@ -282,6 +282,6 @@ def assemble(state=None,world=None,sources=()):
     if hostile_cast or declared_attack or "combat" in intents or state.get("combat",{}).get("active") or any(x in relevant for x in ("先攻","突袭","开战")):
         parts.append(BATTLE)
         if not state.get("combat",{}).get("active"):
-            parts.append("场上敌人未登记先按预算spawn（monster原名、name现场称呼）。本批只提交spawn与start_combat，己方顺位再行动。")
+            parts.append("敌未登记按预算spawn。本批只提交spawn/start_combat，己方顺位再行动。")
     if building:parts.extend((BUILD,ability_generation.SCHEMA))
     return "\n".join(dict.fromkeys(parts))

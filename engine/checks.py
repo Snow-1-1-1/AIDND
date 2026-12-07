@@ -1,3 +1,4 @@
+from engine import scene_coordinates as geo
 from engine import campaign_hooks as adventure_hooks
 from books.catalog import ABILITIES
 from books.catalog import SKILL
@@ -140,8 +141,8 @@ def d20(state, out, reason, bonus, dc, advantage=0, hidden=False, attack=False, 
         pool=helper.get("resources",{}).get("灵光一闪",{})
         require(pool.get("remaining",0)>0,"灵光一闪次数用尽")
         origin,destination=divination.where(state,owner),divination.where(state,actor_key)
-        require(origin is not None and destination is not None and abs(origin-destination)<=30 and
-                conditions.sees_unit(state,owner,actor_key,abs(origin-destination)),"灵光一闪需要30尺内可见的目标")
+        require(origin is not None and destination is not None and geo.distance(origin,destination)<=30 and
+                conditions.sees_unit(state,owner,actor_key,geo.distance(origin,destination)),"灵光一闪需要30尺内可见的目标")
         conditions.initiative.spend(state,owner,"reaction")
         pool["remaining"]-=1
         bonus+=mod(helper,"int")

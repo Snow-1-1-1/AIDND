@@ -1,4 +1,5 @@
 """Areas 1–2 of Cragmaw Hideout. Encounters and knowledge follow the same two guards."""
+from engine import scene_coordinates as geo
 from engine import attacks
 from engine import checks as checks_module
 from engine import rules_conditions
@@ -266,6 +267,7 @@ def cover(s,attacker,defender):
     if not c.get("active") or not area:return "none"
     pos=c["positions"]
     if attacker not in pos or defender not in pos:return "none"
+    pos={k:geo.to_xyz(pos[k])[0] for k in (attacker,defender)}
     near,far=area["near"],area["far"]
     if max(pos[attacker],pos[defender])<=near or min(pos[attacker],pos[defender])>=far:return "none"
     if pos[attacker]==pos[defender]:return "none"

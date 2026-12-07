@@ -1,4 +1,5 @@
 """PHB 93 Beast Master. The beast shares initiative, not the ranger's HP or identity."""
+from engine import scene_coordinates as geo
 from engine import checks
 from books import catalog as rules_catalog
 from engine import rules_conditions
@@ -145,7 +146,7 @@ def attach(state,positions):
         if owner not in b["actors"] and key not in b["actors"] or pet["status"]!="alive":continue
         if key not in b["actors"]:b["actors"].append(key)
         default=b["positions"].get(key,b["positions"].get(owner,0))
-        b["positions"][key]=checks.integer(positions.get(key,default),-10000,10000,"野兽位置")
+        b["positions"][key]=geo.normalize(positions.get(key,default))
         b["budgets"][key]=initiative.budget_for(pet)
         pet["dodging"]=True
         ready_reaction(state,key)
@@ -234,7 +235,7 @@ def command(state,owner,op,out,*,independent=False):
         rules_conditions.stand(state,key,out);return
     if op.get("feet") is not None or cmd=="移动":
         rules_forms.movement(state,key,op.get("movement"))
-        rules_conditions.move(state,key,{"feet":op.get("feet"),"difficult":op.get("difficult",False)},out)
+        rules_conditions.move(state,key,op,out)
         if cmd=="移动":return
         battle=state["combat"];budget=battle["budgets"][key];p=checks.actor(state,key);c=checks.actor(state,owner)
         checks.require(rules_feat_support.awake(p),"野兽在移动过程中失去了行动能力。")

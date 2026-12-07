@@ -1,4 +1,5 @@
 """Recurring PHB spell templates. Scene-specific interactions stay in the cited ruling path."""
+from engine import scene_coordinates as geo
 from engine import attacks
 from engine import barbarian_instinct
 from engine import casting
@@ -235,8 +236,7 @@ def displace_from_caster(state,key,target,feet,spell,out):
         checks.require(feet<=0,"同一位置无法确定推离方向。")
         return
     if combat.get("active"):
-        step=max(-abs(start-origin),feet)
-        rules_conditions.move(state,target,{"feet":step if start>origin else -step},out,forced=True)
+        rules_conditions.move(state,target,{"away_from" if feet>0 else "toward":key,"feet":abs(feet)},out,forced=True)
     else:
         step=max(-gap,feet)
         end=a if step==-gap else [y+(y-x)*step/gap for x,y in zip(a,b)]
@@ -250,29 +250,28 @@ def flee_whispers(state,key,target,op,out):
     if unit["status"]!="alive":return
     origin=rules_divination.where(state,key)
     start=rules_divination.where(state,target)
-    if not all(type(x) is int for x in (origin,start)) or origin==start:
+    if origin is None or start is None or not geo.distance(origin,start):
         out.append("需要根据现场确认安全的远离方向。")
         return
-    direction=1 if start>origin else -1
     speed=rules_effects.speed(unit)
     if not speed:return
     limit=checks.integer(op.get("safe_feet",speed),0,10000,"至明显危险前可安全撤离的尺数")
-    feet=direction*min(speed,limit)
+    feet=min(speed,limit)
     try:initiative.spend(state,target,"reaction")
     except ValueError as e:
         out.append(f"{unit['name']}无法执行撤离反应：{e}。")
         return
     budget=initiative.turn_budget(state,target)
     if budget is None:
-        if "倒地" in rules_conditions.all_names(unit):feet=direction*min(speed//2,limit)
+        if "倒地" in rules_conditions.all_names(unit):feet=min(speed//2,limit)
         positions=state["scene_positions"][state["scene_location"]]
-        positions[target]=start+feet
+        positions[target]=geo.lerp(start,origin,-feet/geo.distance(start,origin))
         out.append(f"{unit['name']}执行反应，远离施法者{abs(feet)}尺。")
         return
     prior=budget.copy()
     budget.update(feet=speed,dashed=False,disengaged=False)
     try:
-        rules_conditions.move(state,target,{"feet":feet},out,reaction=True,up_to=True)
+        rules_conditions.move(state,target,{"away_from":key,"feet":feet},out,reaction=True,up_to=True)
     except ValueError as e:
         out.append(f"{unit['name']}无法继续撤离：{e}。")
     finally:
@@ -364,6 +363,20 @@ def effect(state, op, out, key, s, level, rank, bonus,affinity=0,evocation=0):
         rules_conditions.check_hostility(state,key,ids)
     checks.require(isinstance(ids,list) and (bool(ids) or field is not None or s=="雷鸣波" or s=="火球术" and "point" in op or s in {"流星爆","欧提路克冰封法球","阳炎爆"} and "points" in op),"需要传入实际受到影响的 target 或 targets")
     if s!="灼热射线":checks.require(len(set(ids))==len(ids),"目标不能重复")
+    reach={"燃烧之手":15,"寒冰锥":60,"闪电束":100}.get(s)
+    if reach and state["combat"].get("active"):
+        checks.require(all(attacks.distance(state,key,t)<=reach for t in ids),f"{s}目标超出 {reach} 尺范围")
+        positions=state["combat"]["positions"]
+        if op.get("aim") is not None:
+            start=positions[key]
+            heading=geo.delta(start,op["aim"])
+            length=math.hypot(*heading)
+            checks.require(length>0,"aim须指向施法者以外的位置")
+            for target in ids:
+                offset=geo.delta(start,positions[target])
+                along=geo.dot(offset,heading)/length
+                width=2.5 if s=="闪电束" else along/2
+                checks.require(along>=0 and geo.dot(offset,offset)-along**2<=width**2+1e-8,"目标不在施法方向的模板内")
     targets=[checks.actor(state,k) for k in ids]
     scale=1+sum(c["level"]>=n for n in (5,11,17))
     if s in SAVE_DAMAGE:

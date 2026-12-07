@@ -1,4 +1,5 @@
 """Published kennel at Cragmaw Hideout. The stair is beyond the chains' reach."""
+from engine import scene_coordinates as geo
 from engine import attacks
 from engine import checks
 from engine import damage
@@ -206,11 +207,11 @@ def combat_move(s,key,end,forced=False):
 
 def combat_attack(s,key,target):
     if not _active_field(s):return
-    if chained(s,key):checks.require(s["combat"]["positions"].get(target,-10)>=10,"链长够不到石阶上的目标。")
+    if chained(s,key):checks.require(geo.to_xyz(s["combat"]["positions"].get(target,-10))[0]>=10,"链长够不到石阶上的目标。")
     if key in s["party"] and target in record(s)["wolves"]:
         row=record(s)["wolves"][target];id_=s["party"][key]["id"]
         if id_ in row["allows"]:row["allows"].remove(id_)
-        if chained(s,target) and s["combat"]["positions"].get(key,0)<10:record(s)["furious"]=True
+        if chained(s,target) and geo.to_xyz(s["combat"]["positions"].get(key,0))[0]<10:record(s)["furious"]=True
 
 def pack(s,key,target):
     if not _active_field(s) or key not in record(s)["wolves"] or not target:return False
@@ -220,9 +221,9 @@ def _sight(s,wolves):
     if not wolves:return False
     positions=s["combat"]["positions"]
     for k in s["combat"]["actors"]:
-        if k not in s["party"] or not awake(s,k) or positions[k]<0 or "隐形" in rules_effects.effect_names(s["party"][k]):continue
+        if k not in s["party"] or not awake(s,k) or geo.to_xyz(positions[k])[0]<0 or "隐形" in rules_effects.effect_names(s["party"][k]):continue
         light=rules_exploration_magic.illumination(s,positions[k],_loc(s))
-        lit=positions[k]<10 or light in {"明亮","微光"} or any(e.get("name") in {"点燃的火把","点亮的提灯"} for e in s["party"][k].get("effects",[]))
+        lit=geo.to_xyz(positions[k])[0]<10 or light in {"明亮","微光"} or any(e.get("name") in {"点燃的火把","点亮的提灯"} for e in s["party"][k].get("effects",[]))
         if lit and any(not ({"目盲","昏迷","石化"} & rules_effects.effect_names(checks.actor(s,w))) and not rules_exploration_magic.dark_line(s,w,point=positions[k]) for w in wolves):
             return True
     return False
@@ -255,12 +256,16 @@ def tactics(s,key):
     c=s["combat"];pos=c["positions"];targets=[k for k in c["actors"] if k in s["party"] and awake(s,k) and permitted_target(s,key,k)]
     targets.sort(key=lambda a:attacks.distance(s,key,a))
     for target in targets:
-        dest=pos[target]+(5 if pos[key]>=pos[target] else -5)
-        if chained(s,key) and pos[target]<10:continue
-        if attacks.distance(s,key,target)<=5:return [{"op":"attack","actor":key,"target":target,"weapon":"啃咬"}]
-        if chained(s,key):dest=max(10,min(30,dest))
-        step=dest-pos[key];speed=rules_effects.speed(checks.actor(s,key))
-        if speed and abs(step)<=speed:return [{"op":"move","actor":key,"feet":step},{"op":"attack","actor":key,"target":target,"weapon":"啃咬"}]
+        start,goal=pos[key],pos[target]
+        if chained(s,key) and geo.to_xyz(goal)[0]<10:continue
+        gap=geo.distance(start,goal)
+        attack={"op":"attack","actor":key,"target":target,"weapon":"啃咬"}
+        if gap<=5:return [attack]
+        dest=geo.lerp(start,goal,(gap-5)/gap)
+        if chained(s,key) and not 10<=geo.to_xyz(dest)[0]<=30:continue
+        if gap-5<=rules_effects.speed(checks.actor(s,key)):
+            move={"to":dest} if isinstance(dest,list) else {"feet":dest-start}
+            return [{"op":"move","actor":key,**move},attack]
     if chained(s,key) and record(s).get("furious") and _sight(s,[key]) and c.get("tug_round")!=c["round"]:
         return [{"op":"kennel","mode":"tug","actor":key}]
     return []

@@ -1,3 +1,4 @@
+from engine import scene_coordinates as geo
 from engine import encounter_difficulty
 from engine import campaign_hooks as adventure_hooks
 from engine import rules_barbarian_attack as barbarian_attacks
@@ -316,13 +317,15 @@ def start_combat(state,op,out):
     positions={}
     for key in ids:
         point=pos.get(key,scene_positions.get(key,0 if key in state["party"] else 5))
-        if isinstance(point,(list,tuple)):
-            point=exploration_magic.location_point(point)
-            checks.require(not isinstance(point,list),f"{checks.actor(state,key)['name']}偏离当前战线，请依据现场明确开战位置（沿战线的尺数）。")
-        positions[key]=checks.integer(point,-10000,10000,"位置")
+        positions[key]=geo.normalize(point)
     state["combat"]={"active":True,"round":1,"actors":ids,"order":order,"index":0,
           "positions":positions,
           "budgets":{k:budget_for(checks.actor(state,k)) for k in ids}}
+    landmarks=op.get("landmarks",[])
+    checks.require(isinstance(landmarks,list) and len(landmarks)<=64,"地标须为列表（最多64处）")
+    if landmarks:
+        checks.require(all(isinstance(m,dict) and isinstance(m.get("name"),str) and m["name"].strip() and not m.get("hidden") for m in landmarks),"公开地标需要名称和坐标")
+        state["combat"]["landmarks"]=[{"name":m["name"][:80],"coords":geo.to_xyz(m.get("coords"))} for m in landmarks]
     beasts.attach(state,pos)
     for key,pet in beasts.units(state).items():
         if key in state["combat"]["actors"] and pet["owner"] in initiatives:
@@ -332,7 +335,7 @@ def start_combat(state,op,out):
     positions=state["combat"]["positions"]
     for mount,rider in controlled_mounts.items():
         if rider in pos and mount in pos:
-            checks.require(positions[rider]==positions[mount],"骑乘中的骑手与坐骑应在同一位置")
+            checks.require(geo.distance(positions[rider],positions[mount])==0,"骑乘中的骑手与坐骑应在同一位置")
         use_mount=rider not in pos and (mount in pos or rider not in scene_positions and mount in scene_positions)
         positions[mount]=positions[rider]=positions[mount if use_mount else rider]
     checks.require(isinstance(surprised,list) and all(k in original_ids or k in positions for k in surprised),"突袭对象须为本次参战生物")

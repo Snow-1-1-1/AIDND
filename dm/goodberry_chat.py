@@ -1,3 +1,4 @@
+from engine import scene_coordinates as geo
 from engine import rules_conditions
 from engine import rules_sleep
 from engine import transactions
@@ -103,7 +104,7 @@ def quiet(state,world,recent):
     place=world["location"]
     if state.get("scene_location")!=place:return False
     positions=[rules_sleep.position(state,k) for k in party]
-    if len(positions)>1 and (None in positions or abs(positions[0]-positions[1])>5):return False
+    if len(positions)>1 and (None in positions or geo.distance(positions[0],positions[1])>5):return False
 
     if adventure_hooks.for_campaign(state).has_encounter_context(state,place):return False
     names={c["name"] for c in party.values()}

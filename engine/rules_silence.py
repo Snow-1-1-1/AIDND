@@ -1,4 +1,5 @@
 """Silence (PHB 276). Area geometry belongs to the place, never to its caster."""
+from engine import scene_coordinates as geo
 from engine import checks
 import math
 import re
@@ -12,12 +13,7 @@ FOOTPRINT = (2.5, 5, 5, 10, 15, 20)
 
 
 def coordinates(raw):
-    if type(raw) in (int, float):
-        raw = [raw, 0, 0]
-    checks.require(isinstance(raw, (list, tuple)) and len(raw) == 3 and
-              all(type(n) in (int, float) and math.isfinite(n) and abs(n) <= 10000 for n in raw),
-              "源点需要已确定的战线尺数或三个有限坐标。")
-    return list(raw)
+    return geo.to_xyz(raw)
 
 
 def location(s, key):
@@ -137,9 +133,10 @@ def walk(s, op, out):
     else:
         cost = abs(feet) * (1 + int("倒地" in rules_conditions.all_names(c)))
         checks.require(cost <= rules_effects.speed(c), "本回合移动距离不足。")
-        s["scene_positions"][place][key] = p + feet
+        end=geo.shift(p,feet)
+        s["scene_positions"][place][key] = end
         initiative.clock(s, .1)
-        out.append(f"{c['name']}从 {p:g} 尺处走到 {p+feet:g} 尺处。")
+        out.append(f"{c['name']}从 {p} 尺处走到 {end} 尺处。")
     service(s)
 
 

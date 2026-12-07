@@ -41,9 +41,9 @@ def npc_step(ctx, ck, recent=()):
             if ck.get("plan",{}).get("road_scene"):ctx["road_scene"]=True
             turned=rules_conditions.origins(checks.actor(state,key),"驱散")
             if turned and not surprised:
-                direction=1 if c["positions"][key]>=c["positions"].get(turned[0]["caster_id"],0) else -1
+                source=turned[0]["caster_id"]
                 speed=rules_effects.speed(checks.actor(state,key))
-                ops=[{"op":"use","actor":key,"name":"疾走"},{"op":"move","actor":key,"feet":direction*(c["budgets"][key]["feet"]+speed)}] if speed and attempt==0 else [{"op":"use","actor":key,"name":"回避"}]
+                ops=[{"op":"use","actor":key,"name":"疾走"},{"op":"move","actor":key,"away_from":source,"feet":c["budgets"][key]["feet"]+speed}] if speed and attempt==0 else [{"op":"use","actor":key,"name":"回避"}]
             else:
                 ops = npc_turns.npc_actions(ctx,state,key,feedback) if attempt<2 and (not surprised or may_rage) else []
             if state.get("hiding"):ops=rules_hiding.npc_actions(state,key,ops)

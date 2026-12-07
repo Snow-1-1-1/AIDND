@@ -206,7 +206,7 @@ def apply_hit(s,op,roll,face,critical_at,dmg_type,magical,out):
     if passed:return
     if name==PUSH:
         pos=s["combat"]["positions"]
-        rules_conditions.move(s,b,{"feet":(1 if pos[b]>pos[a] else -1)*op.get("push_feet",15)},out,forced=True)
+        rules_conditions.move(s,b,{"away_from":a,"feet":op.get("push_feet",15)},out,forced=True)
     elif name==TRIP:
         rules_conditions.apply_condition(s,b,"倒地",{"origin":a,"source":name},out)
         if "倒地" in rules_conditions.all_names(unit):out.append(f"{unit['name']}被击倒在地。")

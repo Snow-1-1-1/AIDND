@@ -1,4 +1,5 @@
 """PHB 34, dragonborn ancestry and directional breath on the recorded battlefield."""
+from engine import scene_coordinates as geo
 from engine import checks
 from engine import initiative
 from engine import rules_beasts
@@ -71,12 +72,12 @@ def profile(card):
 
 def contains(origin,aim,point,spec):
     """Project grid centre onto the chosen ray; cone width equals axial distance."""
-    dx,dy=aim[0]-origin[0],aim[1]-origin[1]
-    length=math.hypot(dx,dy)
+    vector=geo.delta(origin,aim)
+    length=math.hypot(*vector)
     if not length:raise ValueError("瞄准点与吐息者重合，请明确一个方向。")
-    x,y=point[0]-origin[0],point[1]-origin[1]
-    depth=(x*dx+y*dy)/length
-    side=abs(x*dy-y*dx)/length
+    offset=geo.delta(origin,point)
+    depth=geo.dot(offset,vector)/length
+    side=math.sqrt(max(0,geo.dot(offset,offset)-depth*depth))
     return 0<depth<=spec["length"]+1e-9 and side<=(2.5 if spec["shape"]=="线状" else depth/2)+1e-9
 
 
@@ -157,7 +158,7 @@ def targets(state,key,op,request,context,spec):
         x=rules_sleep.position(state,t)
         checks.require(x is not None,"现场位置尚未确定，请先确认生物与吐息方向的相对位置。")
         checks.require(side.get(t,0) is not None,"横向站位会影响吐息范围，请先确认偏离战线多少尺。")
-        xy[t]=(x,side.get(t,0))
+        xy[t]=geo.to_xyz(x) if isinstance(x,(tuple,list)) else [x,side.get(t,0),0]
     checks.require(key in xy,"吐息者不在当前现场。")
     origin=xy[key];focus=op.get("target")
     if "target" in op:
@@ -166,7 +167,7 @@ def targets(state,key,op,request,context,spec):
     else:
         d=op["direction"]
         checks.require(type(d) is int and d in (-1,1),"请选择战线正向或反向。")
-        aim=(origin[0]+d,origin[1])
+        aim=geo.shift(origin,d)
     found={t:cover_between(state,key,t,context) for t,p in xy.items() if (include and p==origin) or contains(origin,aim,p,spec)}
     found={t:cover for t,cover in found.items() if cover!="全身"}
     if focus:

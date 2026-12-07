@@ -1,4 +1,5 @@
 """PHB feat choices used by attacks, cover and voluntary movement."""
+from engine import scene_coordinates as geo
 from engine import characters
 from engine import checks
 from engine import initiative
@@ -169,7 +170,6 @@ def interrupt_move(state,key,start,end,out):
     """Resolve each preauthorized reaction at the boundary, before the mover passes it."""
     combat=state["combat"];positions=combat["positions"];moving=checks.actor(state,key);b=initiative.turn_budget(state,key)
     if start==end:return end
-    direction=1 if end>start else -1
     events=[]
     for owner,policy in combat.get("opportunity",{}).items():
         if owner not in positions or policy.get("target") not in (None,key):continue
@@ -180,14 +180,17 @@ def interrupt_move(state,key,start,end,out):
         if b.get("disengaged") and "哨兵" not in feats or owner in b.get("mobile_targets",[]):continue
         weapon=policy["weapon"];w=_weapon(c,weapon);reach=10 if "触及" in w.get("traits","") else 5
         if owner in state["party"] and weapon!="徒手" and weapon not in c.get("hands",{}).values():continue
-        p=positions[owner];entry=p-direction*reach;leave=p+direction*reach
-        if "长柄武器大师" in feats and w.get("base") in POLE_END|{"长矛"} and (entry-start)*direction>0 and (end-entry)*direction>=0:
-            edge=entry
-        elif (leave-start)*direction>=0 and (end-leave)*direction>0:
+        from engine.rules_exploration_magic import segment_sphere
+        crossing=segment_sphere(start,end,positions[owner],reach)
+        if crossing is None:continue
+        entry,leave=crossing
+        if entry>0 and "长柄武器大师" in feats and w.get("base") in POLE_END|{"长矛"}:
+            edge=geo.lerp(start,end,entry)
+        elif leave<1:
             if moving.get("moving_by") in {"fly","飞行"} and "飞掠" in moving.get("traits",[]):continue
-            edge=leave
+            edge=geo.lerp(start,end,leave)
         else:continue
-        events.append((abs(edge-start),owner,edge))
+        events.append((geo.distance(edge,start),owner,edge))
     for _,owner,edge in sorted(events):
         trial=copy.deepcopy(state);trial["combat"]["positions"][key]=edge
         policy=trial["combat"]["opportunity"][owner]

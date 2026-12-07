@@ -1,4 +1,5 @@
 """PHB feat interactions for consumables, temporary HP, shields and mounts."""
+from engine import scene_coordinates as geo
 from engine import characters
 from engine import checks
 from engine import rules_conditions
@@ -65,11 +66,16 @@ def mount(state,key,op,out,sources):
         checks.require(animal and combat.get("active") and combat["order"][combat["index"]]==key,"只能由骑手在自己的回合指挥所骑的坐骑")
         orders=op.get("orders");checks.require(isinstance(orders,list) and 1<=len(orders)<=8,"需要1至8个移动或受控坐骑动作")
         plan=[];used=False;feet=rules_effects.speed(animal)
+        current=combat["positions"][c["mounted_on"]]
         for order in orders:
             checks.require(isinstance(order,dict),"坐骑指令须为动作")
             if order.get("op")=="move":
-                step=checks.integer(order.get("feet"),-10000,10000,"位移尺数")
-                checks.require(abs(step)<=feet,"坐骑的剩余移动不足");feet-=abs(step);plan.append({"op":"move","feet":step})
+                end=geo.destination(current,order,combat["positions"])
+                step=geo.distance(current,end)
+                checks.require(step<=feet,"坐骑的剩余移动不足")
+                feet-=step
+                current=end
+                plan.append({k:v for k,v in order.items() if k in ("op","feet","to","dx","dy","dz","toward","away_from")})
             else:
                 name=order.get("name")
                 name={"疾行":"疾走","撤退":"撤离","回避":"闪避"}.get(name,name) if isinstance(name,str) else None
@@ -161,7 +167,7 @@ def inspire(state,key,op,out):
     for target in ids:
         v=checks.actor(state,target)
         checks.require(target in state["party"] or v.get("allied_mount"),"鼓舞对象须为实际友方")
-        checks.require(checks.integer(distances.get(target,attacks.distance(state,key,target)),0,10000,"相距尺数")<=30,"鼓舞对象须在30尺内")
+        checks.require((checks.integer(distances[target],0,10000,"相距尺数") if target in distances else attacks.distance(state,key,target))<=30,"鼓舞对象须在30尺内")
         spoken=set(c.get("languages",[]))&set(v.get("languages",[]))
         checks.require((target==key or bool(spoken)) and (not op.get("language") or op["language"] in spoken),"目标须能理解演说所用语言")
         senses=rules_effects.effect_names(v)
@@ -222,7 +228,7 @@ def shove(state,key,op,out):
     if success and result=="prone":rules_conditions.apply_condition(state,target,"倒地",{"actor":key},out)
     if success and result=="push":
         p=state["combat"]["positions"]
-        rules_conditions.move(state,target,{"feet":feet if p[target]>=p[key] else -feet},out,forced=True)
+        rules_conditions.move(state,target,{"away_from":key,"feet":feet} if attacks.distance(state,key,target) else {"feet":feet},out,forced=True)
 
 
 def feature(state,key,op,out):

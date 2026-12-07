@@ -1,4 +1,5 @@
 """Object, creature and sound images from PHB 258, 260 and 276."""
+from engine import scene_coordinates as geo
 from engine import checks
 from engine import rules_build
 from books import catalog as rules_catalog
@@ -83,7 +84,7 @@ def visible(s,key,point,observed):
     conditions=rules_conditions.all_names(c)
     true=truesight(c)
     return (observed is not False and not ({"目盲","昏迷","石化"}&conditions)
-            and (true>0 and abs(at(s,key)-point)<=true or not rules_exploration_magic.dark_line(s,key,point=point)))
+            and (true>0 and geo.distance(at(s,key),point)<=true or not rules_exploration_magic.dark_line(s,key,point=point)))
 
 
 def present(s,row):
@@ -157,8 +158,8 @@ def cast(s,op,out,key,spell,rank,dc):
     c=checks.actor(s,key);spec=op.get("illusion")
     ok(not any(op.get(k) for k in ("target","targets","harmful","damage","condition","object","light","healing","item_grant")),
        "幻象作用于场景中的位置；任何真实生物、道具和状态变化应有独立来源。")
-    fields=image_spec(c,spell,spec);here=at(s,key);point=here+number(spec.get("point"),"illusion.point（幻象距施法者的位置）")
-    ok(abs(point-here)<=RANGE[spell],"幻象的位置超出施法距离。")
+    fields=image_spec(c,spell,spec);here=at(s,key);point=geo.shift(here,number(spec.get("point"),"illusion.point（幻象距施法者的位置）"))
+    ok(geo.distance(point,here)<=RANGE[spell],"幻象的位置超出施法距离。")
     ok(spec.get("clear_path",True) is True,"指定位置与施法者之间有全身掩护，须选择路径畅通的源点。")
     if spell!=MINOR:
         ok((spec.get("visible") is True or point==here) and visible(s,key,point,spec.get("visible")),"施法时必须能看见指定的影像位置。")
@@ -170,7 +171,7 @@ def cast(s,op,out,key,spell,rank,dc):
     image={**fields,"id":ident,"spell":spell,"rank":rank,"source":REF[spell],"caster":key,"caster_uid":c["id"],
            "place":s.get("scene_location",""),"point":point,"concentrating":concentrated(spell,rank),"until":until,"dc":dc,"recognized":[c["id"]]}
     s.setdefault("images",{})[ident]=image
-    out.append(f"{spell}在 {point:g} 尺处呈现「{image['name']}」（{ident}）。"+("持续至解除，无需专注。" if until is None else ""))
+    out.append(f"{spell}在 {point} 尺处呈现「{image['name']}」（{ident}）。"+("持续至解除，无需专注。" if until is None else ""))
 
 
 def lookup(s,ident):
@@ -206,7 +207,7 @@ def truesight(c):
 
 def sense(s,key,row,op):
     c=checks.actor(s,key);conditions=rules_conditions.all_names(c)
-    near=abs(at(s,key)-row["point"])<=5
+    near=geo.distance(at(s,key),row["point"])<=5
     sees=row["form"]!="sound" and (op.get("visible") is True or near) and visible(s,key,row["point"],op.get("visible"))
     hears=bool(row["senses"].get("sound")) and not ({"耳聋","昏迷","石化"}&conditions) and (op.get("audible") is True or near and op.get("audible") is not False)
     if hears:
@@ -225,7 +226,7 @@ def guard(ops):
 def interact(s,op,out):
     key=op.get("actor","hero");c=checks.actor(s,key);row=lookup(s,op.get("illusion_id"));mode=op.get("mode")
     ok(row["place"]==s.get("scene_location",""),"幻象位于另一地点。")
-    here=at(s,key);distance=abs(row["point"]-here)
+    here=at(s,key);distance=geo.distance(row["point"],here)
     impediments={"昏迷","石化"} if mode=="observe" else rules_conditions.INCAPACITATED
     ok(c["status"]=="alive" and not rules_conditions.all_names(c)&impediments,"角色此刻无法主动与幻象互动。")
     owner=(c["id"]==row["caster_uid"])
@@ -239,7 +240,7 @@ def interact(s,op,out):
     if mode=="move":
         ok(owner and row["spell"] in {SILENT,MAJOR},"该角色不能移动这个幻象。")
         dest=number(op.get("point"),"移动终点")
-        ok(abs(dest-here)<=RANGE[row["spell"]],"幻象移动终点超出施法距离。")
+        ok(geo.distance(dest,here)<=RANGE[row["spell"]],"幻象移动终点超出施法距离。")
         if row["spell"]==MAJOR:ok(distance<=RANGE[MAJOR],"施法者须在高等幻影的施法距离内才可移动它。")
         use_action();row["point"]=dest;out.append(f"「{row['name']}」的影像移至 {dest:g} 尺处。");spent_time();return
     if mode=="voice":
@@ -283,7 +284,7 @@ def interact(s,op,out):
 
 def dispel(s,op,out,key,rank,ability):
     row=lookup(s,op.get("illusion_id"));ok(not op.get("target") and not op.get("targets"),"解除魔法须选一个具体的魔法效应。")
-    ok(row["place"]==s.get("scene_location","") and abs(at(s,key)-row["point"])<=120,"需要施法距离内的实际幻象。")
+    ok(row["place"]==s.get("scene_location","") and geo.distance(at(s,key),row["point"])<=120,"需要施法距离内的实际幻象。")
     if rank<row["rank"]:
         from engine.knowledge_domain import check_bonus
         c=checks.actor(s,key);bonus=checks.mod(c,ability)+check_bonus(c,ability,None,None,False)

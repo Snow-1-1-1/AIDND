@@ -1,4 +1,5 @@
 """Spatial effects which temporarily remove or relocate creatures."""
+from engine import scene_coordinates as geo
 from engine import attacks
 from engine import checks
 from engine import damage
@@ -37,7 +38,7 @@ def cast(state,key,spell,op,rank,dc,out):
             checks.require(rules_feat_support.size(checks.actor(state,t))<=rules_feat_support.size(checks.actor(state,key)),"同行者体型不能大于施法者")
             p=rules_divination.where(state,t)
             checks.require(p is not None and rules_exploration_magic.separation(here,p)<=5,"乘客须在5尺内")
-        if dest in [p for t,p in pos.items() if t not in [key,*riders]]:
+        if any(geo.distance(p,dest)==0 for t,p in pos.items() if t not in [key,*riders]):
             for t in [key,*riders]:damage.harm(state,t,attacks.damage_roll(state,"4d6",out,spell),out,key,damage_type="力场")
             out.append("落点被占据，传送失败。");return
         for t in [key,*riders]:pos[t]=dest
@@ -73,10 +74,5 @@ def restore(state,key,removed):
         c=checks.actor(state,key);c.pop("banished",None);c.pop("in_maze",None)
         pos=positions(state) if fx["place"]==state.get("scene_location","") else state.setdefault("scene_positions",{}).setdefault(fx["place"],{})
         point=fx["return_point"]
-        if point in pos.values():
-            if isinstance(point,list):
-                x,y,z=point
-                while [x,y,z] in pos.values():x+=5
-                point=[x,y,z]
-            else:point=rules_statblocks.nearest(point,[p for p in pos.values() if isinstance(p,(int,float))])
+        point=rules_statblocks.nearest(point,pos.values())
         pos[key]=point

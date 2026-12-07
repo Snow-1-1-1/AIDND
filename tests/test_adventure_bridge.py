@@ -72,6 +72,7 @@ class BridgeTests(unittest.TestCase):
         self.assertFalse(b.site(self.s)["warned"])
         self.act("我独自悄悄走到木桥下。")
         self.assertTrue(self.s["combat"]["active"]);self.assertEqual(self.w["location"],b.FORK)
+        self.assertEqual(self.s["combat"]["positions"][b.GUARD][2],20)
         self.assertFalse(b.site(self.s)["warned"])
         self.s["enemies"][b.GUARD]["conditions"].append("昏迷")
         self.assertEqual(b.tactics(self.s,b.GUARD),[])

@@ -1,3 +1,4 @@
+from engine import scene_coordinates as geo
 from engine import barbarian_instinct
 from engine import rules_divination as divination
 from engine import rules_effects as effects
@@ -67,12 +68,12 @@ def blade_wall_terrain(state,key,start,end):
 
 
 def blade_wall_entry(wall,start,end):
-    cuts=blade_wall_cuts(wall,start,end)
+    cuts=blade_wall_parameters(wall,start,end)
     inside=in_blade_wall(wall,start)
     for left,right in zip(cuts,cuts[1:]):
         for x in ((left+right)/2,right):
-            now=in_blade_wall(wall,x)
-            if now and not inside:return right if x==right else left
+            now=in_blade_wall(wall,geo.lerp(start,end,x))
+            if now and not inside:return geo.lerp(start,end,right if x==right else left)
             inside=now
     return None
 

@@ -29,12 +29,9 @@ class ExplorationMagic(unittest.TestCase):
         positions={"hero":[-5,0,0],"g":[10,0,8]}
         self.s["scene_positions"]={"钟楼":positions}
         start={"op":"start_combat","actors":["hero","g"]}
-        with self.assertRaisesRegex(ValueError,"偏离当前战线"):
-            self.ops(start)
-        self.assertEqual(self.s["scene_positions"]["钟楼"]["g"],[10,0,8])
-        positions["g"]=[10,0,0]
         self.ops(start)
-        self.assertEqual(r.distance(self.s,"hero","g"),15)
+        self.assertEqual(self.s["combat"]["positions"]["g"],[10,0,8])
+        self.assertEqual(r.distance(self.s,"hero","g"),17)
 
     def test_distance_uses_current_field_and_three_dimensional_scene(self):
         self.s["scene_positions"]={"钟楼":{"hero":[0,0,6],"g":[3,4,18]}}

@@ -1,5 +1,6 @@
 from books.monster_text import (NUM, STEMS, stem, weapon, combo, STATS, DAMAGE, save_profile)
 """Read attack vocabulary and saving-throw profiles from a monster's printed actions."""
+from engine import scene_coordinates as geo
 from engine import attacks
 from engine import checks
 from engine import damage as damage_module
@@ -42,22 +43,23 @@ def resolve_save_action(state,key,name,body,op,out,*,reach=None):
     checks.require(target in pos,"请指明范围方向或目标")
     text=spec["text"];zone=spec["zone"];point=op.get("point",pos[target])
     if "半径" in text and "球心" in text or "开启一道" in text:
-        checks.require(abs(point-origin)<=spec["reach"],"中心点超出射程")
+        checks.require(geo.distance(point,origin)<=spec["reach"],"中心点超出射程")
         center=point
     else:center=origin
     if zone=="chosen":
         targets=op.get("targets",[target])
         limit=2 if "两个" in text else len(pos) if "选择的生物" in text else 1
         checks.require(isinstance(targets,list) and 0<len(targets)<=limit and len(set(targets))==len(targets),"目标数不符")
-        checks.require(all(t in pos and t!=key and abs(pos[t]-origin)<=spec["reach"] for t in targets),"目标超出射程")
+        checks.require(all(t in pos and t!=key and geo.distance(pos[t],origin)<=spec["reach"] for t in targets),"目标超出射程")
     else:
-        direction=1 if pos[target]>=origin else -1
-        targets=[t for t,p in pos.items() if (t!=key or center!=origin) and abs(p-center)<=spec["radius"]
-                 and (zone!="cone" or (p-origin)*direction>=0)]
+        direction=geo.delta(origin,pos[target])
+        targets=[t for t,p in pos.items() if (t!=key or center!=origin) and geo.distance(p,center)<=spec["radius"]
+                 and (zone!="cone" or geo.dot(geo.delta(origin,p),direction)>=0)]
         checks.require(target in targets,"目标不在模板内")
     if "传送至" in text:
-        dest=checks.integer(op.get("destination"),origin-spec["reach"],origin+spec["reach"],"传送落点")
-        checks.require(dest not in pos.values(),"落点已被占据")
+        dest=geo.normalize(op.get("destination"))
+        checks.require(geo.distance(origin,dest)<=spec["reach"],"传送落点超出射程")
+        checks.require(all(geo.distance(dest,p)>0 for p in pos.values()),"落点已被占据")
         pos[key]=dest
     rolls=[] if "回合开始时受到" in text else [(attacks.damage_roll(state,d,out,name),kind) for d,kind in spec["damage"]]
     for t in targets:
@@ -79,14 +81,14 @@ def resolve_save_action(state,key,name,body,op,out,*,reach=None):
         if passed:continue
         if "专注状态将被打破" in text:rules_effects.stop_concentration(state,t,out)
         if "被拉至" in text:
-            pos[t]=nearest(center,{p for k,p in pos.items() if k!=t})
+            pos[t]=nearest(center,[p for k,p in pos.items() if k!=t])
         if "解离" in text and c["hp"]==0:
             c.update(status="dead",disintegrated=True,died_at=state["minutes"])
         if "移动" in text and ("念力" in text or "心灵遥控" in name or "念力" in name):
             move=re.search(r"移动(?:至多|最多)?(\d+)尺",text)
             if move:
                 feet=checks.integer(op.get("feet",0),-int(move[1]),int(move[1]),"射线位移尺数")
-                pos[t]+=feet
+                rules_conditions.move(state,t,{"feet":feet},out,forced=True)
                 size=len(c.get("effects",[]))
                 rules_conditions.apply_condition(state,t,"束缚",{"origin":key,"source":name,"minutes":1},out)
                 if len(c["effects"])>size:c["effects"][-1].update(turn_limit=[key,"start"],end_if_owner_incapacitated=True)
@@ -127,9 +129,11 @@ def resolve_save_action(state,key,name,body,op,out,*,reach=None):
     return True
 
 def nearest(point,occupied):
+    occupied={tuple(geo.to_xyz(p)) for p in occupied}
     for n in range(len(occupied)+1):
-        for p in (point+5*n,point-5*n):
-            if p not in occupied:return p
+        for dx in (5*n,-5*n):
+            p=geo.shift(point,dx)
+            if tuple(geo.to_xyz(p)) not in occupied:return p
 
 def swallow(state,owner,target,body,out):
     from engine import rules_feat_support
@@ -176,8 +180,8 @@ def suppressed_point(state,point,subject=None):
         if key in positions and any(f.get("source")=="反魔法力场" and space.separation(point,positions[key])<=f.get("aura_radius",10) for f in card.get("effects",[])):return True
         cone=card.get("antimagic_cone",{})
         if not cone or key not in positions or card["status"]!="alive":continue
-        xyz=space.coords(point)
-        delta=(xyz[0]-positions[key])*cone["direction"]
+        xyz=geo.delta(positions[key],point)
+        delta=xyz[0]*cone["direction"]
         if key!=subject and 0<=delta<=cone["reach"] and (xyz[1]**2+xyz[2]**2)**0.5<=delta/2:return True
     return False
 
@@ -273,11 +277,11 @@ def legendary_end(state,previous,out,choices):
                 checks.d20(state,out,c["name"]+"传奇察觉",checks.mod(c,"wis"),None,actor_key=key,ability="wis",context={"skill":"察觉"})
             elif "移动" in body:
                 feet=checks.integer(choice.get("feet",0),-rules_effects.speed(c),rules_effects.speed(c),"传奇移动")
-                combat["positions"][key]+=feet
+                combat["positions"][key]=geo.shift(combat["positions"][key],feet)
             else:continue
             if "飞行速度一半" in body and choice.get("feet"):
                 limit=c.get("flight_speed",0)//2
-                combat["positions"][key]+=checks.integer(choice["feet"],-limit,limit,"飞行尺数")
+                combat["positions"][key]=geo.shift(combat["positions"][key],checks.integer(choice["feet"],-limit,limit,"飞行尺数"))
             c["legendary_remaining"]=budget-entry["cost"]
             out.append(f"{c['name']}使用传奇动作{name}，剩余{c['legendary_remaining']}次。");break
 

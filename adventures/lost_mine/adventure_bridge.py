@@ -1,4 +1,5 @@
 """Cragmaw Hideout, the stream below the overpass (areas 4, 5 and the dams in 7)."""
+from engine import scene_coordinates as geo
 from engine import attacks
 from engine import barbarian_instinct
 from engine import checks
@@ -269,8 +270,8 @@ def _noticed(s,party,under,out):
     known=bool(e["spotted"].get(s["party"]["hero"]["id"]))
     if not known:s["enemies"][GUARD]["name"]="未辨明的动静"
     rolls=[]
-    height=5 if s["scene_location"]==TOP else 20
-    initiative_module.start_combat(s,{"actors":[*party,GUARD],"positions":{k:height if k==GUARD else 0 for k in [*party,GUARD]}},rolls)
+    atop=s["scene_location"]==TOP
+    initiative_module.start_combat(s,{"actors":[*party,GUARD],"positions":{**{k:[0,0,20 if atop else 0] for k in party},GUARD:[5 if atop else 0,0,20]},"landmarks":[{"name":"石桥高台","coords":[0,0,20]}]},rolls)
     s["combat"]["cragmaw_bridge"]=True
     out.extend(v for v in rolls if not ("预备" in v or "未辨明的动静" in v))
     return ("桥面上有个身影向东一闪。" if known and not under else "上面有个身影注意到了你。" if known else
@@ -322,7 +323,7 @@ def _withdraw(s,here,dest,party,out):
         pos=c["positions"]["hero"]
         try:out.extend(transactions.apply(s,[{"op":"move","actor":"hero","feet":-20}]))
         except ValueError as exc:return here,str(exc)
-        if s["combat"]["positions"]["hero"]>pos-20:return here,"你还没走回上一个转折。"
+        if geo.to_xyz(s["combat"]["positions"]["hero"])[0]>geo.to_xyz(pos)[0]-20:return here,"你还没走回上一个转折。"
     _move(s,here,dest,party)
     if c.get("active") and dest==HALL and not any(
             s["party"][k].get("travel_location") in {UNDER,TOP,FORK} for k in c["actors"] if k in s["party"]):

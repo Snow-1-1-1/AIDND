@@ -1,3 +1,4 @@
+from engine import scene_coordinates as geo
 from engine import protocols
 from engine import attacks
 from engine import rules_alarm
@@ -348,7 +349,7 @@ def targeted_cantrip(text,state):
     if "hero" not in positions or target not in positions:return None
     if m["range"]:
         from engine.trade import _number
-        if _number(m["range"])!=abs(positions["hero"]-positions[target]):return None
+        if _number(m["range"])!=geo.distance(positions["hero"],positions[target]):return None
     return m["spell"],target
 
 

@@ -1,3 +1,4 @@
+from engine import scene_coordinates as geo
 from engine import ability_generation
 from engine import attacks
 from engine import barbarian_instinct
@@ -312,6 +313,40 @@ def turn_preview(ck,request):
 
 
 def public_combat(state):
+    return tactical_view(state)
+
+
+def public_zones(state):
+    zones=[]
+    here=state.get("scene_location","")
+    def add(row,name,point,shape,radius,**dimensions):
+        if point is None or row.get("place",here)!=here or row.get("hidden") or row.get("public") is False:return
+        if row.get("until",float("inf"))<=state.get("minutes",0):return
+        # Unconfirmed enemy effects must not locate their caster by proxy.
+        owner=row.get("owner",row.get("caster"))
+        if owner not in state["party"] and not row.get("public"):return
+        zones.append(dict(name=name,coords=geo.to_xyz(point),shape=shape,radius=radius,**dimensions))
+    for w in state.get("web_areas",[]):
+        height=5 if w["anchor"] in {"floor","ceiling"} else 20
+        width=5 if w["anchor"]=="wall" else 20
+        add(w,"蛛网术",[w["point"]+10*w["direction"],w.get("y",0)+width/2,w.get("z",0)],"box",10,height=height,width=width,length=20)
+    for w in state.get("silence_areas",[]):
+        add(w,"沉默术",w["point"],"sphere",20)
+    for w in state.get("spell_areas",{}).values():
+        add(w,w["spell"],w["point"],"sphere",w["radius"])
+    for key,card in state["party"].items():
+        w=card.get("blade_barrier")
+        if w and card.get("concentration")=="剑刃护壁":
+            add({**w,"owner":key},"剑刃护壁",w["point"],"wall" if w.get("end") else "ring",w.get("diameter",0)/2,height=w["height"],end=w.get("end"))
+    for w in state.get("light_sources",[]):
+        if not rules_exploration_magic.obscured(state,w):
+            loc,point=rules_exploration_magic.anchor_position(state,w,here)
+            radius=rules_exploration_magic.LIGHT.get(w["name"],(0,0,None))[1]
+            add({**w,"place":loc},w["name"],point,"light",radius)
+    return zones
+
+
+def tactical_view(state):
     combat = state.get("combat") or {}
     if not combat.get("active"):
         return {}
@@ -342,7 +377,7 @@ def public_combat(state):
             if (rules_hiding.hidden_from(state,key,"hero") or
                     not rules_conditions.sees_unit(state,"hero",key,distance)):
                 if rules_hiding.hears_position(state,"hero",key):
-                    sounds.add(point)
+                    sounds.add(tuple(geo.to_xyz(point)))
                 continue
         hp=card["hp"]
         maximum=card["max_hp"]
@@ -358,15 +393,16 @@ def public_combat(state):
             row.update(hp=hp,max_hp=maximum,temp_hp=card.get("temp_hp",0))
             if "飞行术" in rules_conditions.all_names(card):row["conditions"].append("飞行术")
             if card.get("dragon_wings"):row["conditions"].append("龙翼展开")
-        if isinstance(point,(list,tuple)):
-            xyz=rules_exploration_magic.coords(point)
-            row.update(position=xyz[0],height=xyz[2])
+        if point is not None:
+            xyz=geo.to_xyz(point)
+            row.update(coords=xyz,position=xyz[0],height=xyz[2])
         rows.append(row)
         if key==current:active=slot
     # Only count the hero's own initiative rolls to identify successive encounters.
     prefix=party.get("hero",{}).get("name","")+" 先攻："
     encounter=sum(r.get("text","").startswith(prefix) for r in state.get("rolls",[]))
-    view={"round":combat["round"],"encounter":encounter,"units":rows,"sounds":sorted(sounds),
+    view={"round":combat["round"],"encounter":encounter,"units":rows,"sounds":[list(p) for p in sorted(sounds)],
+          "zones":public_zones(state),"landmarks":[{"name":m["name"],"coords":geo.to_xyz(m["coords"])} for m in combat.get("landmarks",[]) if not m.get("hidden")],
           "active_slot":active,"active":current if current in party else
           "mount" if state["enemies"].get(current,{}).get("allied_mount") else "opponent" if active else None}
     if current in party:

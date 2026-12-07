@@ -138,8 +138,8 @@ def _creature(state,op,key,amount,out):
         damage_module.harm(state,target,damage,out,key,critical,damage_type="力场",attack_hit=True)
         feet=5*amount
         if active:
-            direction=(1 if point>pos else -1) if distance else direction
-            rules_conditions.move(state,target,{"feet":direction*feet},out,forced=True)
+            push={"away_from":key,"feet":feet} if distance else {"feet":direction*feet}
+            rules_conditions.move(state,target,push,out,forced=True)
             state.setdefault("scene_positions",{}).setdefault(scene,{}).update(places)
         elif type(point) in (int,float) and type(pos) in (int,float):
             sign=(1 if point>pos else -1) if distance else direction

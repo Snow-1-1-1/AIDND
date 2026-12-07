@@ -1,4 +1,5 @@
 """Play the first road encounter from the locally supplied adventure."""
+from engine import scene_coordinates as geo
 from engine import checks
 from engine import initiative
 from engine import rules_conditions
@@ -638,8 +639,11 @@ def _approach(state,out):
     surprised=[k for k in roster if not _spot(state,k,record(state),True)]
     for k in foes:state["enemies"][k].pop("concealed",None)
     record(state)["active_ambush"]=False
-    out.extend(transactions.apply(state,[{"op":"start_combat","actors":[*roster,*foes],"surprised":surprised,
-                       "positions":{**dict.fromkeys(roster,0),**{k:5 if k in IDS[:2] else 30 for k in foes}}}]))
+    flanks=dict(zip(IDS,([5,5,0],[5,-5,0],[25,15,0],[25,-15,0])))
+    landmarks=[{"name":name,"coords":point} for name,point in (("死马",[5,0,0]),("路北灌木",[25,15,0]),("路南树丛",[25,-15,0]))]
+    if record(state).get("wagon"):landmarks.append({"name":"货车","coords":[0,0,0]})
+    out.extend(transactions.apply(state,[{"op":"start_combat","landmarks":landmarks,"actors":[*roster,*foes],"surprised":surprised,
+                       "positions":{**{k:[0,0,0] for k in roster},**{k:flanks[k] for k in foes}}}]))
     return "你走向倒下的马匹。两侧灌木突然摇动，有身影冲上路面，后面还有弓手。"
 
 
@@ -738,11 +742,15 @@ def opening_tactics(state,key,ctx):
     targets=[k for k in combat["actors"] if k in state["party"] and state["party"][k]["status"]=="alive"]
     if not targets:return []
     positions=combat["positions"]
-    target=min(targets,key=lambda k:abs(positions[k]-positions[key]))
-    distance=abs(positions[key]-positions[target])
+    target=min(targets,key=lambda k:geo.distance(positions[k],positions[key]))
+    distance=geo.distance(positions[key],positions[target])
     melee=key in IDS[:2]
-    if melee and distance>5 or not melee and not 5<distance<=80:return None
-    return [{"op":"attack","actor":key,"target":target,"weapon":"弯刀" if melee else "短弓",
+    approach=[]
+    if melee and distance>5:
+        if distance>10:return None
+        approach=[{"op":"move","actor":key,"toward":target,"feet":5}]
+    if not melee and not 5<distance<=80:return None
+    return approach+[{"op":"attack","actor":key,"target":target,"weapon":"弯刀" if melee else "短弓",
              **({"nonlethal":True} if melee and len(targets)==1 else {})}]
 
 

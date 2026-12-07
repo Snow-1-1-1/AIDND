@@ -1,4 +1,5 @@
 """PHB 175, 192. One creature assists another with a particular task or attack."""
+from engine import scene_coordinates as geo
 from engine import checks as checks_module
 from engine import initiative
 from engine import rules_beasts
@@ -155,7 +156,7 @@ def register(state,op,out,context=None):
         checks_module.require(battle,"攻击协助使用实际先攻、站位和回合。")
         foe=group._unit(state,target,place,active=False)
         p=state["combat"]["positions"]
-        checks_module.require(target not in (key,ally) and key in p and target in p and abs(p[key]-p[target])<=5,"协助者须在被干扰的另一生物五尺内。")
+        checks_module.require(target not in (key,ally) and key in p and target in p and geo.distance(p[key],p[target])<=5,"协助者须在被干扰的另一生物五尺内。")
         checks_module.require(foe["status"] not in {"dead","escaped"} and not rules_hiding.hidden_from(state,target,key),"需要能定位并实际干扰在场的生物。")
         method=checks_module.string(op.get("method"),"干扰目标的办法",160)
         row.update(target=target,target_id=foe.get("id",target),method=method)

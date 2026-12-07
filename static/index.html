@@ -51,6 +51,13 @@
         <div id="tactics" hidden>
           <details><summary>战斗态势 · 先攻与方位</summary>
             <div class="tactical-body"><ol aria-label="先攻顺位"></ol><p class="turn-budget"></p>
+              <div class="map-tools" aria-label="战棋工具">
+                <button type="button" data-map="view" aria-pressed="false">俯视方格</button>
+                <button type="button" data-map="in" aria-label="放大">＋</button>
+                <button type="button" data-map="out" aria-label="缩小">−</button>
+                <button type="button" data-map="reset">重置视角</button>
+                <label>范围尺 <select id="map-template"><option value="">关闭</option><option value="cone">15尺锥形</option><option value="sphere">20尺球形</option><option value="range">30尺射程</option></select></label>
+              </div>
               <div class="battle-map" tabindex="0" aria-label="战术尺图"></div>
             </div>
           </details>

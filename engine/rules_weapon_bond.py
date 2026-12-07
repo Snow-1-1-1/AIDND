@@ -1,4 +1,5 @@
 """PHB 75. Track one physical weapon across multiple knights, hands and locations."""
+from engine import scene_coordinates as geo
 from engine import characters
 from engine import checks
 from engine import initiative
@@ -76,7 +77,7 @@ def target(s,c,op):
     if op.get("ground"):
         here=place(s,c);point=rules_sleep.position(s,key)
         candidates=[g for g in s.get("ground_items",[]) if g["item"]==name and g["quantity"] and g["location"]==here and
-                    point is not None and g.get("position") is not None and abs(point-g["position"])<=5]
+                    point is not None and g.get("position") is not None and geo.distance(point,g["position"])<=5]
         if op.get("weapon_id"):candidates=[g for g in candidates if op["weapon_id"] in g.get("bond_ids",[])]
         checks.require(len(candidates)==1,"请指定一件确实在触及内的地面武器；同名可指定实物编号。")
         ground_row=candidates[0];ids=ground_row.get("bond_ids",[]);holder=None;quantity=ground_row["quantity"]
@@ -84,7 +85,7 @@ def target(s,c,op):
         other=op.get("holder",key);holder=checks.actor(s,other)
         if other!=key:
             a=rules_sleep.position(s,key);b=rules_sleep.position(s,other)
-            checks.require(a is not None and b is not None and abs(a-b)<=5,"仪式期间该武器必须实际在触及范围内。")
+            checks.require(a is not None and b is not None and geo.distance(a,b)<=5,"仪式期间该武器必须实际在触及范围内。")
         quantity=holder.get("inventory",{}).get(name,0);ground_row=None
         checks.require(quantity>0,"所指持有人没有这件武器。")
         ids=[i for i,w in inventory(s).items() if w["item"]==name and w.get("holder")==holder["id"]]
@@ -148,9 +149,9 @@ def contact(s,key,c,i):
     other=next((k for k,v in rules_effects.all_units(s).items() if v.get("id")==w.get("holder")),None)
     if other:
         there=rules_sleep.position(s,other)
-        return there is not None and abs(there-point)<=5
+        return there is not None and geo.distance(there,point)<=5
     g=ground(s,i)
-    return bool(g and g["location"]==place(s,c) and g.get("position") is not None and abs(g["position"]-point)<=5)
+    return bool(g and g["location"]==place(s,c) and g.get("position") is not None and geo.distance(g["position"],point)<=5)
 
 
 def settle(s,out):

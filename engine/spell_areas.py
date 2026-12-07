@@ -1,4 +1,5 @@
 """Turn events for spell areas on the shared tactical distance axis."""
+from engine import scene_coordinates as geo
 from engine import attacks, checks, damage, rules_conditions, rules_divination, rules_effects
 
 # radius, range, first save, first damage, damage type, half on success
@@ -18,7 +19,7 @@ CONTRACTS = {name: name+"用point指定战线中心；direction可取1或-1，�
 def inside(state, area):
     for key, card in rules_effects.all_units(state).items():
         point = rules_divination.where(state,key)
-        if card.get("status") not in {"dead","escaped"} and isinstance(point,int) and abs(point-area["point"])<=area["radius"]:
+        if card.get("status") not in {"dead","escaped"} and point is not None and geo.distance(point,area["point"])<=area["radius"]:
             yield key
 
 
@@ -39,10 +40,10 @@ def hit(state, area, targets, stat, expr, element, half, out, condition=None):
 
 def cast(state,op,out,key,spell,rank,dc):
     radius,reach,stat,expr,element,half=AREAS[spell]
-    point=checks.integer(op.get("point"),-10000,10000,"cast.point")
+    point=geo.normalize(op.get("point"))
     origin=rules_divination.where(state,key)
-    checks.require(isinstance(origin,int) and (reach is None or abs(point-origin)<=reach),"区域中心超出施法距离")
-    direction=op.get("direction",1 if point>=origin else -1)
+    checks.require(origin is not None and (reach is None or geo.distance(point,origin)<=reach),"区域中心超出施法距离")
+    direction=op.get("direction",1 if geo.to_xyz(point)[0]>=geo.to_xyz(origin)[0] else -1)
     checks.require(direction in (-1,1),"direction须为1或-1")
     area={"spell":spell,"point":point,"owner":key,"dc":dc,"radius":radius,"direction":direction,
           "round":1,"rank":rank,"lightning_targets":op.get("lightning_targets",[])}
@@ -73,7 +74,7 @@ def boundary(state,key,phase,out):
             continue
         area["round"]+=1
         turn=area["round"]
-        if name=="焚云术":area["point"]+=10*area["direction"]
+        if name=="焚云术":area["point"]=geo.shift(area["point"],10*area["direction"])
         if name=="复仇风暴":
             targets=list(inside(state,area))
             if turn==3:
@@ -85,8 +86,8 @@ def boundary(state,key,phase,out):
             old=list(inside(state,area))
             step=50*area["direction"]
             for t in old:
-                if t in state["combat"].get("positions",{}):state["combat"]["positions"][t]+=step
-            area["point"]+=step
+                if t in state["combat"].get("positions",{}):rules_conditions.move(state,t,{"feet":step},out,forced=True)
+            area["point"]=geo.shift(area["point"],step)
             hit(state,area,list(inside(state,area)),"str",f"{7-turn}d10","钝击",False,out)
 
 
@@ -94,7 +95,8 @@ def enter(state,key,start,finish,out):
     for area in list(state.get("spell_areas",{}).values()):
         radius=area["radius"]
         center=area["point"]
-        if abs(start-center)<=radius or min(start,finish)>center+radius or max(start,finish)<center-radius:continue
+        from engine.rules_exploration_magic import segment_sphere
+        if geo.distance(start,center)<=radius or segment_sphere(start,finish,center,radius) is None:continue
         name=area["spell"]
         if name not in {"焚云术","棘墙术"}:continue
         battle=state["combat"]

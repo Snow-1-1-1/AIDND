@@ -1,4 +1,5 @@
 """Touch spells, jumping distances and resolved movement on the local PHB's scale."""
+from engine import scene_coordinates as geo
 from engine import checks
 from engine import initiative
 from engine import rules_beasts
@@ -179,7 +180,7 @@ def cast(state,op,out,caster,spell,rank,delivery,shared=None):
         checks.require(target["status"] not in {"dead","escaped"} and rules_dragonborn.present(state,key,target),"请选择在场的生物。")
         if key!=delivery:
             where=rules_divination.where(state,key)
-            checks.require(delivery in positions and key in positions and point is not None and where is not None and abs(point-where)<=5,"需要能实际触及目标，请先确认位置并靠近。")
+            checks.require(delivery in positions and key in positions and point is not None and where is not None and geo.distance(point,where)<=5,"需要能实际触及目标，请先确认位置并靠近。")
             rules_d4.clear_path(state,op,delivery,key,point,where)
     if shared and op.get("share") is True and shared not in ids:ids=[*ids,shared]
     minutes=60 if spell==STRIDE else 1
@@ -226,11 +227,13 @@ def _move(state,key,feet,out):
     if state["combat"].get("active"):
         before=state["combat"]["positions"][key]
         rules_conditions.move(state,key,{"feet":feet,"mode":"walk"},out)
-        return state["combat"]["positions"][key]-before
+        return geo.delta(before,state["combat"]["positions"][key])[0]
     pos=state.setdefault("scene_positions",{}).setdefault(state.get("scene_location",""),{})
     before=pos.setdefault(key,0)
-    pos[key]=rules_web.walk(state,key,before,before+feet,out)
-    return pos[key]-before
+    x,y,z=geo.to_xyz(before)
+    reached=rules_web.walk(state,key,x,x+feet,out,y=y,z=z)
+    pos[key]=geo.shift(before,reached-x)
+    return reached-x
 
 
 def jump(state,op,out,sources,ctx):

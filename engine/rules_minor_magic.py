@@ -1,4 +1,5 @@
 """Druidcraft, Prestidigitation and Thaumaturgy. Consequences attach to actual scene objects."""
+from engine import scene_coordinates as geo
 from engine import checks
 from engine import rules_effects
 from engine import rules_exploration_magic
@@ -141,13 +142,13 @@ def observed(s,op,key,ctx):
             checks.require(obj["place"]==here,"这个物件在另一地点。");p=obj["point"]
         else:
             ground=[v for v in s.get("ground_items",[]) if v["item"]==name and v["location"]==here and v.get("quantity",0)>0 and v.get("position") is not None]
-            points={v["position"] for v in ground}
+            points={tuple(geo.to_xyz(v["position"])) for v in ground}
             for clue in evidence:
-                points.update(int(m[1]) for m in re.finditer(r"(?:战线|坐标|标尺)\s*(-?\d+)\s*尺",clue))
-                if re.search(r"(?:脚下|手边|面前|伸手可及)",clue):points.add(own)
-            if "point" in spec:points.intersection_update({checks.integer(spec["point"],-10000,10000,"目标位置")})
+                points.update((int(m[1]),0,0) for m in re.finditer(r"(?:战线|坐标|标尺)\s*(-?\d+)\s*尺",clue))
+                if re.search(r"(?:脚下|手边|面前|伸手可及)",clue):points.add(tuple(geo.to_xyz(own)))
+            if "point" in spec:points.intersection_update({tuple(geo.to_xyz(spec["point"]))})
             checks.require(len(points)==1,"先核实这件物品在现场的位置，才能确定是否在施法距离内。")
-            p=points.pop()
+            p=geo.pack_point(*points.pop())
             aliases=[v for v in objects.values() if not v.get("holder") and not v.get("minor_custody") and v["place"]==here and v["point"]==p and
                      (v["name"].endswith(name) or name.endswith(v["name"])) and any(v["name"] in clue for clue in evidence)]
             checks.require(len(aliases)<=1,"这个简称可能指同处的多件物品，请说明指哪件。")
@@ -307,8 +308,8 @@ def fire(s,obj,mode,key,out):
 
 def cast(s,op,out,key,spell):
     spec=op["utility"];mode=spec["mode"];here,origin=actor_point(s,key)
-    p=checks.integer(spec.get("point",origin),-10000,10000,"戏法作用点")
-    checks.require(abs(p-origin)<=(10 if spell==PREST else 30) and spec.get("clear_path",True) is True,
+    p=geo.normalize(spec.get("point",origin))
+    checks.require(geo.distance(p,origin)<=(10 if spell==PREST else 30) and spec.get("clear_path",True) is True,
               "戏法作用点超出距离，或施法者与目标之间有完全掩护。")
     checks.require(mode not in {"voice","eyes","forecast"} or p==origin,"本效果改变施法者本身或预报施法者所在地。")
     card=checks.actor(s,key);obj=s.get("light_objects",{}).get(spec.get("object_id"));name=obj["name"] if obj else ""

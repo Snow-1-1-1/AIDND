@@ -1,3 +1,4 @@
+from engine import scene_coordinates as geo
 from engine import encounter_difficulty
 from engine import campaign_hooks as adventure_hooks
 from engine import rules_barbarian_attack as barbarian_attacks
@@ -453,8 +454,9 @@ def monster_action(state,op,out):
         checks.require(reach,"条文未列传送距离")
         pos=state["combat"]["positions"]
         n=int(reach[1])
-        point=checks.integer(op.get("destination"),pos[key]-n,pos[key]+n,"destination")
-        checks.require(point not in pos.values() and not conditions.all_names(unit)&{"目盲"},"需要可见且未占据的落点")
+        point=geo.normalize(op.get("destination"))
+        checks.require(geo.distance(pos[key],point)<=n,"传送落点超出射程")
+        checks.require(all(geo.distance(point,p)>0 for p in pos.values()) and not conditions.all_names(unit)&{"目盲"},"需要可见且未占据的落点")
         initiative.spend(state,key,budget_kind)
         if charged:
             checks.require(name not in unit.get("spent_actions",()),"该动作尚未充能")

@@ -92,7 +92,7 @@ class RoadEncounterTests(unittest.TestCase):
         self.assertEqual(self.s["combat"]["surprised"],["hero"])
         self.assertEqual([r["total"] for r in self.s["rolls"] if r["text"]=="伏击者的一次集体隐匿检定"],[21])
         self.assertNotIn("隐匿",d["observations"])
-        self.assertEqual(sorted(self.s["combat"]["positions"][i] for i in road.IDS),[5,5,30,30])
+        self.assertEqual([self.s["combat"]["positions"][i] for i in road.IDS],[[5,5,0],[5,-5,0],[25,15,0],[25,-15,0]])
 
     def test_discovery_prevents_surprise_and_last_survivor_attempts_retreat(self):
         self.play(journey.DRIVE,"journey")

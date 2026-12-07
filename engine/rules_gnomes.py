@@ -1,4 +1,5 @@
 """PHB 37: rock gnome clockwork and simple forest gnome communication."""
+from engine import scene_coordinates as geo
 from engine import checks
 from engine import initiative
 from engine import rules_beasts
@@ -86,7 +87,7 @@ def local(s,k,op):
     matches=[]
     for d in candidates:
         holder,_,ground=locate(s,d)
-        if holder==k or ground and ground["location"]==here and abs(ground["position"]-pos)<=5:matches.append(d)
+        if holder==k or ground and ground["location"]==here and geo.distance(ground["position"],pos)<=5:matches.append(d)
     checks.require(len(matches)==1,"请选择手边的一个实际运转装置；同款有多个时请给出编号。")
     return matches[0]
 
@@ -113,7 +114,7 @@ def action(s,op,out,ctx):
     if mode=="collect":
         here,pos=rules_minor_magic.actor_point(s,k)
         piles=[g for g in s.get("ground_items",[]) if g.get("tinker_origin") and g["item"]==MATERIAL and g["quantity"]>0
-               and g["location"]==here and abs(pos-g["position"])<=5 and (not op.get("device") or op["device"]==g["tinker_origin"])]
+               and g["location"]==here and geo.distance(pos,g["position"])<=5 and (not op.get("device") or op["device"]==g["tinker_origin"])]
         checks.require(len(piles)==1,"请选择手边一份确实留在现场的发条材料；多份时请指明原装置编号。")
         piles[0]["quantity"]-=1;change_inventory(c,MATERIAL,1,"取回地面的发条材料 · PHB37")
         out.append("已捡回一份价值10金币的发条材料。");return
@@ -184,7 +185,7 @@ def action(s,op,out,ctx):
         subject=op.get("subject");checks.require(isinstance(subject,str) and 0<len(subject)<=60,"请指出实际要点燃的火把、蜡烛或小营火。")
         proxy={"spell":"德鲁伊伎俩","utility":{"mode":"ignite","subject":subject}}
         bound=rules_minor_magic.observed(s,proxy,k,ctx)["utility"];obj=s["light_objects"][bound["object_id"]]
-        pl,pt=rules_minor_magic.object_location(s,obj);checks.require(pl==here and pt is not None and abs(pt-pos)<=5,"打火机的小火焰必须能触及引火物。")
+        pl,pt=rules_minor_magic.object_location(s,obj);checks.require(pl==here and pt is not None and geo.distance(pt,pos)<=5,"打火机的小火焰必须能触及引火物。")
         initiative.spend(s,k,"action");rules_minor_magic.fire(s,obj,"ignite",k,out)
         out.append("打火机的微小火焰点着了"+subject+"。")
     else:raise ValueError("未知的修补匠装置动作。")

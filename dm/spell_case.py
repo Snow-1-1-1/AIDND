@@ -1,5 +1,6 @@
 from books.handbook import exact_clause
 """Resolve the open-ended effects of spells using their complete local rules."""
+from engine import scene_coordinates as geo
 from engine import casting
 from engine import rules_conditions
 from engine import rules_forms
@@ -98,7 +99,7 @@ def nearby_units(state,casts):
                      "体型":c.get("size",""),"生命值":c.get("hp"),"抗性":c.get("resistances",[]),
                      "免疫":list(c.get("immunities",[]))+(list(immune) if not form else [])}
         positions=state.get("combat",{}).get("positions",{}) if state.get("combat",{}).get("active") else state.get("scene_positions",{}).get(state.get("scene_location",""),{})
-        if origin in positions and key in positions:result[key]["距施法者尺"]=abs(positions[key]-positions[origin])
+        if origin in positions and key in positions:result[key]["距施法者尺"]=geo.distance(positions[key],positions[origin])
     return result
 
 

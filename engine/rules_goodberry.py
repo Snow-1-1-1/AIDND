@@ -1,4 +1,5 @@
 """Goodberry (PHB 246). The batch travels with the berry and keeps its original expiry."""
+from engine import scene_coordinates as geo
 from engine import checks
 from engine import rules_beasts
 from engine import rules_conditions
@@ -157,7 +158,7 @@ def operate(state,op,out):
         checks.require(p is not None,"需要已确认的交接位置。")
         if mode=="give":
             t=op.get("target");other=checks.actor(state,t);q=rules_sleep.position(state,t)
-            checks.require(t!=key and q is not None and abs(p-q)<=5,"须将神莓交给身边5尺内另一位已在场的生物。")
+            checks.require(t!=key and q is not None and geo.distance(p,q)<=5,"须将神莓交给身边5尺内另一位已在场的生物。")
             checks.require(other["status"]=="alive" and not rules_conditions.all_names(other)&rules_conditions.INCAPACITATED,"受赠者需要能接取神莓，可先放在其脚边。")
             pieces=take(c,n);put(other,pieces);set_count(other,ITEM,other.get("inventory",{}).get(ITEM,0)+n)
             note(other,pieces,1,c["name"]+"转赠",state["minutes"])

@@ -1,4 +1,5 @@
 """PHB pp. 24, 28, 174, 177, 183, 192 and 194–195. Observer-specific hiding."""
+from engine import scene_coordinates as geo
 from engine import checks
 from engine import initiative
 from books import catalog as rules_catalog
@@ -79,7 +80,7 @@ def _covering(s,h,screen,viewer,ground=None):
     if None in (a,b,v):
         old=(ground or {}).get("geometry",{}).get(_unit_id(s,viewer))
         return bool(old and old["points"]==[a,b,v])
-    return abs(a-b)<=5 and min(a,v)<b<max(a,v)
+    return geo.distance(a,b)<=5 and geo.distance(a,b)>0 and geo.distance(b,v)>0 and abs(geo.distance(a,v)-geo.distance(a,b)-geo.distance(b,v))<1e-7
 
 
 def _units(s,here):
@@ -96,7 +97,7 @@ def _race(c):
 
 def _senses(s,h,k,mode):
     c=checks.actor(s,k);condition=rules_conditions.all_names(c)
-    a,b=_point(s,h),_point(s,k);d=abs(a-b) if a is not None and b is not None else None
+    a,b=_point(s,h),_point(s,k);d=geo.distance(a,b) if a is not None and b is not None else None
     blindsight=rules_conditions.blindsight(c,condition)
     if blindsight and (d is None or d<=blindsight):return None
     if mode=="invisible" and d is not None and rules_conditions.sees_unit(s,k,h,d):return None
@@ -205,20 +206,21 @@ def hears_position(s,listener,target):
     if rules_conditions.all_names(card)&{"耳聋","昏迷","石化"}:return False
     if _where(s,listener)!=_where(s,target):return False
     a,b=_point(s,listener),_point(s,target)
-    return a is not None and b is not None and abs(a-b)<=10 and rules_silence.sound_reaches(s,target,listener)
+    return a is not None and b is not None and geo.distance(a,b)<=10 and rules_silence.sound_reaches(s,target,listener)
 
 
 def attack_distance(s,a,t,op):
     if not s.get("hiding") or not hidden_from(s,t,a) or hears_position(s,a,t):return attacks.distance(s,a,t)
     p=op.get("guess_point")
-    checks.require(type(p) is int and _point(s,a) is not None,"攻击者还没定位目标，请先搜索或明确猜测攻击哪一处战线位置（尺）。")
-    return abs(p-_point(s,a))
+    checks.require(isinstance(p,(int,list,tuple)) and _point(s,a) is not None,"攻击者还没定位目标，请先搜索或明确猜测攻击哪一处战线位置（尺）。")
+    return geo.distance(p,_point(s,a))
 
 
 def guessed_wrong(s,a,t,op):
     if not s.get("hiding") or not hidden_from(s,t,a) or hears_position(s,a,t):return False
-    checks.require(op and type(op.get("guess_point")) is int,"攻击者尚未定位目标，请先搜索或明确猜测攻击位置。")
-    return _point(s,t)!=op["guess_point"]
+    checks.require(op and isinstance(op.get("guess_point"),(int,list,tuple)),"攻击者尚未定位目标，请先搜索或明确猜测攻击位置。")
+    actual=_point(s,t)
+    return actual is None or geo.distance(actual,op["guess_point"])!=0
 
 
 def exposed_by_voice(s,speaker):
@@ -340,7 +342,7 @@ def checkpoint(text,s,w,recent):
                 if target==key or unit.get("status")=="dead":continue
                 unseen=rules_conditions.all_names(unit)&{"隐形","隐形术","高等隐形术"} or hidden_from(s,target,key)
                 if unseen and hears_position(s,key,target):positions.append(_point(s,target))
-            reply=("你定位到了生物所在的战线位置："+ "、".join(str(p)+" 尺" for p in sorted(positions))+"。"
+            reply=("你定位到了生物所在的战线位置："+ "、".join(str(p)+" 尺" for p in sorted(positions,key=geo.to_xyz))+"。"
                    if positions else "凭目前的听觉和已知位置，你没有定位到十尺内躲藏或隐形的生物。")
         return {"state":s,"world":w,"sources":[],"outcomes":[],"plan":{},"evidence":[ref],"fixed_reply":reply}
     searching=bool(_ledger(s) and not re.search(NO+"|然后|同时|随后",text) and re.search(r"搜索|搜寻|寻找",text) and re.search(r"藏身|躲藏|藏起",text))

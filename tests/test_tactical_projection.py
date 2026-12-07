@@ -54,7 +54,7 @@ class TacticalProjection(unittest.TestCase):
         self.assertNotIn("budget",view)
         self.hero["class_levels"]["游荡者"]=14
         heard=self.project()
-        self.assertEqual(heard,{**view,"sounds":[10]})
+        self.assertEqual(heard,{**view,"sounds":[[10,0,0]]})
         self.assertNotIn("密探",json.dumps(heard,ensure_ascii=False))
         self.state["hiding"].clear()
         self.foe["conditions"]=["隐形"]

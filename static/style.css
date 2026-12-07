@@ -136,3 +136,9 @@ dialog::backdrop{background:#14271f77}
 @media(max-height:570px){.tactical-body{max-height:18dvh}}
 
 .scene-meta select { color: #315a48; font: inherit; background: transparent; border: 1px solid #b39564; border-radius: 3px; }
+
+.map-tools{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;padding:.3rem .5rem;color:#315a48}
+.map-tools button,.map-tools select{background:#f5efdc;color:#315a48;border:1px solid #b6aa89;border-radius:3px;font:inherit;font-size:.8rem;padding:.2rem .4rem}
+.battle-map{touch-action:none;overflow:hidden;cursor:grab}.battle-map:active{cursor:grabbing}
+.map-label,.map-readout{paint-order:stroke;stroke:#f4efdf;stroke-width:3px;stroke-linejoin:round}
+.in-template,.battle-map g:focus circle{stroke:#bc8427;stroke-width:4px}

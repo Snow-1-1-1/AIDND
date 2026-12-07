@@ -1,4 +1,73 @@
+import math
 import re
+
+
+def to_xyz(point):
+    values = list(point) if isinstance(point,(tuple,list)) else [point,0,0]
+    if len(values)==2:
+        values.append(0)
+    if len(values)!=3 or any(type(n) not in (int,float) or not math.isfinite(n) or abs(n)>10000 for n in values):
+        raise ValueError("位置需要 -10000 至 10000 范围内的有限坐标。")
+    return values
+
+
+def pack_point(x,y,z,*,prefer_3d=False):
+    point=to_xyz([x,y,z])
+    point=[int(n) if isinstance(n,float) and n.is_integer() else n for n in point]
+    return point if prefer_3d or y or z else point[0]
+
+
+def normalize(point):
+    return pack_point(*to_xyz(point),prefer_3d=isinstance(point,(list,tuple)))
+
+
+def delta(start,end):
+    return [b-a for a,b in zip(to_xyz(start),to_xyz(end))]
+
+
+def distance(start,end):
+    return math.dist(to_xyz(start),to_xyz(end))
+
+
+def lerp(start,end,t):
+    return pack_point(*(a+t*d for a,d in zip(to_xyz(start),delta(start,end))),
+                      prefer_3d=any(isinstance(p,(tuple,list)) for p in (start,end)))
+
+
+def shift(point,dx,dy=0,dz=0):
+    x,y,z=to_xyz(point)
+    return pack_point(x+dx,y+dy,z+dz,prefer_3d=isinstance(point,(tuple,list)))
+
+
+def dot(a,b):
+    return sum(x*y for x,y in zip(a,b))
+
+
+def destination(start,op,positions):
+    relative=[k for k in ("toward","away_from") if k in op]
+    increment=any(k in op for k in ("dx","dy","dz"))
+    if relative and ("feet" not in op or not isinstance(op[relative[0]],str)):
+        raise ValueError("相对移动需要目标槽位与 feet")
+    if sum(("to" in op,increment,len(relative), "feet" in op and not relative))!=1:
+        raise ValueError("移动须选择一种方式：to、dx/dy/dz、feet 或相对目标加 feet。")
+    if "to" in op:
+        return normalize(op["to"])
+    if increment:
+        return shift(start,*to_xyz([op.get(k,0) for k in ("dx","dy","dz")]))
+    feet=to_xyz(op.get("feet"))[0] if type(op.get("feet")) in (int,float) else None
+    if feet is None:
+        raise ValueError("需要有限的位移尺数")
+    if not relative:
+        return shift(start,feet)
+    target=positions.get(op[relative[0]])
+    if target is None or feet<0:
+        raise ValueError("相对移动需要在场目标及非负尺数")
+    length=distance(start,target)
+    if not length:
+        if relative[0]=="toward" or feet==0:return start
+        raise ValueError("同位时须指定离开方向")
+    return lerp(start,target,min(1,feet/length) if relative[0]=="toward" else -feet/length)
+
 
 _QUOTED=re.compile(r'“[^”]*”|「[^」]*」|『[^』]*』|"[^"]*"|‘[^’]*’')
 
