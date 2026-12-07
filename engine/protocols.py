@@ -1,6 +1,7 @@
 """Assemble planner contracts from character sheets, indexed sources and active mechanics."""
 from engine import rules_feat_support, rules_feats, rules_dragonborn, rules_gnomes
 from books import library
+from engine import rules_conditions
 from engine import item_actions, oath_atonement, rules_dmg_options, rules_inspiration
 from engine import rules_ram_ring, rules_recuperation, rules_social, rules_supplies, rules_travel
 from engine import rules_contests, rules_group_checks, rules_shatter
@@ -129,11 +130,58 @@ def spell_contracts():
 SPELL_CONTRACTS, SPELL_SOURCES = spell_contracts()
 
 
+# Shared by the intent classifier and planner, so an intent cannot be discarded in transit.
+FIELD_OPERATIONS = {
+    "escape": ("敌人退出战场", "escape(actor) 登记已成功逃离的敌人。"),
+    "opportunity": ("预定借机攻击", "opportunity(actor,weapon,target?,enabled) 预定或取消移动触发的反应。"),
+    "fall": ("坠落", "fall(target,feet) 按实际落差结算。"),
+    "scene_lighting": ("登记阳光直射", "scene_lighting(direct_sunlight:true/false) 登记已确认的现场日照。"),
+    "resource": ("单独消耗职业资源", "resource(actor,name,amount) 消耗角色现有资源，有专用操作时使用专用操作。"),
+    "ruling": ("依原文施加状态或强制位移", rules_conditions.SCHEMA),
+}
+
+
+def field_contracts(state, ctx):
+    """Operations enabled by a local scene, an affected unit or a requested action."""
+    question = ctx.get("输入", "")
+    if cooperation.WORDS.search(question):
+        yield cooperation.SCHEMA
+    if state.get("help_actions") and not state.get("combat", {}).get("active"):
+        yield "abandon_help(actor) 停止当前的非战斗合作。"
+    if state.get("东侧小室实况", {}).get("结算"):
+        yield state["东侧小室实况"]["结算"]
+    if state.get("battlefield_ammo", {}).get(state.get("scene_location")):
+        yield "recover_ammo(actor,items) 在战后花一分钟搜寻现场用过的弹药。"
+    units = [*state.get("party", {}).values(), *state.get("enemies", {}).values()]
+    if state.get("fallen") or state.get("遗物保管") or any(c.get("status") == "dead" for c in state.get("party", {}).values()):
+        yield "recover(actor,from_id,item,quantity,reason) 在遗物所在地取回死者持有的物品。"
+    for unit in units:
+        if unit.get("away") or unit.get("status") == "escaped":
+            continue
+        if unit.get("status") == "dying":
+            yield "急救用 stabilize(actor,target,kit)，战斗外濒死者可用 death_save(actor) 进行到期的死亡豁免。"
+        if "倒地" in rules_conditions.all_names(unit):
+            yield "stand(actor) 以移动力起立。"
+        if unit.get("stomach"):
+            yield "吞咽者死亡后用 leave_stomach(actor) 花20尺移动爬出。"
+        if unit.get("in_maze"):
+            yield "escape_maze(actor) 花动作做 DC20 智力检定脱离迷宫。"
+    requested = set(ctx.get("protocol_intents", ()))
+    requested.update(choice["match"]["op"] for choice in ctx.get("operation_choices", ()) or ()
+                     if isinstance(choice, dict) and isinstance(choice.get("match"), dict)
+                     and isinstance(choice["match"].get("op"), str))
+    for op in FIELD_OPERATIONS:
+        if op in requested:
+            yield FIELD_OPERATIONS[op][1]
+
+
+
 def assemble(state=None,world=None,sources=()):
     state=state or {}
     world=world or {}
     party=state.get("party",{})
     parts=[CORE,rules_hiding.SCHEMA,rules_contests.SCHEMA,rules_group_checks.SCHEMA]
+    parts.extend(field_contracts(state,world))
     sources=sources or ()
     spells=set()
     relevant=" ".join(str(row.get("title",""))+" "+" ".join(str(row.get("text","")).splitlines()[:2]) for row in sources)

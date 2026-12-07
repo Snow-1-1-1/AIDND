@@ -24,7 +24,7 @@ OPS = {"book_table","book_progress","book_binding","book_option","attune","unatt
 CONTRACTS = {
     "cast": "卷轴和充能物品施法用cast(item=背包中的确切物品,spell=施展的法术,rank=可选升环)，不用另扣充能或法术位。",
     "drink_healing_potion": "喝治疗药水或给队友喂药用 drink_healing_potion，actor 持药并使用动作，target 为自己或能接触到的队友，item 为背包中确切的药水名称，source 为城主指南第140页治疗药水表或普通治疗药水的战役附录条目。",
-    "staff_mage_armor": "使用防护法杖施放法师护甲用 staff_mage_armor，target 为可触及的自愿目标，给他人施放时填 willing_targets，item 为防护法杖，source 为战役附录物品原文。这个动作自行扣除充能。防护法杖施放护盾术用 staff_shield，消耗动作和2充能。",
+    "staff_mage_armor": "使用防护法杖施放法师护甲用 staff_mage_armor，target 为可触及的自愿目标，给他人施放时填 willing_targets，item 为防护法杖，source 为战役附录物品原文。仅给自己施展也可用 staff_self_armor。这个动作自行扣除充能。防护法杖施放护盾术用 staff_shield，消耗动作和2充能。",
     "pearl_of_power": "法力再生珍珠用 pearl_of_power，item 为法力再生珍珠，source 取物品条文，rank 选择已消耗法术位的原环阶。兼职角色选择契约位时填 pact:true。命令语、动作与黎明次数由引擎核对。",
     "book_table": "读书操作均需要source=本轮实际查到的原文id。book_table：table为原文骰表的表头（如温度），由后端选行掷骰；hidden=true用于主持暗表。",
     "book_option": "book_option：只有玩家明确提出采用或停用书内可选规则时才提交 name、enabled（布尔）、quote（具体条文）、source；在后续检定中先确认该规则已开启。击杀经验和角色数据始终依既定游戏设置结算。",

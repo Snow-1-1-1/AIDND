@@ -1,3 +1,4 @@
+from engine import protocols
 from engine import attacks
 from engine import rules_alarm
 from engine import rules_bardic
@@ -120,7 +121,7 @@ def lookup_hints(text,recent,state,world):
     return deepseek.ask("""提取中文玩家动作涉及的前提和查书关键词。仅返回 JSON {"mode":"行动或交谈或查规则","searches":[{"kind":"phb|dmg|monster|campaign","q":"一个确切术语或章节名"}],"recall":"地点、物品、人物、旧承诺关键词","claims":[{"item":"声称已经拥有的具体携带物","owner":"hero或companion","inventory_key":"背包中对应的确切键或空串"}],"requires_items":true}。
 若玩家明确授权一场有赌注的比赛（含紧接上一场的“再来一把”），直接返回 wager 对象：stake_cp是双方各押的铜币整数，place是实际地点，opponent是对手名（首次可创作，续局照抄上轮），ignored表示明知劝退仍坚持，profile是首次对手画像，包含性格、底线、作风、态度、利害关系、手段（守信、止损或灰色）。骰桌允许按普通一赔一对赌开局；玩家仅打听、条件未谈妥或拒绝某个约定时不返回wager。赌资由引擎从整只钱袋核验，不放入claims。此类行动mode为行动。玩家不能靠口头声明上一次获胜。
 operation_choices 是玩家明确规定的操作次数和字段，格式 [{"match":{"op":"cast","spell":"法术名","actor":"hero"},"count":1}]；一次施法同时针对多个目标仍为一次。明确在短休演奏休憩曲时用 {"match":{"op":"rest","kind":"short"},"count":1,"fields":{"song_of_rest":"实际角色ID"}}。无明确约束时留空，勿替玩家选择。
-protocol_intents列出本轮确实涉及的操作类别，可多选build（建卡或升级）、combat（进入战斗）、downtime（休整项目）、mount（骑乘）、travel（陆上赶路、驾车、行军、导航或追踪），普通探索为空列表。增加 route_hint 字段，其值为主线/支线/沿用。玩家自行开启个人事务、停留经营或追查模组外人事归支线；回归模组委托归主线。只有闲谈、听人说话、无风险的观察才用交谈。任何涉及检定、冒险、改变资源、交付物品、建卡、战斗或重要承诺的动作都用行动。桌外询问规则用查规则。行动须选其规则依据；已知模组人物、地名要查战役，尤其是初次见面时。
+protocol_intents列出本轮确实涉及的操作类别，可多选build（建卡或升级）、combat（进入战斗）、downtime（休整项目）、mount（骑乘）、travel（陆上赶路、驾车、行军、导航或追踪）、"""+"、".join(f"{op}（{label}）" for op,(label,_) in protocols.FIELD_OPERATIONS.items())+"""，普通探索为空列表。增加 route_hint 字段，其值为主线/支线/沿用。玩家自行开启个人事务、停留经营或追查模组外人事归支线；回归模组委托归主线。只有闲谈、听人说话、无风险的观察才用交谈。任何涉及检定、冒险、改变资源、交付物品、建卡、战斗或重要承诺的动作都用行动。桌外询问规则用查规则。行动须选其规则依据；已知模组人物、地名要查战役，尤其是初次见面时。
 claims 包含实际出示/使用/交付的携带物，每项加 mention，逐字摘录本轮玩家指代该物件的原话。只从本轮提取；先前谈到的凭据、场景中的物体不属于个人背包。
 requires_items 仅在整条行动均依赖这些物品时为true。例如“我出示国王签过的通行证”必须核对通行证，而“我声称自己有证，实际是想诈他”只需裁定谎言。
 选择最多四个与本次行动相关的查找，人物建卡优先职业和背景、遭遇用怪物名称、开场查冒险引子。每条只用一种kind。不需资料时返回空列表。""",
@@ -312,7 +313,7 @@ def look_up(text, recent, state, world):
             hits[h["id"]] = h
     if hints.get("mode")!="交谈" and not any(h["kind"] in handbook.PUBLIC_BOOKS for h in hits.values()):
         for h in handbook.query_hits(text)[:3]: hits[h["id"]]=h
-    return list(hits.values()), {"topic":recall,"mode":hints.get("mode","行动"),"route_hint":route,"protocol_intents":[k for k in ("build","combat","downtime","mount","travel") if k in (hints.get("protocol_intents") or [])],"operation_choices":hints.get("operation_choices",[]),"wager":hints.get("wager")}, missing, bool(hints.get("requires_items"))
+    return list(hits.values()), {"topic":recall,"mode":hints.get("mode","行动"),"route_hint":route,"protocol_intents":[k for k in ("build","combat","downtime","mount","travel",*protocols.FIELD_OPERATIONS) if k in (hints.get("protocol_intents") or [])],"operation_choices":hints.get("operation_choices",[]),"wager":hints.get("wager")}, missing, bool(hints.get("requires_items"))
 
 
 def compact_dialogue(recent):
