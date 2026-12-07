@@ -80,7 +80,7 @@ def reconcile(plan,request):
 
 
 def proof(op,card):
-    from dm import handbook_service as handbook
+    from books import handbook
     library.prepare()
     kind,_=written_spells(op.get("item"))
     if op.get("spell") not in spell_names():raise ValueError("请先指明可以从原本核实的法术名称。")

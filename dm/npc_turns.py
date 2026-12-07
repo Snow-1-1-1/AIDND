@@ -11,7 +11,7 @@ from engine import rules_sleep
 from engine import rules_thoughts
 from engine import rules_web
 from adventures import hooks as adventure_hooks
-from dm import deepseek
+from llm import deepseek
 from dm import worldbook
 from dm import retrieval
 

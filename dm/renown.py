@@ -1,3 +1,4 @@
+from view.reputation import NAMES, journal, enabled, projects, public
 """Optional, individual DMG 19 renown from witnessed faction work."""
 import re
 
@@ -8,7 +9,6 @@ from engine import work_witness
 
 SOURCE="dmg:r19-224"
 OPTION="dmg:r19-0"
-NAMES={"offer":"待选择","active":"已承接","declined":"已婉拒","partial":"已有部分实绩，尚待其余条件","proved":"已完成，待验收","consent":"已验收，待本人同意登记","waiting":"已验收，暂缓授予","awarded":"已授予","no_award":"已验收，本次未授予"}
 MECHANICS={"repair":r"修|补合|接合","return":r"归还|送还|交还|送回|交付|带回|送交","report":r"调查|查明|查清|查实|勘察|查验|检查|查一查"}
 OFFER=re.compile(r"委托|委派|交给你|拜托|托付|请你|请帮|帮我|帮我们|劳烦|能否.{0,12}帮|可愿.{0,12}帮|能不能.{0,12}帮|这件事.{0,6}托给|就算交差|算你交差|工钱按件算|你.{0,10}(?:修好|送回|归还).{0,25}(?:我付|我给)")
 ACCEPTED=re.compile(r"验收(?:通过|合格|了)|通过验收|我(?:们)?(?:确认|收下|已收到|收到|接收|接受|认可)|交差了|我留着交差|交接完毕|修好(?:了|啦)|确实修好|已修复|能用(?:了|啦)|可以用(?:了|啦)|收到了|完好如初|已经收下|当场收下|合格了|这活(?:儿)?(?:算)?(?:成了|做完了)|^成了[，。！]")
@@ -20,36 +20,12 @@ AFFIL=re.compile(r"代表|成员|负责人|会长|书记|会计|管事|掌柜|�
 GUIDE="""如本桌启用组织声望，公开现场确有机会才额外输出 renown_events 数组，否则省略。offer/interest/ack 三种 kind；organization 为确已公开的组织全名，contact 为当场有身份的NPC姓名，focus 为实物或调查对象的精确短称（须在这人的原话中出现），method 为 repair/return/report，witness 为发言人当场直接说的连续文字。offer 是代表明确委派，interest 是公开说明组织目标或直接利益。玩家自称或建议不等于NPC授权，NPC可以拒绝。每项行动由玩家决定。ack 是该委托人亲自确认已完成；独立原话应明确对象与验收结果。judgment 由DM择 grant/defer/decline，直接获益时 benefit=direct，仅符合组织宗旨=aligned。已验收的确有实绩的非战斗工作亦可以按本桌酌情授予；无实绩时等待，绝不在叙述先声称已经增加声望、获得头衔或资源。无角色明确提出要求时不要强插组织邀约。"""
 
 
-def journal(world):
-    return world.get("renown",{})
 
 
-def enabled(world):
-    return journal(world).get("enabled") is True
 
 
-def projects(world,owner):
-    return [p for p in journal(world).get("projects",[]) if p["owner"]==owner]
 
 
-def public(state,world):
-    hero=state.get("party",{}).get("hero",{})
-    entries=projects(world,hero.get("id"))
-    orgs={}
-    summary=[]
-    for p in entries:
-        org=orgs.setdefault(p["organization"],{"name":p["organization"],"points":0,"history":[]})
-        item={"organization":p["organization"],"title":p["title"],"contact":p["contact"],"status":NAMES[p["status"]]}
-        if p["status"]=="partial" and p.get("joint"):
-            item["requirement"]=p["joint"]["line"]
-        elif p["status"]=="consent":
-            item["requirement"]=p["registration"]["line"]
-        summary.append(item)
-        if p.get("award"):
-            award=p["award"]
-            org["points"]+=award["points"]
-            org["history"].append({"task":p["title"],**{k:award[k] for k in ("points","basis","witness","source")}})
-    return {"enabled":enabled(world),"organizations":list(orgs.values()),"projects":summary}
 
 
 def context(state,world):
@@ -99,7 +75,7 @@ def _latest_scene(state,world,recent):
 
 
 def _decision(p,turn,other):
-    from dm import deepseek
+    from llm import deepseek
     if p.get("last_judged")==p["ack"]["turn"]:return "DM 已就这份见证作过裁定，现阶段仍为"+NAMES[p["status"]]+"。"
     ruling=p.get("pending_judgment")
     if ruling not in ("grant","defer","decline"):

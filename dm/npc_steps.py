@@ -10,7 +10,7 @@ from engine import rules_parry
 from engine import transactions
 from adventures import hooks as adventure_hooks
 
-from dm import deepseek
+from llm import deepseek
 from dm import party_witnesses
 from dm import worldbook
 

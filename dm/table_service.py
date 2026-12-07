@@ -1,6 +1,6 @@
 """Campaign lifecycle and spawned per-book workers."""
-from dm import persistence
-from dm import projection
+from storage import persistence
+from view import projection
 from dm import turns
 from engine import characters
 import copy
@@ -12,7 +12,7 @@ from contextlib import closing
 from concurrent.futures import ProcessPoolExecutor
 from books import adventure_registry as registry, library
 from books.table_store import attach, legacy, lobby, lookup, roster_db, scope, sync
-from dm import reference_service
+from view import reference_service
 
 _pools={}
 _lock=threading.Lock()

@@ -22,7 +22,7 @@ def modes(text):
     return [mode for mode,pattern in ACTIONS if re.search(pattern,text)]
 
 def require_control(ctx,plan,spells):
-    from dm import spell_case
+    from dm import spell_decisions
     text=ctx.get("输入","")
     if not re.search("法师之手|幽灵手",text):return
     work=modes(text)
@@ -30,8 +30,8 @@ def require_control(ctx,plan,spells):
     mass=re.search(r"("+hand.NUMBER+r")\s*磅",text)
     if mass and "lift" in work and hand.numeric(mass[1])>10 and not re.search("不超过|不到|少于",text):
         ref=next(f for n,f in spells if n==hand.NAME)
-        proof=spell_case.exact_clause(ref,"也不能激活魔法物品或承载超过10磅重的物质。")
-        raise spell_case.Unavailable(spell_case.declined_text(hand.NAME,proof,"blocked","超过10磅",ref,text),proof)
+        proof=spell_decisions.exact_clause(ref,"也不能激活魔法物品或承载超过10磅重的物质。")
+        raise spell_decisions.Unavailable(spell_decisions.declined_text(hand.NAME,proof,"blocked","超过10磅",ref,text),proof)
     if not any(o.get("op")=="mage_hand" for o in plan["ops"]) and not re.search("只召|先召|仅(?:仅)?施|暂不控制",text):
         raise ValueError("施放只使幽灵手显现；这次物件操作还需要单独的 mage_hand 动作。")
 

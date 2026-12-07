@@ -1,4 +1,5 @@
 """Handle explicit daily spell lists when the caster and scene are unambiguous."""
+from view.creation_catalog import spell_names
 from engine import characters
 from engine import rules_build
 from engine import transactions
@@ -16,24 +17,6 @@ REQUEST=re.compile(
     rf"|(?:今天|今日)(?:我)?(?:以(?P<as_job>{PREPARERS})(?:身份)?)?只?准备)"
     r"(?P<list>[^。！？？?，,]+?)(?:[，,]只准备这[一二两三四五六七八九十\d]+个)?[。！]?"
 )
-
-
-def spell_names(text):
-    catalog=sorted(spell_details().keys() | characters.SPELL_ALIAS.keys(),key=len,reverse=True)
-    names=[]
-    rest=text.strip()
-    while rest:
-        name=next((s for s in catalog
-                   if rest.startswith((s,"《"+s+"》","「"+s+"」"))),None)
-        if name is None:return None
-        width=len(name)+(2 if rest.startswith(("《","「")) else 0)
-        names.append(characters.SPELL_ALIAS.get(name,name))
-        rest=rest[width:].lstrip()
-        if not rest:return names
-        separator=re.match(r"(?:以及|、|和|与)\s*",rest)
-        if not separator:return None
-        rest=rest[separator.end():]
-    return None
 
 
 def unfinished_spell_list(state,world):
@@ -55,7 +38,7 @@ def spellbook_list(text,state,world):
     if book is None:
         reply=f"{card['name']}的角色卡尚未登记法师法术书。"
     elif ritual:
-        from dm import player_catalog
+        from view import player_catalog
         lines=[]
         for row in player_catalog.spellbook(card):
             scopes=row["scopes_by_origin"].get("法师",[])

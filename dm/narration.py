@@ -27,8 +27,8 @@ from engine import spell_material_story
 from adventures import hooks as adventure_hooks
 
 from dm import check_request
-from dm import deepseek
-from dm import handbook_service as handbook
+from llm import deepseek
+from books import handbook
 from books import library
 from engine import trade as library_trade
 import re

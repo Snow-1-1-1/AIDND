@@ -22,7 +22,7 @@ def who(prefix,state):
 
 
 def response(state,t,recent=()):
-    from dm import deepseek
+    from llm import deepseek
     # Give the speaking creature only its own side of the exchange. An answer may
     # acknowledge, clarify, decline or echo. None establishes an external fact.
     options=[None,"我听到了。","你想让我留意什么？","这件事我还不能答应。","你是说：“"+t["message"]+"”？"] if t["understood"] else [None,"我没听懂。"]

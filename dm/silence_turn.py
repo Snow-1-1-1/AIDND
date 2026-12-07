@@ -50,7 +50,7 @@ def checkpoint(text,s,world,recent):
         except ValueError as exc:
             return {**base,"plan":{"ops":[]},"world":world,"fixed_reply":str(exc),"outcomes":[],"evidence":proof}
     elif touch_trial:
-        from dm import deepseek
+        from llm import deepseek
         experiment=deepseek.ask("把玩家描述的个人感官试验转为 JSON。foot_tap 表示玩家亲自用脚或靴跟敲地；hand_tap 表示用手敲地；contact 表示自己的手确实贴到身旁地面；other 表示还有未处理的行动、要推断远处的人或事、假设、隔着障碍或有其他参与者。四项布尔值。只判断输入语义。",
             {"玩家":text,"当地事实":"已亲历的石质或铺板通道","已核对的条文":ref["text"]},stage="现场感官试验",temperature=0,max_tokens=100)
         if (not isinstance(experiment,dict) or experiment.get("other") is not False or experiment.get("contact") is not True

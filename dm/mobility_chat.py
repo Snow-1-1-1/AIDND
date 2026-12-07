@@ -66,7 +66,7 @@ def jump_and_gesture(text,state):
 
 
 def gesture_scene(ctx,plan,public,state):
-    from dm import deepseek
+    from llm import deepseek
     from dm import party_witnesses
     from dm import player_languages
     ops=plan.get("ops",[])

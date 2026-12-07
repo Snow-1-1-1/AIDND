@@ -3,7 +3,7 @@ import re
 import unicodedata
 from functools import lru_cache
 
-from dm import handbook_service as handbook
+from books import handbook
 from books import library
 
 

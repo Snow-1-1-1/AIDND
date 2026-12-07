@@ -230,7 +230,7 @@ def followup(text,recent,*,render=None):
     prompt=re.match(r"^“([^”\n]+)”在(?:本地索引有多处同名记录|原书有多处同名条文)。你想读哪一处？",msg.get("text",""))
     if not prompt:return None
     if re.search(r"攻击|施展|施放|建卡|移动|出发|不看|算了|另外|顺便|然后",text):return None
-    from books import handbook
+    from books import spell_index as handbook
     original=recent[-2].get("text","")
     books=tuple(k for k in handbook.requested_books(original) if k in handbook.requested_books(text))
     shown={p.get("id") for p in msg.get("evidence",[])}
@@ -260,5 +260,5 @@ def followup(text,recent,*,render=None):
 
 
 def render_selection(text, *, named):
-    from books.handbook import render_passages
+    from books.passages import render_passages
     return render_passages(text, readings(named), named)

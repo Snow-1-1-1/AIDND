@@ -4,7 +4,7 @@ from engine.rules_help import THREAD, evidence, obvious, request_ops
 
 def review(state,ops,ctx):
     """Adjudicate individual ability and practical benefit for open-ended methods."""
-    from dm import deepseek
+    from llm import deepseek
     decisions={}
     for op in request_ops(ops):
         if op.get("target"):continue

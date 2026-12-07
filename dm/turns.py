@@ -37,7 +37,7 @@ from dm import local_handlers
 
 from dm import check_request
 from dm import daily_magic
-from dm import deepseek
+from llm import deepseek
 from collections import defaultdict
 from collections import deque
 from dm import handbook_service as handbook
@@ -45,8 +45,8 @@ import json
 from books import library
 from engine import trade as library_trade
 from dm import party_witnesses
-from dm import player_catalog
-from dm import quick_build
+from view import player_catalog
+from builder import quick_build
 import re
 from books import table_store
 import time
@@ -54,8 +54,8 @@ from dm import worldbook
 from dm import action_plans
 from dm import local_actions
 from dm import npc_steps
-from dm import persistence
-from dm import projection
+from storage import persistence
+from view import projection
 
 
 def run(action_id, text):

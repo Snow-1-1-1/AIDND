@@ -4,7 +4,7 @@ from engine import attacks
 from engine import rules_conditions
 import re
 
-from dm import deepseek
+from llm import deepseek
 from dm import feature_rules
 
 

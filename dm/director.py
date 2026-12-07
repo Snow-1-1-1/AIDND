@@ -7,7 +7,7 @@ _MODULES = {
     'library': 'books.library',
     'library_trade': 'engine.trade',
     'check_request': 'dm.check_request',
-    'deepseek': 'dm.deepseek',
+    'deepseek': 'llm.deepseek',
     'scene_doors': 'dm.scene_doors',
     'scene_position': 'dm.scene_position',
     'worldbook': 'dm.worldbook',

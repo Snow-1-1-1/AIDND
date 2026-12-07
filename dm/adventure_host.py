@@ -1,11 +1,11 @@
 """Bind adventure callbacks without importing the storyteller during engine initialization."""
 class TableHost:
     def ask(self,*args,**kwargs):
-        from dm import deepseek
+        from llm import deepseek
         return deepseek.ask(*args,**kwargs)
 
     def invalid_reply(self,message):
-        from dm.deepseek import ModelError
+        from llm.deepseek import ModelError
         return ModelError(message)
 
     def remember(self,*args,**kwargs):
@@ -17,7 +17,7 @@ class TableHost:
         return intent(text)=="current"
 
     def spell_references(self,name):
-        from dm.handbook_service import spell_references
+        from books.handbook import spell_references
         return spell_references(name)
 
     def observer(self,text,party):

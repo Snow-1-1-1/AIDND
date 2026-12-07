@@ -1,3 +1,4 @@
+from storage.world import OPENING, fresh_world
 from engine import scene_coordinates as geo
 from engine import protocols
 from engine import attacks
@@ -33,8 +34,9 @@ from engine import rules_wild_shape
 from adventures import hooks as adventure_hooks
 
 from dm import check_request
-from dm import deepseek
-from dm import handbook_service as handbook
+from llm import deepseek
+from books import handbook, book_tables
+from view.reference_service import query_hits
 from books import library
 import re
 from dm import scene_doors
@@ -42,9 +44,6 @@ from dm import scene_position
 from dm import worldbook
 
 
-OPENING = """桌上的地图摊开了。我们先认识一下要走进这段冒险的人。
-
-你想扮演谁？可以告诉我名字、种族和职业，也可以只给我一个念头，比如「一个靠变戏法讨生活、第一次出远门的人」。我会和你一起完成角色卡，然后由你决定如何出发。"""
 
 
 PRINCIPLES = """你是中文桌面冒险的地下城主，使用用户本机私有导入的2014年资料。用自己的话主持，不复制原书段落。
@@ -58,8 +57,6 @@ PRINCIPLES = """你是中文桌面冒险的地下城主，使用用户本机私�
 新主角只知道自己亲历或有见证来源的事。仅用简体中文向玩家叙述。"""
 
 
-def fresh_world():
-    return {"location": "冒险启程前", "memories": [], "epoch": 0, "elapsed": 0}
 
 
 def witnessed_memories(ctx):
@@ -274,7 +271,7 @@ def look_up(text, recent, state, world):
     for h in handbook.feat_references(text,owned_feats):
         hits[h["id"]]=h
     if hints.get("mode")!="交谈":
-        for h in handbook.book_tables.table_evidence(text):
+        for h in book_tables.table_evidence(text):
             hits[h["id"]]=h
         from engine.rules_dmg_options import references
         for h in references(text):
@@ -313,7 +310,7 @@ def look_up(text, recent, state, world):
             if item["kind"]=="campaign" and not worldbook.matches_scene(h,scene_refs,world) and not rules_downtime.research.undertaking(text):continue
             hits[h["id"]] = h
     if hints.get("mode")!="交谈" and not any(h["kind"] in handbook.PUBLIC_BOOKS for h in hits.values()):
-        for h in handbook.query_hits(text)[:3]: hits[h["id"]]=h
+        for h in query_hits(text)[:3]: hits[h["id"]]=h
     return list(hits.values()), {"topic":recall,"mode":hints.get("mode","行动"),"route_hint":route,"protocol_intents":[k for k in ("build","combat","downtime","mount","travel",*protocols.FIELD_OPERATIONS) if k in (hints.get("protocol_intents") or [])],"operation_choices":hints.get("operation_choices",[]),"wager":hints.get("wager")}, missing, bool(hints.get("requires_items"))
 
 

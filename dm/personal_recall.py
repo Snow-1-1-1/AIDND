@@ -1,7 +1,7 @@
 """Consult the current character's witnessed campaign history without advancing play."""
 import re
 
-from dm import player_journal
+from view import player_journal
 
 
 RECALL=re.compile(r"回想|回忆|回顾|想起|翻看(?:我的|之前的)?(?:冒险)?(?:日志|笔记)|查看(?:我的|之前的)?(?:冒险)?(?:日志|笔记)")

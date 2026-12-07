@@ -85,7 +85,7 @@ def check_side(draft,targets,known,successful):
         for fact in known:line=line.replace(fact,"")
         if line:parts.append(line)
     if not parts:return
-    from dm import deepseek
+    from llm import deepseek
     result=deepseek.ask("核查一段独立行动是否凭空确认了先前历史检定未辨明的石制品来源。检查可见叙述和持久记录（含NPC、线索、秘密、约定）。"
         "有意图、提问、明确的个人猜想、普通身体动作或不知情的回答可以；直接或暗示肯定族属、制作者、产地、年代、风格，"
         "或悄悄把猜想存成幕后事实，均须有下列既有亲历支持。另一项真实成功的石中精妙可证实其实际鉴定对象的来历，"
@@ -147,7 +147,7 @@ def resolve(ctx,plan,public,rolls,state,people,narrate_other):
             if attempt==0:
                 other_plan["guidance"]+=" 重写独立事项，只说实际能做、能看到的事；所有记录也须保持这一点。"
                 continue
-            from dm import deepseek
+            from llm import deepseek
             raise deepseek.ModelError("独立行动的说法尚未与已知来源对齐；掷骰与动作已保留，可用原行动继续。")
         extra["observations"]=receipt+"\n\n"+extra["observations"]
         extra["memories"]=[memo,*extra.get("memories",[])]

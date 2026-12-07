@@ -1,3 +1,4 @@
+from view.character_traits import ki_summary
 from engine.feature_catalog import KI_TECHNIQUES, RACE_GROUPS, TRAIT_HEADINGS, heading, index, inline_text, monk_level, owned, racial_sources, sources
 """Match a character's granted ability to its own printed PHB text."""
 from engine import checks
@@ -15,12 +16,6 @@ from books.catalog import SUBCLASS
 
 
 
-def ki_summary(card):
-    pool=card.get("resources",{}).get("气")
-    if monk_level(card)>=2 and pool is not None:
-        return {"remaining":pool["remaining"],"max":pool["max"],
-                "dc":8+checks.proficiency(card)+checks.mod(card,"wis"),
-                "recovery":"短休或长休期间冥想至少30分钟，恢复全部气。","source":"phb:r78-541"}
 
 
 
@@ -111,9 +106,9 @@ def sheet_answer(text,state):
     name=m[1]
     if not any(label in text for label in ("我的","主角的","同伴的")) and name not in owned(card):return None
     if name in {"石工知识","石工学识","石中精妙"}:
-        from dm import identity_facts
+        from books.identity_index import under
         from engine import rules_stonecunning as stone
-        ref=identity_facts.under(library.read(stone.REF),stone.NAME)
+        ref=under(library.read(stone.REF),stone.NAME)
         if ref:
             if not stone.owned(card):
                 return ("这张角色卡目前没有可用的「石中精妙」。",[ref])

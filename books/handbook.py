@@ -1,12 +1,12 @@
-import unicodedata
+from books.passages import focus, render_passages
 """Locate and verify public 2014 handbook passages."""
+from books.spell_index import PUBLIC_BOOKS, _spell_index, spell_mentions, requested_books
+import unicodedata
 from functools import lru_cache
 from contextlib import closing
-import re,sqlite3,unicodedata
-from books import library
-
-
-PUBLIC_BOOKS = ("phb", "dmg", "monster", *library.OPTIONAL)
+from books import library, handbook_titles, page_overview
+import re
+import sqlite3
 
 
 _QUOTES=str.maketrans({**dict.fromkeys("“”「」『』", chr(34)), **dict.fromkeys("‘’", chr(39)), **dict.fromkeys("*_`",None)})
@@ -19,58 +19,11 @@ def lookup(query, kinds, limit):
     return getattr(library, "lookup", library.search)(query,kinds=kinds,limit=limit)
 
 
-def focus(hit, query, cap=2000):
-    """Present relevant windows of long sections; keep coordinates in the original."""
-    body = hit["text"]
-    if len(body)<=cap:
-        return hit
-    words = set(library._terms(query))
-    chunks = [(i,body[i:i+650]) for i in range(0,len(body),550)]
-    ranked = sorted(chunks,key=lambda c:sum(k in c[1].casefold() for k in words),reverse=True)
-    pieces = sorted(dict([chunks[0],*ranked[:max(1,cap//650-1)]]).items())
-    return {**hit,"text":"\n[…]\n".join(v for _,v in pieces)}
-
-
-@lru_cache(maxsize=2)
-def _spell_index(signature):
-    from books.catalog import SPELL_NAMES, spell_details
-    entries={}
-    with closing(sqlite3.connect(library.DB)) as db:
-        rows=db.execute("SELECT id,name,start FROM records WHERE kind='phb' AND start BETWEEN 211 AND 289 AND instr(substr(text,1,260),'施法时间')>0 ORDER BY rowid").fetchall()
-    details=spell_details()
-    for source,title,page in rows:
-        chinese,sep,rest=re.match(r"^([^A-Za-z]*)([A-Za-z]?)(.*)$",title).groups()
-        chinese=chinese.strip().replace("／","/")
-        if chinese in details and details[chinese]["page"]==page:
-            entries[chinese]=source
-            english=re.split(r"[\d\u3400-\u9fff（(]",sep+rest)[0].strip().casefold()
-            if english:entries[english]=source
-    entries.update({name:meta["source"] for name,meta in details.items() if "source" in meta})
-    for alias,canonical in SPELL_NAMES.items():
-        if canonical in entries:entries[alias]=entries[canonical]
-    return entries
-
-
-def spell_mentions(text):
-    library.prepare()
-    normalized=text.casefold().replace("／","/")
-    spans=[]
-    for name,source in _spell_index(library._ready).items():
-        if name not in normalized:continue
-        pattern=r"(?<![a-z])"+re.escape(name)+r"(?![a-z])" if name.isascii() else re.escape(name)
-        spans.extend((m.start(),m.end(),source) for m in re.finditer(pattern,normalized))
-    return [(a,b,s) for a,b,s in sorted(set(spans))
-            if not any(x<=a and y>=b and y-x>b-a for x,y,_ in spans)]
 
 
 def spell_references(text, limit=5):
     sources=dict.fromkeys(s for _,_,s in spell_mentions(text))
     return [h for sid in list(sources)[:limit] if (h:=library.read(sid))]
-
-
-def requested_books(question):
-    found=tuple(k for k in PUBLIC_BOOKS if library.LABELS[k] in question or re.search(r"(?<![a-z])"+k+r"(?![a-z])",question,re.I))
-    return found or PUBLIC_BOOKS
 
 
 def proof(raw, hits):
@@ -126,25 +79,130 @@ def exact_clause(ref,quote):
     return evidence
 
 
-def render_passages(question,hits,selected,notice=""):
-    refs=[]
-    snippets=[]
-    for h in hits:
-        window=focus(h,question,1100)["text"]
-        lines=[line for line in window.splitlines() if line.strip() and not line.startswith(("〔PDF p","[…]"))]
-        if not lines:continue
-        body="\n".join(lines)[:350].strip()
-        if not body:continue
-        # Keep the exact displayed passage so an excerpt can be opened and
-        # checked even while the provider is unavailable.
-        quote=next((line for line in lines if len(line.strip())>=8),lines[0])
-        if selected and len(lines)>1:
-            real=h["text"]
-            start=real.find(lines[1],real.find(lines[0])+len(lines[0]))
-            if start>=0:
-                end=real.find("。",start)
-                quote=real[start:min(start+180,end+1 if end>=start else start+140)].strip()
-        refs.append({"id":h["id"],"title":h["title"],"quote":quote})
-        snippets.append(f"{h['title']} [{len(refs)}]\n{body}")
-    heading=notice+"\n\n" if notice else ""
-    return heading+("本地检索到以下原书片段。\n\n"+"\n\n".join(snippets) if snippets else "请输入更具体的书名、页码或条目名称来定位原文。"),refs
+
+
+@lru_cache(maxsize=2)
+def _feat_index(signature):
+    from books.feat_catalog import FEATS
+    result={}
+    with closing(sqlite3.connect(library.DB)) as db:
+        rows=db.execute("SELECT id,name FROM records WHERE kind='phb' AND start BETWEEN 165 AND 170").fetchall()
+    for sid,title in rows:
+        name=re.split(r"[a-z]",title,flags=re.I)[0].strip()
+        if name in FEATS:result[name]=sid
+    from books.supplements import SOURCES
+    result.update({name:sid for (kind,name),sid in SOURCES.items() if kind=="feat"})
+    return result
+
+def feat_references(text,owned=()):
+    library.prepare()
+    return [library.read(sid) for name,sid in _feat_index(library._ready).items()
+            if name in text and ("专长" in text or name in owned or text.strip()==name)]
+
+
+def query_hits(question, extra=(), *, anticipated=lambda text: (), inspiration=lambda text: ()):
+    from books import spell_options, dmg_facts, page_procedures, handbook_equipment, source_context, book_tables
+    if page_overview.markdown_page(question,standalone=False):return []
+    cleaned = re.sub(r"^(查规则|查手册|查条文|规则咨询)[：:\s]*","",question)
+    books=requested_books(question)
+    named=handbook_titles.groups(question,books)
+    if named and not extra and handbook_titles.heading_only(question):
+        return handbook_titles.readings(named,limit=15)
+    combined={}
+    if "phb" in books and not re.search(r"第\s*\d+\s*页",cleaned):
+        combined.update((h["id"],h) for h in spell_options.references(cleaned))
+        for start,_,sid in spell_mentions(cleaned):
+            if re.search(r"(?:施展|施放|吟唱|释放)(?:了)?\s*[《「“]?$",cleaned[:start]):
+                combined[sid]=library.read(sid)
+    combined.update((h["id"],h) for h in handbook_titles.readings(named))
+    if not re.search(r"第\s*\d+\s*页",question):
+        combined.update((h["id"],h) for h in inspiration(cleaned) if h["kind"] in books)
+        if "dmg" in books:
+            combined.update((h["id"],h) for h in dmg_facts.references(cleaned) if h["kind"] in books)
+        if "phb" in books:
+            if re.search(r"几环|最高环阶|法术位",cleaned) and re.search(r"[0-9一二三四五六七八九十]+\s*级",cleaned):
+                from books.catalog import CLASS
+                for job in CLASS:
+                    if job in cleaned:
+                        table=next((h for h in lookup(job+"职业表",["phb"],4)
+                                    if h["title"].replace("游荡着","游荡者").endswith(job+"职业表")),None)
+                        if table:combined.setdefault(table["id"],table)
+            combined.update((h["id"],h) for h in handbook_equipment.references(cleaned))
+            for ref in anticipated(cleaned):
+                if hit:=library.read(ref):combined[ref]=hit
+            combined.update((h["id"],h) for h in feat_references(cleaned))
+        combined.update((h["id"],h) for h in page_procedures.procedures(cleaned,books))
+        combined.update((h["id"],h) for h in book_tables.table_evidence(cleaned) if h["kind"] in books)
+        for h in source_context.supplement(cleaned,list(combined.values())):
+            if h["kind"] in books:combined.setdefault(h["id"],h)
+        if "phb" in books:
+            combined.update((h["id"],h) for h in spell_references(cleaned))
+    for q in [*extra,cleaned]:
+        for hit in lookup(q,books,5):
+            combined.setdefault(hit["id"],hit)
+            fig=hit.get("figure")
+            if fig:
+                record=library.read(fig["id"])
+                if record:combined.setdefault(record["id"],record)
+    return [hit for hit in combined.values() if hit["kind"] in books][:15]
+
+
+def original_passages(question, notice="", *, named=None, search=query_hits):
+    selected=handbook_titles.groups(question,requested_books(question)) if named is None else named
+    if selected and (choice:=handbook_titles.clarify(selected)):return choice
+    if (named is None and not selected and set(requested_books(question))&{'phb','dmg'} and
+            handbook_titles.quoted_subjects(question) and handbook_titles.raw_request(question)):
+        labels='、'.join(handbook_titles.quoted_subjects(question))
+        return f'所指书中的具名条目未匹配到“{labels}”。可以给我物理页码、章节名或另一个标题写法。',[]
+    hits=handbook_titles.readings(selected) if selected else search(question)[:3]
+    return render_passages(question,hits,selected,notice)
+
+
+def named_reading(question,recent=(), *, render=original_passages):
+    """Explicit requests for public reading and replies to a confirmed library menu."""
+    wealth=re.fullmatch(r"(?:请问|请查一下)?([\u4e00-\u9fff]{2,5}?)(?:的)?(?:起始财富|起始资金|起始金币)(?:是多少|有多少|怎么算|怎么掷|范围是多少)[？?。]?",question.strip())
+    if wealth:
+        from books.catalog import CLASS
+        from books.class_evidence import wealth_rule
+        job=wealth[1]
+        if job in CLASS:
+            count,multiplier,source=wealth_rule(job)
+            formula=f"{count}d4"+(f" × {multiplier}" if multiplier!=1 else "")
+            return f"{job}选择职业起始财富时掷 {formula}，可得 {count*multiplier} 至 {4*count*multiplier} 金币。",[source]
+    appendix=re.fullmatch(r"(?:请)?(?:查看|打开|读一下|查)(?:《?凡戴尔的失落矿坑》?|战役|模组)?附录[AaＡ]?\s*(?:里|中|的|[：: ])*[《「“]?([^《》「」“”，。！？?]{1,65}?)[》」”]?(?:的)?(?:原文|条目)?[。？?]?",question.strip())
+    if appendix:
+        name=appendix[1].strip()
+        for hit in library.lookup(name,["campaign"],4):
+            if not library.adventure_item_entry(hit):continue
+            title=hit["text"].splitlines()[0].removeprefix("#### ")
+            names=re.fullmatch(r"(.+?)\s+((?:\+1 )?[A-Za-z].*)",title)
+            if names and any(library.book_index.compact(name)==library.book_index.compact(n) for n in names.groups()):
+                quote=next((line for line in hit["text"].splitlines()[1:] if line.strip()),title)
+                return hit["text"],[{"id":hit["id"],"title":hit["title"],"quote":quote}]
+        return f"魔法物品附录中没有找到名为“{name}”的条目。",[]
+    if choice:=handbook_titles.followup(question,recent,render=render):return choice
+    if handbook_titles.contents_request(question):
+        library.prepare()
+        pages=handbook_titles.contents_pages(str(library.DB),library._ready)
+        headings=[];refs=[]
+        for book in requested_books(question):
+            if book not in pages:continue
+            h=library.read(f'{book}:p{pages[book]}');headings.append(f'《{library.LABELS[book]}》目录 · PDF 第 {pages[book]} 页\n'+h['text'])
+            refs.append({'id':h['id'],'title':h['title'],'quote':h['text'].splitlines()[0]})
+        if refs:return '\n\n'.join(headings),refs
+    if not handbook_titles.standalone_reading(question):return None
+    if page_overview.markdown_page(question,standalone=False):return None
+    return render(question)
+
+
+def staff_rules(question):
+    match=re.fullmatch(r"(?:查规则[：: ]*)?(蜘蛛法杖|防护法杖|魔法飞弹魔杖)(?:的)?(能施放哪些法术|可以施放哪些法术|有哪些法术|有几次充能|充能上限是多少|什么时候恢复充能|怎么恢复充能|用完充能会怎样)[？?。]?",question.strip())
+    if not match:return
+    item,topic=match.groups()
+    hits=library.lookup(item,["campaign"],1)
+    if not hits or not library.adventure_item_entry(hits[0]):return
+    hit=hits[0]
+    recovery=any(word in topic for word in ("恢复","用完"))
+    quote=next((line for line in hit["text"].splitlines() if "充能" in line and
+                (("黎明" in line or "黄昏" in line) if recovery else "持" in line and "法术" in line or "手持法杖" in line)),None)
+    if quote:return quote+" [1]",[{"id":hit["id"],"title":hit["title"],"quote":quote}]

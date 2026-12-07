@@ -1,3 +1,5 @@
+from books.class_evidence import wealth_rule
+from books.feat_catalog import FEATS, PHB_FEATS
 from engine import rules_conditions
 from engine import character_data
 """Persistent PHB build choices, including subclass/feat and multiclass records."""
@@ -10,9 +12,7 @@ import re
 from books.catalog import SPELL_NAMES, ABILITIES, CLASS, CASTER, RACE, BACKGROUND, BG_VARIANTS, SKILL, SLOTS, START, tables, spell_details
 
 from books import supplements
-FEATS = "警觉 运动员 演员 冲锋手 强弩专家 防御式决斗 双持客 地城探索者 耐性 元素导师 擒抱者 巨武器大师 医疗师 重甲运用 重甲大师 领袖之证 敏锐心灵 轻甲运用 语言学家 幸运 巫师杀手 魔法学徒 战技专家 中甲大师 灵活移动 中甲运用 骑乘战斗 观察力 长柄武器大师 强健身心 仪式施法者 凶蛮打手 哨兵 神射手 盾牌大师 熟习 隐伏者 法术射手 斗殴高手 健壮 战地施法者 武器大师".split()
-PHB_FEATS=tuple(FEATS)
-FEATS+=list(supplements.FEATS)
+
 FEAT_ABILITY={"运动员":"str dex","演员":"cha","耐性":"con","重甲运用":"str","重甲大师":"str","敏锐心灵":"int","轻甲运用":"str dex","语言学家":"int","中甲运用":"str dex","观察力":"int wis","强健身心":"str dex con int wis cha","斗殴高手":"str con","武器大师":"str dex"}
 FEAT_STAT={"防御式决斗":"dex","擒抱者":"str","领袖之证":"cha","隐伏者":"dex"}
 FEAT_ARMOR={"中甲运用":"轻甲","中甲大师":"中甲","重甲运用":"中甲","重甲大师":"重甲"}
@@ -903,15 +903,6 @@ def scribe(state,c,op,out,request=None):
 def roll_abilities(state,role,out):
     from engine import ability_generation
     ability_generation.roll(state,role,out)
-
-
-def wealth_rule(job):
-    from books.library import read
-    source=read("phb:r143-523")
-    match=re.search(r"^"+re.escape(job)+r" (\d)d4(?:[×x](10))? gp",source["text"],re.M)
-    checks.require(match,"未找到职业起始财富表")
-    evidence={"id":source["id"],"title":source["title"],"quote":match[0]}
-    return int(match[1]),int(match[2] or 1),evidence
 
 
 def starting_wealth(state,job,op,out):

@@ -1,3 +1,5 @@
+"""Character-specific observation receipts and a restricted view for NPC turns."""
+from view.witnesses import OBSERVE, OBS_SKILLS, player_messages
 from engine.witnesses import account_text, accounts, present
 from engine import checks as checks_module
 from engine import rules_conditions
@@ -6,19 +8,14 @@ from engine import rules_help
 from engine import rules_message
 from engine import rules_silence
 from adventures import hooks as adventure_hooks
-"""Character-specific observation receipts and a restricted view for NPC turns."""
 import re
 
 
 
-OBSERVE = re.compile(r"观察|看清|看见|看到|辨认|辨出|留意|察看|仔细看|听清|听见|听到|辨听|倾听|细听|侧耳|察觉|搜寻|搜查|查看|检查|勘察|认出|窥|发现|侦察|察探")
 HEARING = re.compile(r"听|响动|辨音|交谈|喊话|问话|谈话|(?:当面|当众|大声|开口|出声|向我们|给我们)复述")
 SIGHT = re.compile(r"看|视|辨认|刻痕|颜色|目睹|光线|望|观察")
 GROUP = re.compile(r"我们|咱们|大家|全队|一起|一同|共同|两人|两个人|你们")
 SOLO = re.compile(r"瞒着|不告诉|悄悄|独自|我一个人|只有(?:我|你)|只(?:有|让).{0,6}(?:听见|看见|知道)")
-OBS_SKILLS = {"调查","察觉","洞悉","求生","自然","历史","奥秘","宗教"}
-
-
 
 
 def senses(state,key,place,channels):
@@ -170,10 +167,6 @@ def settle(state,plan,draft,text):
     return receipt
 
 
-
-
-
-
 def dialogue(recent,state,key):
     card=state["party"].get(key)
     if not card:return []
@@ -242,7 +235,3 @@ def report(text,state,world,recent,older=None):
            "trail_witnesses":{k:party[k]["id"] for k in (src,dst)},
            "memories":[{"kind":"event","topic":"当面转告的见闻","text":line,"witness":line,"source":"现场","audience":"hero"}]}
     return {**base,"draft":draft}
-
-
-def player_messages(rows):
-    return [{k:v for k,v in m.items() if k not in {"private_observation","individual_accounts"}} for m in rows]

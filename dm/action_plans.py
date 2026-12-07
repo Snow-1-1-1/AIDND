@@ -36,14 +36,14 @@ from adventures import hooks as adventure_hooks
 
 from dm import check_request
 import copy
-from dm import deepseek
-from dm import handbook_service as handbook
+from llm import deepseek
+from books import handbook
 from books import library
 import re
 from books.catalog import spell_details
 from dm import worldbook
 from dm import local_actions
-from dm import persistence
+from storage import persistence
 
 
 def own_turn_boundary(request):

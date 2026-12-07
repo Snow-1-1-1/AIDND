@@ -20,10 +20,10 @@ from dm import handbook_service as handbook
 from dm import identity_facts
 from books import library
 from engine import trade as library_trade
-from dm import quick_build
+from builder import quick_build
 import re
 from dm import worldbook
-from dm import persistence
+from storage import persistence
 
 
 def plain_short_rest(text):
@@ -604,7 +604,7 @@ def fighter_activation(text,state,world):
 
 def creation_checkpoint(text,state,world,recent):
     from engine import rules_physique
-    from dm import growth_drafts
+    from builder import growth_drafts
     from dm import player_languages
     created=(ability_generation.checkpoint(text,state,world) or growth_drafts.checkpoint(text,state,world) or player_languages.checkpoint(text,state,world) or rules_physique.checkpoint(text,state,world) or
              quick_build.resume_background_item(text,state,world,recent) or quick_build.resume_patron_spell(text,state,world,recent) or quick_build.resume_subclass(text,state,world,recent) or quick_build.checkpoint(text,state,world))

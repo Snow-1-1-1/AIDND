@@ -1,7 +1,7 @@
 from engine import protocols
 from engine import rules_images
 from dm import check_request
-from dm import deepseek
+from llm import deepseek
 from dm import retrieval
 
 
@@ -16,7 +16,7 @@ def plan_ops(ctx, feedback=""):
     image_request=rules_images.requested(state,question)
     sources=ctx.get("资料摘录")
     if sources is None:
-        from dm import handbook_service as handbook
+        from books import handbook
         sources=handbook.spell_references(question)
     protocol=protocols.assemble(state,ctx,sources)
     system = retrieval.PRINCIPLES + """

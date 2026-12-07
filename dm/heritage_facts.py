@@ -1,4 +1,5 @@
 """Read-only PHB race names, naming traditions, languages and culture for character creation."""
+from view.creation_catalog import PARENTS
 from functools import lru_cache
 import re
 
@@ -7,10 +8,6 @@ from books.catalog import RACE_ALIAS
 
 
 # Page numbers refer to the local edition. Some name lists continue after a sidebar or page break.
-PARENTS={
-    "丘陵矮人":"矮人","山地矮人":"矮人","高等精灵":"精灵","木精灵":"精灵","卓尔":"精灵",
-    "轻足半身人":"半身人","敦实半身人":"半身人","变体人类":"人类","森林侏儒":"侏儒","岩侏儒":"侏儒",
-}
 NAMES={
     "矮人":("20-0",),"精灵":("22-597","23-0"),"半身人":("27-888",),"人类":("30-384",),
     "龙裔":("33-378","33-891"),"侏儒":("36-391","36-622"),"半精灵":("39-345",),"半兽人":("41-381",),"提夫林":("43-127",),

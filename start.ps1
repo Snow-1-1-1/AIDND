@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $runtimeFiles = @(Get-Item -LiteralPath "$PSScriptRoot/app.py")
-foreach ($package in 'books','engine','dm','adventures') {
+foreach ($package in 'books','llm','engine','adventures','storage','view','builder','dm') {
     $runtimeFiles += Get-ChildItem -LiteralPath "$PSScriptRoot/$package" -Recurse -Filter '*.py' -File
 }
 $latestSource = $runtimeFiles |

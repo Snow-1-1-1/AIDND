@@ -3,7 +3,7 @@ from engine import rules_mending
 from engine import transactions
 import re
 
-from dm import deepseek
+from llm import deepseek
 from books import library
 from engine import rules_minor_magic as magic
 from dm import simple_cast

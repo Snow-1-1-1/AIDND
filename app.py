@@ -11,13 +11,13 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from dm import table_service as table_store
-from dm import reference_service
+from view import reference_service
 from dm import campaign
-from dm import deepseek
+from llm import deepseek
 from books import library
 
 ROOT = Path(__file__).resolve().parent
-RUNTIME_PACKAGES = ("books", "engine", "dm", "adventures")
+RUNTIME_PACKAGES = ("books", "llm", "engine", "adventures", "storage", "view", "builder", "dm")
 RUNNING_CODE_MTIME = max(path.stat().st_mtime_ns // 1_000_000 for path in (
     Path(__file__), *(p for package in RUNTIME_PACKAGES for p in (ROOT/package).rglob("*.py"))
 ))

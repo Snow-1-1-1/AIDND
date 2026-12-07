@@ -1,6 +1,9 @@
+"""Read-only, evidence-first handbook consultation and rule selection."""
+from view.reference_service import query_hits, named_reading, original_passages
+from books.handbook import staff_rules
+from books.handbook import _feat_index, feat_references
 from books.handbook import render_passages
 from books.handbook import (PUBLIC_BOOKS, normalize, lookup, focus, _spell_index, spell_mentions, spell_references, requested_books, proof)
-"""Read-only, evidence-first handbook consultation and rule selection."""
 from engine import characters
 from engine import checks
 from engine import rules_bardic
@@ -16,22 +19,15 @@ from pathlib import Path
 import sqlite3
 from contextlib import closing
 
-from dm import deepseek
+from llm import deepseek
 from engine import rules_inspiration
 from books import handbook_equipment
 from books import library
 from dm import page_search
-from dm import page_overview
+from books import page_overview
 from books import book_tables
 from books import source_context
 from books import handbook_titles
-
-
-
-
-
-
-
 
 
 def consultation(text):
@@ -63,146 +59,6 @@ def explicit_action(text):
         if declaration.startswith("我") and re.search(r"(?:念完[^，,]{0,20}仪式|以仪式(?:施放|施展)|用仪式(?:施放|施展))",declaration):
             return True
     return bool(re.search(r"立即建卡|为(?:主角|同伴|我)建卡|帮我建|我授权|我决定|我要(?:购买|买|升级|施放|施展|装备|攻击)|我(?:施放|举起|攻击)|直接(?:付款|结账|升级)",text))
-
-
-
-
-
-
-
-@lru_cache(maxsize=2)
-def _feat_index(signature):
-    from engine import rules_build
-    result={}
-    with closing(sqlite3.connect(library.DB)) as db:
-        rows=db.execute("SELECT id,name FROM records WHERE kind='phb' AND start BETWEEN 165 AND 170").fetchall()
-    for sid,title in rows:
-        name=re.split(r"[a-z]",title,flags=re.I)[0].strip()
-        if name in rules_build.FEATS:result[name]=sid
-    from books.supplements import SOURCES
-    result.update({name:sid for (kind,name),sid in SOURCES.items() if kind=="feat"})
-    return result
-
-
-def feat_references(text,owned=()):
-    library.prepare()
-    return [library.read(sid) for name,sid in _feat_index(library._ready).items()
-            if name in text and ("专长" in text or name in owned or text.strip()==name)]
-
-
-
-
-def query_hits(question, extra=()):
-    if page_overview.markdown_page(question,standalone=False):return []
-    from dm import spell_options
-    cleaned = re.sub(r"^(查规则|查手册|查条文|规则咨询)[：:\s]*","",question)
-    books=requested_books(question)
-    named=handbook_titles.groups(question,books)
-    if named and not extra and handbook_titles.heading_only(question):
-        return handbook_titles.readings(named,limit=15)
-    combined={}
-    if "phb" in books and not re.search(r"第\s*\d+\s*页",cleaned):
-        combined.update((h["id"],h) for h in spell_options.references(cleaned))
-        for start,_,sid in spell_mentions(cleaned):
-            if re.search(r"(?:施展|施放|吟唱|释放)(?:了)?\s*[《「“]?$",cleaned[:start]):
-                combined[sid]=library.read(sid)
-    combined.update((h["id"],h) for h in handbook_titles.readings(named))
-    if not re.search(r"第\s*\d+\s*页",question):
-        if rules_inspiration.holding_question(cleaned):
-            combined.update((h["id"],h) for h in rules_inspiration.holding_sources() if h["kind"] in books)
-        if "dmg" in books:
-            from dm import dmg_facts
-            combined.update((h["id"],h) for h in dmg_facts.references(cleaned) if h["kind"] in books)
-        if "phb" in books:
-            if re.search(r"几环|最高环阶|法术位",cleaned) and re.search(r"[0-9一二三四五六七八九十]+\s*级",cleaned):
-                from books.catalog import CLASS
-                for job in CLASS:
-                    if job in cleaned:
-                        table=next((h for h in lookup(job+"职业表",["phb"],4)
-                                    if h["title"].replace("游荡着","游荡者").endswith(job+"职业表")),None)
-                        if table:combined.setdefault(table["id"],table)
-            from engine import ability_sources
-            combined.update((h["id"],h) for h in handbook_equipment.references(cleaned))
-            for ref in ability_sources.anticipated(cleaned):
-                if hit:=library.read(ref):combined[ref]=hit
-            combined.update((h["id"],h) for h in feat_references(cleaned))
-        combined.update((h["id"],h) for h in page_search.procedures(cleaned,books))
-        combined.update((h["id"],h) for h in book_tables.table_evidence(cleaned) if h["kind"] in books)
-        for h in source_context.supplement(cleaned,list(combined.values())):
-            if h["kind"] in books:combined.setdefault(h["id"],h)
-        if "phb" in books:
-            combined.update((h["id"],h) for h in spell_references(cleaned))
-    for q in [*extra,cleaned]:
-        for hit in lookup(q,books,5):
-            combined.setdefault(hit["id"],hit)
-            fig=hit.get("figure")
-            if fig:
-                record=library.read(fig["id"])
-                if record:combined.setdefault(record["id"],record)
-    return [hit for hit in combined.values() if hit["kind"] in books][:15]
-
-
-
-
-def original_passages(question, notice="", *, named=None):
-    selected=handbook_titles.groups(question,requested_books(question)) if named is None else named
-    if selected and (choice:=handbook_titles.clarify(selected)):return choice
-    if (named is None and not selected and set(requested_books(question))&{'phb','dmg'} and
-            handbook_titles.quoted_subjects(question) and handbook_titles.raw_request(question)):
-        labels='、'.join(handbook_titles.quoted_subjects(question))
-        return f'所指书中的具名条目未匹配到“{labels}”。可以给我物理页码、章节名或另一个标题写法。',[]
-    hits=handbook_titles.readings(selected) if selected else query_hits(question)[:3]
-    return render_passages(question,hits,selected,notice)
-
-
-def named_reading(question,recent=()):
-    """Explicit requests for public reading and replies to a confirmed library menu."""
-    wealth=re.fullmatch(r"(?:请问|请查一下)?([\u4e00-\u9fff]{2,5}?)(?:的)?(?:起始财富|起始资金|起始金币)(?:是多少|有多少|怎么算|怎么掷|范围是多少)[？?。]?",question.strip())
-    if wealth:
-        from books.catalog import CLASS
-        from engine.rules_build import wealth_rule
-        job=wealth[1]
-        if job in CLASS:
-            count,multiplier,source=wealth_rule(job)
-            formula=f"{count}d4"+(f" × {multiplier}" if multiplier!=1 else "")
-            return f"{job}选择职业起始财富时掷 {formula}，可得 {count*multiplier} 至 {4*count*multiplier} 金币。",[source]
-    appendix=re.fullmatch(r"(?:请)?(?:查看|打开|读一下|查)(?:《?凡戴尔的失落矿坑》?|战役|模组)?附录[AaＡ]?\s*(?:里|中|的|[：: ])*[《「“]?([^《》「」“”，。！？?]{1,65}?)[》」”]?(?:的)?(?:原文|条目)?[。？?]?",question.strip())
-    if appendix:
-        name=appendix[1].strip()
-        for hit in library.lookup(name,["campaign"],4):
-            if not library.adventure_item_entry(hit):continue
-            title=hit["text"].splitlines()[0].removeprefix("#### ")
-            names=re.fullmatch(r"(.+?)\s+((?:\+1 )?[A-Za-z].*)",title)
-            if names and any(library.book_index.compact(name)==library.book_index.compact(n) for n in names.groups()):
-                quote=next((line for line in hit["text"].splitlines()[1:] if line.strip()),title)
-                return hit["text"],[{"id":hit["id"],"title":hit["title"],"quote":quote}]
-        return f"魔法物品附录中没有找到名为“{name}”的条目。",[]
-    if choice:=handbook_titles.followup(question,recent,render=original_passages):return choice
-    if handbook_titles.contents_request(question):
-        library.prepare()
-        pages=handbook_titles.contents_pages(str(library.DB),library._ready)
-        headings=[];refs=[]
-        for book in requested_books(question):
-            if book not in pages:continue
-            h=library.read(f'{book}:p{pages[book]}');headings.append(f'《{library.LABELS[book]}》目录 · PDF 第 {pages[book]} 页\n'+h['text'])
-            refs.append({'id':h['id'],'title':h['title'],'quote':h['text'].splitlines()[0]})
-        if refs:return '\n\n'.join(headings),refs
-    if not handbook_titles.standalone_reading(question):return None
-    if page_overview.markdown_page(question,standalone=False):return None
-    return original_passages(question)
-
-
-def staff_rules(question):
-    match=re.fullmatch(r"(?:查规则[：: ]*)?(蜘蛛法杖|防护法杖|魔法飞弹魔杖)(?:的)?(能施放哪些法术|可以施放哪些法术|有哪些法术|有几次充能|充能上限是多少|什么时候恢复充能|怎么恢复充能|用完充能会怎样)[？?。]?",question.strip())
-    if not match:return
-    item,topic=match.groups()
-    hits=library.lookup(item,["campaign"],1)
-    if not hits or not library.adventure_item_entry(hits[0]):return
-    hit=hits[0]
-    recovery=any(word in topic for word in ("恢复","用完"))
-    quote=next((line for line in hit["text"].splitlines() if "充能" in line and
-                (("黎明" in line or "黄昏" in line) if recovery else "持" in line and "法术" in line or "手持法杖" in line)),None)
-    if quote:return quote+" [1]",[{"id":hit["id"],"title":hit["title"],"quote":quote}]
 
 
 def local_facts(question,state=None):
@@ -289,7 +145,7 @@ def local_facts(question,state=None):
     if not ritual:
         ritual=re.fullmatch(r"(我|主角|同伴|队友)(?:「([^」]+)」)?(?:用|以)仪式(?:施放|施展)「?([\u3400-\u9fff]{2,16}?)」?(?:需要多久|要多久|需要多长时间|要几分钟)[呢啊]?[？?。]?",question.strip())
     if ritual and state:
-        from dm import player_catalog
+        from view import player_catalog
         card=state["party"].get("hero" if ritual[1] in {"我","主角"} else "companion")
         if not card:return "这名队员还没有角色卡。",[]
         if ritual[2] and card["name"]!=ritual[2]:return "角色卡已变更，请从当前角色的法术清单重新查询。",[]
@@ -314,9 +170,9 @@ def local_facts(question,state=None):
     from dm import maneuver_questions
     if maneuvers:=maneuver_questions.answer(question,state):return maneuvers
     from dm import spell_facts
-    from dm import spell_options
-    from dm import build_facts
-    from dm import dmg_facts
+    from books import spell_options
+    from builder import build_facts
+    from books import dmg_facts
     return rules_inspiration.holding_answer(question) or spell_facts.answer(question) or spell_options.answer(question) or build_facts.answer(question) or dmg_facts.answer(question) or handbook_equipment.answer(question)
 
 
@@ -774,7 +630,7 @@ def _other_sheet_answer(text,state):
             if pearl:slots.append(f"珍珠恢复的契约位 3环 剩余 {pearl}")
         content="、".join(slots) or "无"
     else:
-        from dm import player_catalog
+        from view import player_catalog
         rows=player_catalog.view(c)["spellbook"]
         scope={"已准备的法术":"prepared","已学的法术":"known","可施放的法术":"available"}[subject]
         entries=[]
