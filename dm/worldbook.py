@@ -241,7 +241,12 @@ storyline={"route":"主线或支线","id":"真正据以推进的本轮campaign�
 主线沿战役书的初始事实、因果、地点及人物动机推进。玩家可跳过遭遇、解散势力或离开主线；只在行为改变局势后登记新的主线锚点。支线保留上个锚点。NPC给线索、机会或有期限的邀请，让玩家决定是否行动。"""
 
 
-def validate(draft,ctx):
+def opening_request(text):
+    return text.strip().rstrip("。！？!?").strip() in {
+        "开始吧","开始","我准备好了","准备好了","出发","出发吧","启程","动身","走吧"}
+
+
+def validate(draft,ctx,*,last_attempt=False):
     updates=draft.get("npc_updates",[])
     if not isinstance(updates,list) or len(updates)>18:
         raise ValueError("人物变更须少于19项")
@@ -272,8 +277,25 @@ def validate(draft,ctx):
     story=draft.get("storyline") or {}
     if not isinstance(story,dict) or story.get("route","主线") not in ("主线","支线"):
         raise ValueError("路线无效")
-    if story.get("id") and (story["id"] not in ids or not story["id"].startswith("campaign:") or not story.get("cause")):
-        raise ValueError("主线变化须关联本轮实查的战役书和已发生的原因")
+    anchor=story.get("id")
+    if not anchor:return
+    available={sid for sid in ids if sid.startswith("campaign:")}
+    def section(sid):
+        return re.sub(r"^(campaign:L\d+):\d+$",r"\1",sid) if isinstance(sid,str) else None
+    registered=ctx.get("_registered_story",ctx.get("主线与人物",{}).get("最近主线锚点",[]))
+    if isinstance(anchor,str) and any(section(anchor)==section(row.get("id")) for row in registered):
+        story["id"]=""
+        return
+    matches=[sid for sid in available if section(sid)==section(anchor)]
+    if isinstance(anchor,str) and anchor in available:story["id"]=anchor
+    elif len(matches)==1:story["id"]=matches[0]
+    elif last_attempt:
+        story["id"]=""
+        return
+    else:
+        raise ValueError('本轮未查到该 campaign 资料，若主线锚点未切换至新章节请将 storyline.id 置为空串 ""，或仅填写本轮资料摘录中的 campaign id：'+("、".join(sorted(available)) or "无"))
+    if not isinstance(story.get("cause"),str) or not story["cause"].strip():
+        raise ValueError("主线变化须关联已发生的原因")
 
 
 def canonical_people(people,updates,*,place="",scene=""):

@@ -103,6 +103,12 @@ def _run(action_id, text):
             reply["before_adventure"]=True
             persistence.advance(action_id,stage,"resolved",reply)
             continue
+        if (stage=="new" and lost and world["location"]=="冒险启程前" and not world.get("story")
+                and worldbook.opening_request(text)):
+            opening=adventure_hooks.for_campaign(world).adventure_opening.checkpoint(text,state,world)
+            if opening:
+                persistence.advance(action_id,stage,"initiative",opening)
+                continue
         if stage=="new" and not lost and not world.get("story"):
             reply={"state":state,"world":world,"plan":{},"sources":[],"outcomes":[],"fixed_reply":worldbook.opening(world)}
             state["scene_location"]=world["location"]
@@ -511,7 +517,8 @@ def _run(action_id, text):
             ctx["_prior_secrets"]={m["topic"]:m for m in world["memories"] if m["kind"]=="secret" and not m.get("sealed")}
             if lost and ck["plan"].get("risk"):
                 ck["plan"]["risk"]=adventure_hooks.for_campaign(world).adventure_bridge.public_risk(ctx,after,ck["plan"]["risk"])
-            ctx["_engine_settled"]=True
+            ctx["_engine_settled"]=after!=state
+            ctx["_registered_story"]=world.get("story",[])
             if ck["plan"].get("concealed") and ck["plan"].get("observed_scene"):
                 threat=after["concealed_threats"][ck["plan"]["concealed"]["key"]]
                 name=threat["owner"]
@@ -522,7 +529,19 @@ def _run(action_id, text):
                 draft=narration.resolve({},{},[],[],{},observation=facts)
                 ck["plan"].pop("risk",None)
             else:
-                draft = narration.resolve(ctx,ck["plan"],ck["outcomes"],ck["rolls"],after,people=world.get("people",{}))
+                try:
+                    draft = narration.resolve(ctx,ck["plan"],ck["outcomes"],ck["rolls"],after,people=world.get("people",{}))
+                except narration.InvalidScene:
+                    if world["location"]!="冒险启程前" or world.get("story") or not new_hero:raise
+                    if lost:
+                        opening=adventure_hooks.for_campaign(world).adventure_opening.standard_opening(after)
+                        if not opening:raise
+                        ck["plan"].update(opening["plan"])
+                        ck["sources"].extend(opening["sources"])
+                        draft=opening["plan"]["road_scene"]
+                    else:
+                        draft={"observations":worldbook.opening(world),"location":world["location"],
+                               "canonical_scene":True,"minutes":0,"memories":[]}
             for key,threat in after.get("concealed_threats",{}).items():
                 worldbook.keep_threat(world,key,threat,action_id)
             if "_whispers" in draft:

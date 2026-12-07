@@ -289,6 +289,7 @@ def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=No
 
 
 def starts_adventure(text):
+    if worldbook.opening_request(text):return True
     positive=re.sub(r"(?:等我|等到|准备好后再|别|不要|暂不|先不|不用|等会再|稍后再).{0,7}(?:出发|启程|开始冒险|开场|进剧情|动身)","",text)
     return bool(re.search(r"出发|启程|开始冒险|开始战役|进入战役|进入剧情|开始剧情|(?:模组|战役书|战役).{0,3}开场|开场.{0,3}(?:委托|场景)",positive))
 
@@ -408,6 +409,10 @@ def wager_scene(ctx,op,public,state,people):
                             "cause":settlement,"interest":event}]}
 
 
+class InvalidScene(deepseek.ModelError):
+    """All scene drafts failed validation."""
+
+
 def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
     if facts:=observation:
         return {"observations":play_scene(facts)["scene"],"location":facts["地点"],"minutes":0,"canonical_scene":True}
@@ -487,7 +492,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         return result
     lens=(retrieval.survey_context(ctx) if ctx.get("此处原模组与实际变化") and retrieval.ordinary_survey(ctx.get("输入",""),state)
           and all(o.get("op")=="check" for o in plan.get("ops",[])) else ctx)
-    request = {k:v for k,v in lens.items() if k not in ("权威角色与战局","资料摘录","_prior_secrets")}
+    request = {k:v for k,v in lens.items() if k not in ("权威角色与战局","资料摘录","_prior_secrets","_registered_story","_engine_settled")}
     if hero:=state["party"].get("hero"):
         request["第二人称视角"]=f"本轮的「你」就是{hero['name']}。"
     if shared:=ctx.get("权威角色与战局",{}).get("仅当前交谈对象亲历的双方私语"):
@@ -645,7 +650,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
                 adventure_hooks.for_campaign(ctx).adventure_bridge.validate(ctx,draft,state,ops,rolls)
             rules_images.check_scene(draft,state,ops,ctx.get("输入",""))
             rules_inspiration.validate_awards(draft,state,ctx.get("输入",""))
-            worldbook.validate(draft,ctx)
+            worldbook.validate(draft,ctx,last_attempt=attempt==2)
             if people is not None and draft.get("npc_updates"):
                 draft["npc_updates"]=worldbook.canonical_people(people,draft["npc_updates"],place=draft.get("location") or ctx["当前地点"],scene=draft["observations"])
             worldbook.apply_route(draft,ctx)
@@ -704,7 +709,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         elapsed=max(0,state.get("minutes",0)-ctx.get("权威角色与战局",{}).get("minutes",0))
         return {"observations":f"你们在{ctx['当前地点']}完成了这次休息。"+" ".join(public),
                 "minutes":elapsed,"location":ctx["当前地点"],"memories":[],"canonical_scene":True}
-    if ctx.get("_engine_settled") or (ops and (public or rolls)):
+    if public or rolls or (ops and ctx.get("_engine_settled")):
         lines=[line.strip() for line in public if isinstance(line,str) and line.strip()]
         guidance=plan.get("guidance") or ""
         # Use the planner's emphasis without printing private instructions.
@@ -715,7 +720,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         summary=" ".join(dict.fromkeys(lines))
         return {"observations":(summary or f"你仍在{ctx['当前地点']}。")+" 你接下来怎么做？","minutes":0,
                 "location":ctx["当前地点"],"memories":[],"canonical_scene":True}
-    raise deepseek.ModelError("场景与记录未能对齐，已保留本轮结算，可继续此回合。")
+    raise InvalidScene("场景与记录未能对齐，可重试本轮。"+request.get("修正要求",""))
 
 
 def remember(world, draft, engine_minutes, action_id, *, outcomes=None):

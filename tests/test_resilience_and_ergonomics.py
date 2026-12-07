@@ -16,12 +16,42 @@ from tests.test_rules import make
 class TurnResilience(unittest.TestCase):
     def test_settled_empty_plan_uses_public_receipt(self):
         ctx={"输入":"等等","世界档案":[],"资料摘录":[],"当前地点":"营地","_engine_settled":True}
-        for public in ([],["冰墙出现在30尺处。"]):
-            with patch.object(deepseek,"ask",return_value={"observations":"","memories":[]}) as model:
-                scene=narration.resolve(ctx,{"ops":[],"guidance":"庄家藏了牌"},public,[],{"party":{}})
-            self.assertEqual(model.call_count,3)
-            self.assertIn(public[0] if public else "营地",scene["observations"])
-            self.assertNotIn("藏了牌",scene["observations"])
+        public=["冰墙出现在30尺处。"]
+        with patch.object(deepseek,"ask",return_value={"observations":"","memories":[]}) as model:
+            scene=narration.resolve(ctx,{"ops":[],"guidance":"庄家藏了牌"},public,[],{"party":{}})
+        self.assertEqual(model.call_count,3)
+        self.assertIn(public[0],scene["observations"])
+        self.assertNotIn("藏了牌",scene["observations"])
+
+    def test_pure_narrative_and_campaign_anchors(self):
+        ctx={"输入":"我听他继续说。","世界档案":[],"当前地点":"营地",
+             "资料摘录":[{"id":"campaign:L134:1","kind":"campaign","title":"沿途","text":"车队经过。"}],
+             "主线与人物":{"最近主线锚点":[{"id":"campaign:L122"}]}}
+        body="雨点敲在车篷上，车夫停下来听你说话。"
+        for anchor,expected,count in (("campaign:L122","",1),("campaign:L134","campaign:L134:1",1),("campaign:L999","",3)):
+            draft={"observations":body,"location":"营地","minutes":0,"memories":[],
+                   "storyline":{"id":anchor,"cause":"车队经过","route":"主线"}}
+            with self.subTest(anchor=anchor), patch.object(deepseek,"ask",side_effect=lambda *a,**kw:deepcopy(draft)) as model:
+                result=narration.resolve(ctx,{"ops":[]},[],[],{"party":{}})
+                self.assertEqual((result["observations"],result["storyline"]["id"],model.call_count),(body,expected,count))
+                if count==3:self.assertIn("campaign:L134:1",model.call_args_list[1].args[1]["修正要求"])
+        with patch.object(deepseek,"ask",return_value={"observations":"","memories":[]}):
+            with self.assertRaises(deepseek.ModelError):narration.resolve(ctx,{"ops":[]},[],[],{"party":{}})
+
+    def test_colloquial_opening(self):
+        for prompt in ("开始吧","开始","我准备好了","准备好了","出发","出发吧","启程","动身","走吧"):
+            with self.subTest(prompt=prompt), tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,AIDM_SAVE=str(Path(folder)/"table.sqlite")):
+                persistence.init()
+                with persistence.connection() as db:
+                    state,world=persistence.game(db)
+                    make(state)
+                    db.execute("UPDATE game SET state=?", (persistence.dump(state),))
+                with patch.object(deepseek,"ask",side_effect=AssertionError("标准开场无需模型")):
+                    result=campaign.run("start",prompt)
+                self.assertIn("无冬城",result["location"])
+                with persistence.connection() as db:
+                    _,world=persistence.game(db)
+                    self.assertTrue(world["story"][0]["id"].startswith("campaign:"))
 
     def test_resume_or_cancel_empty_rolled_save(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,AIDM_SAVE=str(Path(folder)/"turn.sqlite")):
@@ -32,14 +62,15 @@ class TurnResilience(unittest.TestCase):
                 db.execute("UPDATE game SET state=?", (persistence.dump(state),))
             with persistence.connection() as db:state,world=persistence.game(db)
             ck={"rolls":[],"state":state,"world":world,"plan":{"ops":[]},"sources":[],"outcomes":[]}
-            for action in ("discard","resume"):
+            for action in ("discard","opening"):
                 persistence.start(action,"我在这里等候。")
                 persistence.advance(action,"new","rolled",ck)
                 self.assertTrue(campaign.snapshot()["pending"]["can_discard"])
                 if action=="discard":persistence.cancel(action)
                 else:
                     with patch.object(deepseek,"ask",return_value={"observations":"","memories":[]}):
-                        campaign.run(action,"我在这里等候。")
+                        result=campaign.run(action,"我在这里等候。")
+                        self.assertIn("无冬城",result["location"])
                     with persistence.connection() as db:
                         self.assertEqual(db.execute("SELECT stage FROM turns WHERE id=?",(action,)).fetchone()[0],"done")
                 self.assertIsNone(campaign.snapshot()["pending"])

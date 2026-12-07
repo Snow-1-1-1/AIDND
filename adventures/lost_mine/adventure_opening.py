@@ -44,7 +44,7 @@ def bits(text):
 def checkpoint(text,state,world,witnessed=None):
     hero=state.get("party",{}).get("hero",{})
     if not hero or hero.get("status")!="alive" or state.get("combat",{}).get("active") or not text or ALT.search(text):return None
-    first=(world.get("epoch",0)==0 and world["location"]=="冒险启程前" and not world.get("story"))
+    first=(world["location"]=="冒险启程前" and not world.get("story"))
     parts=bits(text)
     if not parts:return None
     payment_query=re.fullmatch(r"(?:我(?:的)?|这次|这趟)?护送(?:货车)?(?:的)?(?:报酬|工钱)(?:是谁付的?|谁来付|谁付的?|是多少|有多少|到账了吗|已经领了吗|结清了吗)[？?。]?",text.strip())
@@ -55,28 +55,31 @@ def checkpoint(text,state,world,witnessed=None):
             return {"state":state,"world":world,"plan":{},"sources":[],"outcomes":[],"evidence":[],
                     "fixed_reply":f"巴森补给店的交货账上已登记你领取了 {paid} 金币，付款人是{adventure_delivery.MERCHANT}。"}
     if first:
-        if not any(START.fullmatch(p) for p in parts) or not all(any(pat.fullmatch(p) for pat in (READY,START,HEAR,WAIT)) for p in parts):return None
-    else:
-        # A request to recall recruitment draws only on this character's witnessed offer.
-        if not payment_query and (not all(HEAR.fullmatch(p) or TERMS.fullmatch(p) for p in parts) or not re.search(r"回想|回忆|回顾|当时|当初",text)):return None
-        epoch=world.get("epoch",0)
-        accounts=[m for m in world.get("memories",[]) if m.get("visible") and m.get("epoch")==epoch and m.get("text") in (JOB,DEPARTED)]
-        if not accounts:return None
-        actions={m.get("action") for m in accounts if m.get("action")}
-        seen={a for a in actions if witnessed and witnessed(a,epoch,hero["id"])}
-        known={m["text"] for m in accounts if m.get("action") in seen}
+        explicit=any(START.fullmatch(p) for p in parts) and all(
+            any(pat.fullmatch(p) for pat in (READY,START,HEAR,WAIT)) for p in parts)
+        return standard_opening(state) if explicit or worldbook.opening_request(text) else None
+    # A request to recall recruitment draws only on this character's witnessed offer.
+    if not payment_query and (not all(HEAR.fullmatch(p) or TERMS.fullmatch(p) for p in parts) or not re.search(r"回想|回忆|回顾|当时|当初",text)):return None
+    epoch=world.get("epoch",0)
+    accounts=[m for m in world.get("memories",[]) if m.get("visible") and m.get("epoch")==epoch and m.get("text") in (JOB,DEPARTED)]
+    if not accounts:return None
+    actions={m.get("action") for m in accounts if m.get("action")}
+    seen={a for a in actions if witnessed and witnessed(a,epoch,hero["id"])}
+    known={m["text"] for m in accounts if m.get("action") in seen}
+    if payment_query and JOB in known:
+        return {"state":state,"world":world,"plan":{},"sources":[],"outcomes":[],"evidence":[],
+                "fixed_reply":JOB.replace("在这里","在无冬城")+" 交货账上还没有你领取这笔报酬的记录。"}
+    if payment_query:return {"state":state,"world":world,"plan":{},"sources":[],"outcomes":[],"evidence":[],
+                             "fixed_reply":"这位角色没有亲历这份护送约定的记录。"}
+    return {"state":state,"world":world,"plan":{},"sources":[],"outcomes":[],"evidence":[],
+            "fixed_reply":"\n\n".join(line.replace("在这里","在无冬城") for line in (JOB,DEPARTED) if line in known)
+                          or "这位角色的亲历记录里没有当初听取护送委托的经过。"}
+
+
+def standard_opening(state):
     hits=sources()
     if not hits:return None
     hook,road=hits
-    if not first:
-        if payment_query and JOB in known:
-            return {"state":state,"world":world,"plan":{},"sources":[],"outcomes":[],"evidence":[],
-                    "fixed_reply":JOB.replace("在这里","在无冬城")+" 交货账上还没有你领取这笔报酬的记录。"}
-        if payment_query:return {"state":state,"world":world,"plan":{},"sources":[],"outcomes":[],"evidence":[],
-                                 "fixed_reply":"这位角色没有亲历这份护送约定的记录。"}
-        return {"state":state,"world":world,"plan":{},"sources":[],"outcomes":[],"evidence":[],
-                "fixed_reply":"\n\n".join(line.replace("在这里","在无冬城") for line in (JOB,DEPARTED) if line in known)
-                              or "这位角色的亲历记录里没有当初听取护送委托的经过。"}
     def memory(topic,body,source):
         return {"kind":"event","topic":topic,"text":body,"witness":body,"source":source["id"],"audience":"hero"}
     scene={"observations":"\n\n".join((INTRO,JOB,DEPARTED,"你接下来打算做什么？")),"location":PLACE,"minutes":0,"canonical_scene":True,
