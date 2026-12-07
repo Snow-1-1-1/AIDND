@@ -94,8 +94,12 @@ def check_holding_answer(question,explanation,evidence,materials):
 SCHEMA="""character_detail: actor,roleplay:{traits:[至多两项],ideal,bond,flaw} 登记玩家亲自写出或明确委托拟写的人设。create也可附roleplay，仅作扮演描述。inspiration: actor,mode:use/give/cancel；use须指定roll:attack/check/save，可附ability或target筛选下一次自己的实际掷骰。give指定另一名有独立角色卡的队员和reason。只在玩家主动决定使用或赠与时操作。获得激励由场景主持酌情奖励。"""
 
 
+def relevant(text):
+    return bool(re.search(r"(?<!诗人)激励|个性特点|人物特点|理想|牵绊|羁绊|性格缺点|改人设",text))
+
+
 def references(text):
-    if re.search(r"(?<!诗人)激励|个性特点|人物特点|理想|牵绊|羁绊|性格缺点",text):
+    if relevant(text):
         return [h for sid in (TRAIT,GAIN,USE) if (h:=library.read(sid))]
     return []
 

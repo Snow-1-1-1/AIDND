@@ -1,6 +1,8 @@
 """Assemble planner contracts from character sheets, indexed sources and active mechanics."""
 from engine import rules_feat_support, rules_feats, rules_dragonborn, rules_gnomes
 from books import library
+from engine import item_actions, oath_atonement, rules_dmg_options, rules_inspiration
+from engine import rules_ram_ring, rules_recuperation, rules_social, rules_supplies, rules_travel
 from engine import rules_contests, rules_group_checks, rules_shatter
 
 from engine import rules_hiding, rules_barbarian_attack, rules_precision, rules_parry
@@ -138,6 +140,27 @@ def assemble(state=None,world=None,sources=()):
     spells.update(SPELL_SOURCES[row["id"]] for row in sources if row.get("id") in SPELL_SOURCES)
     spells.update(n for n in SPELL_CONTRACTS if n and n in relevant)
     intents=world.get("protocol_intents",[])
+    question=world.get("输入","")
+    supplies=rules_supplies.REQUEST.search(question)
+    wagon=any(world.get(field) for field in ("受托货车仍可用","本段受托货车行程","已见证的原货车出发地"))
+    if "travel" in intents or wagon or supplies or rules_travel.relevant(question) or state.get("road_journey") or state.get("travel"):
+        parts.append(rules_travel.SCHEMA)
+    if supplies:
+        parts.append(rules_supplies.SCHEMA)
+    if world.get("商行规则"):
+        parts.append(world["商行规则"])
+    for applies,module in ((rules_social.relevant(question),rules_social),
+                           (rules_recuperation.INTEREST.search(question),rules_recuperation),
+                           (mobility.related(question),mobility),
+                           (rules_inspiration.relevant(question),rules_inspiration),
+                           (oath_atonement.action_request(question),oath_atonement),
+                           (rules_dmg_options.mentions(question),rules_dmg_options)):
+        if applies:
+            parts.append(module.SCHEMA)
+    book_terms=("骰表","随机表","随机遭遇","可选规则","特殊进度")
+    if any(":t-" in row.get("id","") or any(term in row.get("title","")+row.get("text","") for term in book_terms)
+           for row in sources):
+        parts.extend(item_actions.CONTRACTS[key] for key in ("book_table","book_progress","book_option"))
     building=not party or "build" in intents or any(word in relevant for word in ("建卡","升级","兼职","自定义背景"))
     for card in party.values():
         if card.get("away") or card.get("status") in ("dead","escaped"):continue
@@ -170,6 +193,17 @@ def assemble(state=None,world=None,sources=()):
         for field,module in (("familiar",familiars),("beast_companion",beasts),("downtime",rules_downtime)):
             if card.get(field):parts.append(module.SCHEMA)
         inventory=card.get("inventory",{})
+        for item,operation in (("治疗药水","drink_healing_potion"),("高等治疗药水","drink_healing_potion"),
+                               ("强效治疗药水","drink_healing_potion"),("极效治疗药水","drink_healing_potion"),
+                               ("防护法杖","staff_mage_armor"),("法力再生珍珠","pearl_of_power")):
+            if inventory.get(item,0)>0:
+                parts.append(item_actions.CONTRACTS[operation])
+        if inventory.get("公羊戒指",0)>0:
+            parts.append(rules_ram_ring.SCHEMA)
+        if card.get("inspiration"):
+            parts.append(rules_inspiration.SCHEMA)
+        if card.get("oath_atonement",{}).get("stage") in oath_atonement.PENDING:
+            parts.append(oath_atonement.SCHEMA)
         magic_items=bool(card.get("attuned") or card.get("item_charges"))
         if not magic_items and inventory:
             library.prepare()

@@ -21,17 +21,18 @@ import re
 import unicodedata
 
 OPS = {"book_table","book_progress","book_binding","book_option","attune","unattune","wear_magic","charges","pearl_of_power","staff_self_armor","staff_mage_armor","staff_shield","drink_healing_potion"}
-SCHEMA = """
-卷轴和充能物品施法用cast(item=背包中的确切物品,spell=施展的法术,rank=可选升环)，不用另扣充能或法术位。
-喝治疗药水或给队友喂药用 drink_healing_potion，actor 持药并使用动作，target 为自己或能接触到的队友，item 为背包中确切的药水名称，source 为城主指南第140页治疗药水表或普通治疗药水的战役附录条目。
-使用防护法杖施放法师护甲用 staff_mage_armor，target 为可触及的自愿目标，给他人施放时填 willing_targets，item 为防护法杖，source 为战役附录物品原文。这个动作自行扣除充能。防护法杖施放护盾术用 staff_shield，消耗动作和2充能。
-法力再生珍珠用 pearl_of_power，item 为法力再生珍珠，source 取物品条文，rank 选择已消耗法术位的原环阶。兼职角色选择契约位时填 pact:true。命令语、动作与黎明次数由引擎核对。
-读书操作均需要source=本轮实际查到的原文id。book_table：table为原文骰表的表头（如温度），由后端选行掷骰；hidden=true用于主持暗表。
-book_option：只有玩家明确提出采用或停用书内可选规则时才提交 name、enabled（布尔）、quote（具体条文）、source；在后续检定中先确认该规则已开启。击杀经验和角色数据始终依既定游戏设置结算。
-book_progress：actor、name、delta（带符号整数）、unit、reason、quote（逐字支撑本次变更的条文）；维护条文要求的特殊进度或次数，不能修改金币、经验、职业资源或生命值。
-book_binding：针对书中有规则且会影响后续场景的契约、诅咒、魔法物品特性或世界条件，保存其适用范围和解除条件。subject取在场角色位或当前地点/物件确切名称，name、trigger、consequence、end_condition、reason、quote逐字规则、minutes（有定时才填）。 mode:'end'仅依已满足的解除条件结束同名记录。绑定仅提供后续裁定的事实，数值变化仍用本引擎操作。
-attune/unattune：actor、item（背包的确切魔法物品）、source（物品自己条文）， spend_short_rest 默认为true，为专注同调经过一小时，不能和另一个同调合并；若刚完成同一短休传false。wear_magic：actor,item,source,worn（布尔）表示着装/卸下饰品。charges：actor,item,source,amount（使用正整数充能）或 mode:'dawn' / 'dusk'（按物品条文在黎明 / 黄昏恢复）；数值和骰式读取物品条文。
-"""
+CONTRACTS = {
+    "cast": "卷轴和充能物品施法用cast(item=背包中的确切物品,spell=施展的法术,rank=可选升环)，不用另扣充能或法术位。",
+    "drink_healing_potion": "喝治疗药水或给队友喂药用 drink_healing_potion，actor 持药并使用动作，target 为自己或能接触到的队友，item 为背包中确切的药水名称，source 为城主指南第140页治疗药水表或普通治疗药水的战役附录条目。",
+    "staff_mage_armor": "使用防护法杖施放法师护甲用 staff_mage_armor，target 为可触及的自愿目标，给他人施放时填 willing_targets，item 为防护法杖，source 为战役附录物品原文。这个动作自行扣除充能。防护法杖施放护盾术用 staff_shield，消耗动作和2充能。",
+    "pearl_of_power": "法力再生珍珠用 pearl_of_power，item 为法力再生珍珠，source 取物品条文，rank 选择已消耗法术位的原环阶。兼职角色选择契约位时填 pact:true。命令语、动作与黎明次数由引擎核对。",
+    "book_table": "读书操作均需要source=本轮实际查到的原文id。book_table：table为原文骰表的表头（如温度），由后端选行掷骰；hidden=true用于主持暗表。",
+    "book_option": "book_option：只有玩家明确提出采用或停用书内可选规则时才提交 name、enabled（布尔）、quote（具体条文）、source；在后续检定中先确认该规则已开启。击杀经验和角色数据始终依既定游戏设置结算。",
+    "book_progress": "book_progress：actor、name、delta（带符号整数）、unit、reason、quote（逐字支撑本次变更的条文）；维护条文要求的特殊进度或次数，不能修改金币、经验、职业资源或生命值。",
+    "book_binding": "book_binding：针对书中有规则且会影响后续场景的契约、诅咒、魔法物品特性或世界条件，保存其适用范围和解除条件。subject取在场角色位或当前地点/物件确切名称，name、trigger、consequence、end_condition、reason、quote逐字规则、minutes（有定时才填）。 mode:'end'仅依已满足的解除条件结束同名记录。绑定仅提供后续裁定的事实，数值变化仍用本引擎操作。",
+    "attune": "attune/unattune：actor、item（背包的确切魔法物品）、source（物品自己条文）， spend_short_rest 默认为true，为专注同调经过一小时，不能和另一个同调合并；若刚完成同一短休传false。wear_magic：actor,item,source,worn（布尔）表示着装/卸下饰品。charges：actor,item,source,amount（使用正整数充能）或 mode:'dawn' / 'dusk'（按物品条文在黎明 / 黄昏恢复）；数值和骰式读取物品条文。",
+}
+SCHEMA = "\n".join(CONTRACTS.values())
 
 
 
