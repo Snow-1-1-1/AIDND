@@ -103,18 +103,26 @@ def nearby_units(state,casts):
     return result
 
 
-def empty_cast(ctx,state):
-    """Resolve an unexecuted, named spell request without narrating a cast."""
+def requested_spell(ctx,state):
     from dm import handbook_service as handbook
     text=ctx.get("输入","")
-    if not re.search(r"我(?:们)?(?:想|要|决定|打算|请|让|用|试|施|使|叫)|^(?:(?:对|向|朝).{1,24})?(?:释放|施放|施展|使用)",text):return None
-    if re.search(r"另外|接着(?:去|拿|买|攻击)|同时(?:去|买|攻击)|随后(?:去|买|攻击)",text):return None
+    if ctx.get("mode")=="查规则" or any(mark in text for mark in ("吗","？","?","什么效果","怎么用","如何")):return None
     refs=handbook.spell_references(text)
     if len(refs)!=1:return None
     ref=refs[0]
     lines=ref["text"].splitlines()
     name=(lines[0].lstrip("# ") if ":L" in ref["id"] else lines[1]).split()[0]
-    if not re.search(r"(?:释放|施放|施展|施法|使用|动用|用|让|命令|试试).{0,12}"+re.escape(name),text):return None
+    hero=state.get("party",{}).get("hero",{})
+    if name not in hero.get("spells",[]) and name not in hero.get("gift_spells",{}) and not any(name in b.get("spells",[]) or name in b.get("domain_spells",{}) for b in hero.get("spellbooks",{}).values()):return None
+    return name,ref
+
+
+def empty_cast(ctx,state):
+    """Resolve an unexecuted, named spell request without narrating a cast."""
+    request=requested_spell(ctx,state)
+    if not request:return None
+    name,ref=request
+    text=ctx.get("输入","")
     bound=[{"对象":b.get("subject"),"到期":b.get("until")} for b in state.get("book_bindings",{}).values() if b.get("name")==name]
     bound.extend({"对象":image["name"],"到期":image["until"],"编号":image["id"]} for image in rules_images.context(state,state.get("scene_location","")) if image["spell"]==name)
     active=bool(bound) or any(any(e.get("name")==name for e in c.get("effects",[])) or c.get("concentration")==name for c in state["party"].values())

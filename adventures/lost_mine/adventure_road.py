@@ -574,7 +574,7 @@ def validate_journey(draft,ctx,state):
     moved=leg.get("sequence",0)>previous
     if moved:
         if leg.get("road_section")!="大公路":return
-    elif state.get("road_journey",{}).get("section")=="大公路" and state["road_journey"].get("at")==ctx.get("当前地点"):
+    elif state.get("road_journey") and state["road_journey"].get("at")==ctx.get("当前地点"):
         pass
     elif not (ctx.get("已见证的原货车出发地")==ctx.get("当前地点") and ctx.get("受托货车仍可用") and wants_reins(ctx.get("输入",""))):
         return
@@ -583,10 +583,11 @@ def validate_journey(draft,ctx,state):
     for field in fields:
         for clause in re.split(r"[。！？；，,\n]",field):
             if re.search(r"将要|准备|打算|打听|听说|传闻|若是|如果|才能|才会|才(?:转入|拐进|抵达)|还需|还得|还要|还没|尚未|没有|未到|想起|之后要|接下来要|届时|提醒|路牌上|指向|通往",clause):continue
-            if re.search(r"(?:转入|拐入|拐进|转进|驶入|驶上|进入|拐上|转上|抵达|来到|走上|踏上|行至|正在|已经在|已在|沿着?).{0,9}三猪小径|三猪小径(?:已在眼前|就在眼前|上|的碎石|的弯道)|(?:距离?|离|距)凡达林.{0,10}(?:半天|半日)|(?:到了|就在|已到|行至|眼前|在一处).{0,8}(?:三猪小径入口|岔口分出向东的小径)",clause):
+            if leg.get("road_section","大公路")=="大公路" and re.search(r"(?:转入|拐入|拐进|转进|驶入|驶上|进入|拐上|转上|抵达|来到|走上|踏上|行至|正在|已经在|已在|沿着?).{0,9}三猪小径|三猪小径(?:已在眼前|就在眼前|上|的碎石|的弯道)|(?:距离?|离|距)凡达林.{0,10}(?:半天|半日)|(?:到了|就在|已到|行至|眼前|在一处).{0,8}(?:三猪小径入口|岔口分出向东的小径)",clause):
                 raise ValueError("本桌本段仍在大公路；转入东向三猪小径、离镇半日等事实须到实际里程后才能写入场景和记事。")
             if not moved and re.search(r"(?:驾车|赶车|货车|牛车|车轮|驾驶).{0,12}(?:离开无冬城|出城|出了南门|驶出|沿大公路南下)",clause):
                 raise ValueError("本轮没有实际行车里程，请停在已经核实的地点。")
+    return leg["distance_miles"] if moved else 0
 
 
 def waypoint_scene(state,ctx):
@@ -628,7 +629,7 @@ def _spot(state,key,entry,passive):
 
 
 def _foes(state):
-    return [key for key in record(state).get("roster",[]) if state["enemies"].get(key,{}).get("status")=="alive"]
+    return [key for key in record(state).get("roster",[]) if state["enemies"].get(key,{}).get("status")=="alive" and not state["enemies"][key].get("withheld")]
 
 
 def _approach(state,out):
@@ -697,7 +698,8 @@ def context(state,location):
     if not record(state) or location not in (SITE,BACK):return None
     site=record(state)
     return {"冒险原文":site["source"],"地点":location,"到场次数":site["visits"],
-            "原伏击仍在等待":site["active_ambush"],"已辨认埋伏者的角色":site["spotted_by"],
+            **({} if _foes(state) else {"现场":"原伏击成员均已清除或撤离，现场无存活地精。"}),
+            "原伏击仍在等待":bool(_foes(state)) and site["active_ambush"],"已辨认埋伏者的角色":site["spotted_by"],
             "原有成员":{key:{"状态":state["enemies"][key]["status"],"生命":state["enemies"][key]["hp"]} for key in site["roster"]},
             "后来实际发生的事":site.get("changed_scene",[]),"失物记录":site.get("robbed"),
             "货车随行":site.get("wagon",True) and not bool(site.get("robbed")),
@@ -730,6 +732,8 @@ def track_scene(state,ctx,plan,draft):
 def last_raider_turn(state,key):
     site=record(state)
     if key not in site.get("roster",[]) or state.get("scene_location")!=SITE or _foes(state)!=[key]:return None
+    actors=state.get("combat",{}).get("actors",[])
+    if not any(k in actors and not state["enemies"][k].get("withheld") and state["enemies"][k]["status"]!="alive" for k in site["roster"]):return None
     unit=state["enemies"][key]
     if rules_effects.effect_names(unit)&(rules_conditions.INCAPACITATED|{"受擒","擒抱","束缚","麻痹","石化"}):return None
     return [{"op":"escape","actor":key}]
@@ -796,12 +800,15 @@ def sync_campsite(state,ctx,plan,draft):
     progress=state.get("road_journey",{})
     old=ctx["当前地点"]
     place=draft.get("location") or old
-    if place==old or progress.get("at")!=old or any(op.get("op")=="travel" for op in plan.get("ops",())):
-        return
-    if place in {"无冬城","凡达林",SITE} or not re.search(r"营地|路边|路旁|货车|牛车|车旁|大公路|三猪小径|林边|林缘|树旁|倒木|碎石|里处",place):
-        return
+    if record(state) or old==SITE or place==old or progress.get("at")!=old:return
+    actions={op.get("op") for op in plan.get("ops",())}
+    if actions & {"move","travel","escape"}:return
+    sublocation=place.startswith(old+" · ")
+    if not sublocation and ("rest" not in actions or any(name in place for name in ("无冬城","凡达林",SITE))):return
+    from adventures.lost_mine import adventure_trail
+    if place==adventure_trail.ENTRANCE or place.startswith(adventure_trail.PATH):return
     shipment=adventure_delivery.ledger(state)
-    if not progress.get("wagon") or record(state).get("robbed") or shipment and shipment["custody"]!="escorting":
+    if not progress.get("wagon") or shipment and shipment["custody"]!="escorting":
         return
     progress["at"]=place
     if shipment:shipment["location"]=place

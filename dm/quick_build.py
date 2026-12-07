@@ -1011,6 +1011,8 @@ def commit_creation(text,state,world,op,physique=None,known_override=None):
         ck["fixed_reply"]=f"{label}位置已有{current['name']}。可以打开队伍面板继续使用这张角色卡。"
         return ck
     selected=op.pop("selection",{})
+    if (selected.get("style") or op.get("style")) and op["class"] in ("圣武士","游侠"):
+        return {**ck,"fixed_reply":op["class"]+"在 2 级才选择战斗风格，1 级建卡无需选择。"}
     if selected.get("ancestry"):
         options=rules_catalog.supplements.ANCESTRIES.get(op["race"],rules_build.DRAGONS)
         raw=selected["ancestry"][0].removesuffix("龙")

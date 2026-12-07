@@ -31,6 +31,14 @@ class TableDifficultyTests(unittest.TestCase):
                 rules.apply(state,[{"op":"start_combat","actors":actors}])
                 active=[k for k in road.IDS if k in state["combat"]["order"]]
                 self.assertEqual(len(active),number)
+                if number==1:
+                    state["scene_location"]=road.SITE
+                    state.setdefault("adventure_sites",{})[road.KEY]={"roster":list(road.IDS),"source":"campaign:L122","visits":1,"spotted_by":[],"active_ambush":False}
+                    self.assertTrue(all(state["enemies"][k]["withheld"] for k in road.IDS if k not in active))
+                    self.assertIsNone(road.last_raider_turn(state,active[0]))
+                    state["enemies"][active[0]]["status"]="dead"
+                    self.assertIn("无存活地精",road.context(state,road.SITE)["现场"])
+                    state["enemies"][active[0]]["status"]="alive"
                 self.assertEqual(state["enemies"][active[0]]["max_hp"],hp)
                 self.assertTrue(all(k in state["enemies"] for k in road.IDS))
                 self.assertTrue(all(not card["awarded"] for card in state["enemies"].values()))
@@ -61,6 +69,15 @@ class TableDifficultyTests(unittest.TestCase):
             self.assertEqual(leg["route_miles"],miles)
             place=leg["location"]
             if miles==60:break
+            from dm import narration
+            draft={"observations":"你又走了大半天。"}
+            ctx={"当前地点":place,"权威角色与战局":deepcopy(s)}
+            journey_miles=road.validate_journey(draft,ctx,s)
+            self.assertEqual(journey_miles,0)
+            with patch.object(narration.deepseek,"ask",return_value={"ok":False,"issues":"与零里程矛盾"}) as review:
+                with self.assertRaisesRegex(ValueError,"零里程"):
+                    narration._review_scene(ctx,{"ops":[{"op":"rest"}]},[],s,draft,journey_miles=journey_miles)
+            self.assertEqual(review.call_args.args[1]["本轮实际行车里程"],0)
             rules.apply(s,[{"op":"rest","kind":"long","overnight":True}])
             if miles==24:
                 self.assertEqual(place,"无冬城 · 货车旁 · 往凡达林 24里处")
@@ -74,7 +91,21 @@ class TableDifficultyTests(unittest.TestCase):
             self.assertEqual(s["scene_location"],camp)
             place=camp
         self.assertEqual(place,road.SITE)
+        ledger=deepcopy(adventure_delivery.ledger(s))
+        road.sync_campsite(s,{"当前地点":place},{"ops":[]},{"location":"三猪小径 · 西北小径"})
+        self.assertEqual(adventure_delivery.ledger(s),ledger)
         self.assertEqual(s["minutes"],3120)
+
+    def test_markdown_evidence_and_level_one_style(self):
+        from books import handbook
+        ref={"id":"campaign:L502","title":"巴森","text":"巴森说：「**补给品**已经收到」。"}
+        quote='巴森说："补给品已经收到"'
+        for row in (handbook.exact_clause(ref,quote),handbook.proof([{"id":ref["id"],"quote":quote}],[ref])[0]):
+            self.assertIn(row["quote"],ref["text"])
+            self.assertIn("**",row["quote"])
+        for job in ("圣武士","游侠"):
+            result=quick_build.commit_creation("",rules.initial(),{},{"actor":"hero","class":job,"selection":{"style":["防御"]}})
+            self.assertIn("2 级才选择战斗风格",result["fixed_reply"])
 
     def test_build_ancestry_and_grounded_evidence(self):
         for ancestry in ("紫晶","紫晶龙","紫水晶龙","红龙"):
@@ -107,6 +138,7 @@ class TableDifficultyTests(unittest.TestCase):
             _,after,_,_=action_plans.apply_plan(ctx,state,[])
         self.assertTrue(after["combat"]["active"])
         card["slots"]=[0]
+        ctx.update(输入="再放一次燃烧之手",operation_choices=[],protocol_intents=[])
         with patch.object(planning,"plan_ops",return_value={"ops":[]}) as planner:
             plan,after,_,_=action_plans.apply_plan(ctx,state,[])
         self.assertEqual(planner.call_count,1)
@@ -128,6 +160,12 @@ class TableDifficultyTests(unittest.TestCase):
         hero=after["party"]["hero"]
         self.assertEqual(hero["slots"][0],slots-1)
         self.assertIn("法师护甲",[e["name"] for e in hero["effects"]])
+        ctx["输入"]="再放一次法师护甲"
+        with patch.object(planning,"plan_ops",return_value={"ops":[op]}) as planner:
+            result,unchanged,_,_=action_plans.apply_plan(ctx,after,[])
+        self.assertIn("未消耗法术位",result["unrolled"])
+        self.assertEqual(planner.call_count,1)
+        self.assertEqual(unchanged["party"]["hero"]["slots"],hero["slots"])
 
     def test_spent_action_explains_remaining_choices(self):
         s=character()

@@ -48,9 +48,10 @@ def proficiency(card):
 
 
 class ActionUnavailable(ValueError):
-    def __init__(self, message, actor):
+    def __init__(self, message, actor, *, final=False):
         super().__init__(message)
         self.actor=actor
+        self.final=final
 
 
 def slot_key(state, key):

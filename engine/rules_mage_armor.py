@@ -29,6 +29,8 @@ def armor_line(card):
 def verify(state,op,request,ctx,spell=NAME):
     caster=op.get("actor","hero")
     target=op.get("target") or next(iter(op.get("targets") or []),caster)
+    if spell==NAME and NAME in rules_effects.effect_names(checks.actor(state,target)):
+        raise checks.ActionUnavailable("目标已在法师护甲保护下，未消耗法术位",caster,final=True)
     if target==caster:return
     agreed=checks.names(op.get("willing_targets",[]),"自愿目标")
     checks.require(target in agreed,"需要受术者本人愿意。")

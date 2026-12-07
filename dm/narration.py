@@ -154,6 +154,7 @@ def _validate_scene(draft, ctx, state=None):
     scene = draft.get("observations")
     if not isinstance(scene,str) or not scene.strip():
         raise ValueError("请写出最终可见的完整场景")
+    journey_miles=None
     from dm import renown
     renown.validate_scene(scene)
     if worldbook.is_lost(ctx):
@@ -161,7 +162,7 @@ def _validate_scene(draft, ctx, state=None):
 
         adventure_hooks.for_campaign(ctx).adventure_opening.validate(draft,ctx)
 
-        adventure_hooks.for_campaign(ctx).adventure_road.validate_journey(draft,ctx,state)
+        journey_miles=adventure_hooks.for_campaign(ctx).adventure_road.validate_journey(draft,ctx,state)
 
         adventure_hooks.for_campaign(ctx).wagon_observation.validate(draft,ctx)
 
@@ -205,6 +206,7 @@ def _validate_scene(draft, ctx, state=None):
     duration = draft.get("minutes",0)
     if not isinstance(duration,(float,int)) or not 0<=duration<=525600:
         raise ValueError("请按实际经过填写非负分钟数")
+    return journey_miles
 
 
 def _needs_review(ctx, plan, public):
@@ -240,7 +242,7 @@ def mechanical_request(text):
     return bool(re.search(r"买|卖|购|收购|付款|交钱|成交|交易|金币|施放|施展|施法|释放|攻击|射击|掷骰|休息|长休|短休|升级|装备|建卡|创建|治疗|领取|捡|拾|接过|收下|拿起|装进背包|放进背包|消耗|售出",text))
 
 
-def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=None, hearing=None):
+def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=None, hearing=None, journey_miles=None):
     before = ctx.get("权威角色与战局",{})
     if hearing:
         observations=" ".join(str(m.get("text","")) for m in ctx.get("世界档案",[]) if m.get("visible"))
@@ -281,6 +283,10 @@ def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=No
             and not mechanical_request(draft["observations"])):
         guide='复核每个人对巨响的亲历和待记事实。仅听见雷声不能证明声源、震动或其他声响。允许猜测、拒答和现场表情。核对玩家的其他要求，若捏造已完成的行动或新增线索，指出原句。返回 JSON {"ok":true,"issues":""} 或给出 ok:false 和具体修正。'
         payload={k:payload[k] for k in ("用户本轮行动","个人听闻记录","已有现场见闻","听闻回合待记事实","实际呈现场景","场景本轮合计分钟")}
+    if journey_miles==0 and any(op.get("op")=="rest" for op in plan.get("ops",())):
+        payload["本轮实际行车里程"]=0
+        guide+="\n原地休整可以经过时间。若正文或记忆称本轮又赶了一段路，须按零里程指出矛盾。允许回顾此前的行程。"
+        payload["本轮待记事实"]=draft.get("memories",[])
     verdict=deepseek.ask(guide,payload,temperature=0,stage="结算复核",max_tokens=480)
     if verdict.get("ok") is not True:
         issue = verdict.get("issues")
@@ -499,6 +505,8 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         request["抵达现场"]="已到达"+leg["location"]+"。演出角色看见的场所及可互动对象。"
     if route:=state.get("road_journey"):
         request["已结算护送路程"]={"当前路段":route.get("section"),"累计里程":route.get("miles",0),"距转入小径里数":max(0,route.get("turnoff_miles",0)-route.get("miles",0))}
+    if not any(op.get("op")=="cast" for op in plan.get("ops",())):
+        request["施法边界"]="本轮未执行新施法。不得把玩家意图演成法术喷发、命中或伤害；既有效果仅按已结算结果描写。"
     if hero:=state["party"].get("hero"):
         request["第二人称视角"]=f"本轮的「你」就是{hero['name']}。"
     if shared:=ctx.get("权威角色与战局",{}).get("仅当前交谈对象亲历的双方私语"):
@@ -636,7 +644,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             align_witnesses(draft)
             attach_clues(draft,ctx,allow_observation=attempt==2,settled_spell_die=bool(attempt and plan.get("settled_spell_die")),
                          settled_assistance=attempt==2 and any(row.get("assisted_by") and not row.get("hidden") for row in rolls))
-            _validate_scene(draft,ctx,state)
+            journey_miles=_validate_scene(draft,ctx,state)
             spell_material_story.validate(draft,material_uses)
             rules_mobility.verify_scene(draft,state,ops)
             rules_stabilizing.verify_scene(draft,state,ops)
@@ -664,7 +672,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
                      if re.search(r"保管|留在|留置|不碰|不动|不交|原处|原位|代管",row[1])]
             hearing=request.get("最近雷鸣的个人听闻")
             if hearing or recognition or custody or ctx.get("权威角色与战局",{}).get("沉默术对本轮对白的影响") or _needs_review(ctx,plan,public):
-                _review_scene(ctx,plan,public,state,draft,custody=custody,recognition=recognition,hearing=hearing)
+                _review_scene(ctx,plan,public,state,draft,custody=custody,recognition=recognition,hearing=hearing,journey_miles=journey_miles)
             if not draft.get("offers") and not any(o.get("op")=="trade" for o in plan.get("ops",[])):
                 # Spoken offers often use pronouns ("这捆，四十铜") after a
                 # player names the goods. Extract the DM's words before commit.

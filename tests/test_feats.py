@@ -181,6 +181,8 @@ class FeatPlay(unittest.TestCase):
             return next(row["methods"] for row in spellbook(state["party"]["hero"]) if row["name"]==spell)
         self.assertCountEqual(methods(),["法师","魔法学徒"])
         for source,slots,uses in (("魔法学徒",2,0),("法师",1,0)):
+            if source=="法师":
+                rules.apply(state,[{"op":"dismiss_mage_armor"}])
             rules.apply(state,[{"op":"cast","spell":spell,"innate":source=="法师"}],
                         user_request=prefix+source+"来源施放「法师护甲」，目标是自己。")
             card=state["party"]["hero"]

@@ -235,8 +235,7 @@ def apply_plan(ctx, state, sources, *, world=None):
             if re.search(r"过夜|次日|翌日|明[天早晨]",request):
                 for op in plan["ops"]:
                     if op.get("op")=="rest" and op.get("kind")=="long":op["overnight"]=True
-            if not plan.get("need") and not plan["ops"] and any(
-                c.get("match",{}).get("op")=="cast" for c in ctx.get("operation_choices",[]) if isinstance(c,dict)):
+            if not plan.get("need") and not plan["ops"]:
                 from dm import spell_case
                 refusal=spell_case.empty_cast(ctx,state)
                 if refusal:return refusal,state,[],[]
@@ -411,10 +410,6 @@ def apply_plan(ctx, state, sources, *, world=None):
                         {"玩家":ctx["输入"],"行动":bespoke,"证据":proof,"据以裁定的全文":[h["text"][:5000] for h in sources if h["id"] in {o.get("source") for o in bespoke}],"队伍":ctx["权威角色与战局"]["party"]},
                         temperature=0,stage="特殊条文核验",max_tokens=380)
                     if verdict.get("ok") is not True:raise ValueError(str(verdict.get("issue","规则依据不足")))
-            if not plan["ops"] and (ctx.get("先查书") or "combat" in ctx.get("protocol_intents",())):
-                from dm import spell_case
-                no_cast=spell_case.empty_cast(ctx,state)
-                if no_cast:return no_cast,state,[],[]
             if not state.get("combat",{}).get("active") and "combat" in ctx.get("protocol_intents",()) and not any(o.get("op")=="start_combat" for o in plan["ops"]):
                 hostile=any(op.get("op")=="attack" or rules_spells.hostile_cast(op) for op in plan["ops"])
                 omitted=(not plan["ops"] and not plan.get("unrolled") and not plan.get("declined_spell")
@@ -506,6 +501,7 @@ def apply_plan(ctx, state, sources, *, world=None):
             return plan, new_state, public, rows
         except checks.ActionUnavailable as exc:
             card=state["party"].get(exc.actor,{})
+            if exc.final:return {"ops":[],"unrolled":str(exc)+"。"},state,[],[]
             labels=[card.get("name"),{"hero":"主角","companion":"同伴"}.get(exc.actor)]
             labels.extend(o.get("spell") for o in plan["ops"] if o.get("actor","hero")==exc.actor)
             block=(exc.actor,str(exc))

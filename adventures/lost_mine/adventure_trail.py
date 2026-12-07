@@ -100,7 +100,7 @@ def _cleared(s,here):
     site=road.record(s);ids=site.get("roster",[])
     if not ids or s["combat"].get("active"):return False
     friendly=guide(s,here)
-    return all(k in s["enemies"] and (k==friendly or s["enemies"][k]["status"] in {"stable","dying","dead","escaped"}
+    return all(k in s["enemies"] and (s["enemies"][k].get("withheld") or k==friendly or s["enemies"][k]["status"] in {"stable","dying","dead","escaped"}
             or "束缚" in rules_effects.effect_names(s["enemies"][k])
             or s["enemies"][k].get("location",road.SITE)!=road.SITE) for k in ids)
 

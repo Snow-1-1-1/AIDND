@@ -9,8 +9,10 @@ from books import library
 PUBLIC_BOOKS = ("phb", "dmg", "monster", *library.OPTIONAL)
 
 
+_QUOTES=str.maketrans({**dict.fromkeys("“”「」『』", chr(34)), **dict.fromkeys("‘’", chr(39)), **dict.fromkeys("*_`",None)})
+
 def normalize(text):
-    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text)).casefold()
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text).translate(_QUOTES)).casefold()
 
 
 def lookup(query, kinds, limit):
@@ -102,7 +104,7 @@ def proof(raw, hits):
 
 def exact_clause(ref,quote):
     if not isinstance(quote,str):raise ValueError("请引用直接支撑本次法术用途的连续条文。")
-    def fold(value):return "".join(unicodedata.normalize("NFKC",value).split())
+    fold=normalize
     sought=fold(quote)
     chars=[];offsets=[]
     for i,char in enumerate(ref["text"]):
@@ -115,6 +117,7 @@ def exact_clause(ref,quote):
     start,end=offsets[pos],offsets[pos+len(sought)-1]+1
     evidence={"id":ref["id"],"title":ref["title"],"quote":ref["text"][start:end]}
     from books import spell_clauses
+    if not ref["id"].startswith("phb:"):return evidence
     name=ref["text"].splitlines()[1].split()[0]
     for row in spell_clauses.clauses_for(name):
         if any(p["start"]<=start and p["end"]>=end for p in row["parts"]):

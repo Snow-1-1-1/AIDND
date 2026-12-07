@@ -146,7 +146,7 @@ def observe(state, ctx, draft):
         rec["cargo"] = "altered"
     elif re.search(r"(?:你|你们).{0,8}(?:把|将)(?:这辆|那辆)?(?:货车|牛车).{0,4}(?:停在|拴在|留在|留下)", text):
         park(state, here)
-    elif (rec["custody"] == "escorting" and draft.get("location", here) != here and
+    elif (not state.get("road_journey") and not road.record(state) and rec["custody"] == "escorting" and draft.get("location", here) != here and
           re.search(r"(?:你|你们).{0,10}(?:驾着|赶着|牵着|驾驶|护送)(?:这辆|那辆|受托的)?(?:牛车|货车)", text)):
         rec["location"] = draft["location"]
 

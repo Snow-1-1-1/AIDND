@@ -73,7 +73,7 @@ def adapt(state, ids, out):
             if enemies[k].get("legendary_max") or (frequency[enemies[k].get("species")]==1 and enemies[k].get("name")!=enemies[k].get("species")):
                 continue
             engaged.remove(k)
-            enemies[k]["status"]="escaped"
+            enemies[k].update(status="withheld",withheld=True)
     factor = 1
     if mode != "hardcore" and count<4 and adjusted(engaged)>deadly:
         factor=max(.5,deadly/adjusted(engaged))
