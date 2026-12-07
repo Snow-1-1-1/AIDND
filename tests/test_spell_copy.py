@@ -62,7 +62,8 @@ class SpellCopyTests(unittest.TestCase):
         self.assertEqual(self.s["minutes"],start+3)
         for job in rules.build.PREPARATION_SOURCES:
             hit,entry=rules.build.preparation_source({"class":job},{})
-            self.assertIn(entry["quote"],hit["text"]);self.assertIn("1 分钟",entry["quote"])
+            self.assertIn(entry["quote"],hit["text"])
+            self.assertRegex(entry["quote"],r"1\s*分钟")
         for job in ("德鲁伊","圣武士"):
             s=rules.initial();c=make(s,job)
             if job=="圣武士":

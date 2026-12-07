@@ -26,12 +26,14 @@ def advance(state,**choices):
 
 class GrowthDrafts(unittest.TestCase):
     def test_ability_increase_levels_against_every_printed_class_entry(self):
-        self.assertEqual(set(growth_drafts.ASI_SOURCES),set(printed_catalog.PHB_CLASSES))
-        for job in printed_catalog.PHB_CLASSES:
+        self.assertEqual(set(growth_drafts.ASI_SOURCES),set(rules.CLASS))
+        for job in rules.CLASS:
             with self.subTest(job=job):
                 ref=growth_drafts.asi_evidence(job)
                 self.assertIn(ref["quote"],library.read(ref["id"])["text"])
                 levels={int(n) for n in re.findall(r"\d+",ref["quote"].split("级时")[0])}
+                if job=="奇械师":
+                    levels={lv for (kind,lv),sid in printed_catalog.supplements.SOURCES.items() if kind=="asi_level" and str(lv) in growth_drafts.asi_evidence(job,lv)["quote"]}
                 self.assertEqual(levels,{n for n in range(1,21) if rules.build.allows_asi(job,n)})
     def test_ability_increase_chat_checks_level_cap_and_retroactive_health(self):
         s=game();ready(s)
@@ -74,14 +76,15 @@ class GrowthDrafts(unittest.TestCase):
             self.assertEqual(s["party"]["hero"]["abilities"][k],old["party"]["hero"]["abilities"][k]+1)
 
     def test_health_references_match_every_class_die_and_fixed_gain(self):
-        self.assertEqual(set(growth_drafts.HP_SOURCES),set(printed_catalog.PHB_CLASSES))
-        for job,(die,*_) in printed_catalog.PHB_CLASSES.items():
+        self.assertEqual(set(growth_drafts.HP_SOURCES),set(rules.CLASS))
+        for job,(die,*_) in rules.CLASS.items():
             with self.subTest(job=job):
                 ref=growth_drafts.hp_evidence(job)
                 self.assertIn(ref["quote"],library.read(ref["id"])["text"])
                 text="".join(ref["quote"].split())
                 self.assertIn(f"每{job}等级1d{die}",text)
-                self.assertIn(f"{job}等级{die//2+1}（1d{die}）",text)
+                expected=f"1d{die}（或取固定值{die//2+1}）" if job=="奇械师" else f"{job}等级{die//2+1}（1d{die}）"
+                self.assertIn(expected,text)
 
     def test_hp_roll_with_spaces_and_a_multiturn_subclass_choice(self):
         s=game();ready(s)

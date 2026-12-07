@@ -8,11 +8,12 @@ from books.catalog import spell_details
 from dm.simple_cast import quiet_scene
 
 
+PREPARERS="|".join(map(re.escape,rules_build.PREPARATION_SOURCES))
 REQUEST=re.compile(
     r"(?:长休(?:刚刚|刚)?结束(?:后)?[，,]?)?(?:我)?"
     r"(?:(?:研读(?:我|自己)?的?法术书|祈祷(?:和|与)冥想)[，,]?)?"
-    r"(?:(?:把|将)(?:我|今天|今日|当天)?的?(?:(?P<job>牧师|法师|德鲁伊|圣武士)的?)?(?:准备法术(?:清单|列表)?|法术准备清单)(?:改成|改为|换成|换为|定为)"
-    r"|(?:今天|今日)(?:我)?(?:以(?P<as_job>牧师|法师|德鲁伊|圣武士)(?:身份)?)?只?准备)"
+    rf"(?:(?:把|将)(?:我|今天|今日|当天)?的?(?:(?P<job>{PREPARERS})的?)?(?:准备法术(?:清单|列表)?|法术准备清单)(?:改成|改为|换成|换为|定为)"
+    rf"|(?:今天|今日)(?:我)?(?:以(?P<as_job>{PREPARERS})(?:身份)?)?只?准备)"
     r"(?P<list>[^。！？？?，,]+?)(?:[，,]只准备这[一二两三四五六七八九十\d]+个)?[。！]?"
 )
 
@@ -81,7 +82,7 @@ def spellbook_list(text,state,world):
 
 def prepared_list(text,state,world):
     match=re.fullmatch(r"(?:请问|看看|查看)?我?(?:的)?(?:今天|今日|现在|当前)?(?:的)?"
-                       r"(?:(牧师|法师|德鲁伊|圣武士)(?:的|职业的)?)?"
+                       rf"(?:({PREPARERS})(?:的|职业的)?)?"
                        r"(?:准备了哪些法术|有哪些已准备的法术|准备法术清单|准备法术列表)[？?。！!]*",text.strip())
     card=state["party"].get("hero")
     if not match:return None
@@ -109,7 +110,7 @@ def prepared_list(text,state,world):
 
 def checkpoint(text,state,world,recent):
     match=REQUEST.fullmatch(text.strip())
-    choice=re.fullmatch(r"(?:用|选|选择|以)?(牧师|法师|德鲁伊|圣武士)(?:的|身份)?[。！!]?",text.strip()) if not match else None
+    choice=re.fullmatch(rf"(?:用|选|选择|以)?({PREPARERS})(?:的|身份)?[。！!]?",text.strip()) if not match else None
     card=state["party"].get("hero")
     if not (match or choice) or not card or not quiet_scene(state,world,recent):return None
     jobs=[job for job in card.get("class_levels",{card["class"]:card["level"]}) if job in rules_build.PREPARATION_SOURCES]

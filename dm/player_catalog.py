@@ -317,7 +317,7 @@ def spellbook(card):
             rank = book["domain_spells"].get(name,pool.get(name))
             prep = name in book["prepared"] or domain or rank==0
             tag = "始终准备" if domain else "戏法" if rank==0 else ("已准备" if prep else "尚未准备") if job in characters.PREPARED else "已习得"
-            ritual = "仪式" in details.get(name,{}).get("school","") and (job=="法师" or prep and job in {"德鲁伊","牧师","吟游诗人"})
+            ritual = "仪式" in details.get(name,{}).get("school","") and (job=="法师" or prep and job in {"德鲁伊","牧师","吟游诗人","奇械师"})
             missing_book=ritual and job=="法师" and not inv.get("法术书",0)
             add(name,rank,job,tag,prep,ritual and not missing_book,ability=rules_catalog.CASTER.get(job,"int"))
             if domain and grant:

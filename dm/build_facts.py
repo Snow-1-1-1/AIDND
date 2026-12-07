@@ -14,6 +14,7 @@ FEATURES={
     "战士":"武术范型","武僧":"宗派","圣武士":"神圣誓言","游侠":"游侠范型",
     "游荡者":"游荡者范型","术士":"术法起源","邪术师":"异界宗主","法师":"奥术传承",
 }
+if "奇械师" in SUBCLASS:FEATURES["奇械师"]="奇械师专业"
 THRESHOLD=r"先决条件|先决|前置条件|前置|前提条件|前提|门槛|条件|要求|要满足|需要具备|需要(?:什么|哪些)|要求多少"
 LEVEL=r"几级|多少级|第[一二三四五六七八九十\d]+级|等级|什么时候|何时"
 SUB_TERMS=r"子职业|子职|亚职业|分支|学派|范型|结社|学院|领域|宗派|道途|起源|宗主|誓言|奥术传承"
@@ -121,6 +122,10 @@ def _class_fact(signature,job):
     feature=FEATURES[job];rows=library.class_rows(job)
     level=next(i for i,line in enumerate(rows,1) if feature in line)
     if level!=SUBCLASS[job][0]:raise ValueError(f"{job}在本地职业表与建卡选项中的首选等级不一致")
+    from books import supplements
+    if sid:=supplements.SOURCES.get(("class_feature",feature)):
+        hit=library.read(sid)
+        return level,hit["start"],{"id":sid,"title":hit["title"],"quote":hit["text"].splitlines()[0]}
     for hit in library.lookup(job+"职业表",["phb"],6):
         if hit["title"].replace("游荡着","游荡者").endswith(job+"职业表"):
             line=next((s for s in hit["text"].splitlines() if re.match(rf"^{level}(?:st|nd|rd|th)\s",s) and feature in s),None)
@@ -217,6 +222,12 @@ def answer(question):
     topic,names,group=intent
     library.prepare();sig=library._ready
     evidence=[];lines=[]
+    from books import supplements
+    if topic in {"skills","proficiency","equipment","wealth"} and (sid:=supplements.SOURCES.get(("class_basics",names[0]))):
+        hit=library.read(sid)
+        label={"skills":"技能","proficiency":group,"equipment":"起始装备","wealth":"起始装备"}[topic]
+        quote=next(line for line in hit["text"].splitlines() if line.startswith(label+"："))
+        return names[0]+" · "+quote,[{"id":sid,"title":hit["title"],"quote":quote}]
     if topic in ("skills","proficiency"):
         from dm.player_catalog import CLASS_PROFICIENCY_REFS
         job=names[0]
@@ -266,7 +277,8 @@ def answer(question):
         for name in names or FEATURES:
             job=subs.get(name,name);lv,page,ref=_class_fact(sig,job)
             choice=name if name in subs else "子职业"
-            lines.append(f"- {job}在本职业第 {lv} 级可选择{choice}（《玩家手册》第 {page} 页职业表）。")
+            location=ref["title"] if ref["id"].startswith("tce:") else f"《玩家手册》第 {page} 页职业表"
+            lines.append(f"- {job}在本职业第 {lv} 级可选择{choice}（{location}）。")
             if ref not in evidence:evidence.append(dict(ref))
             if name in subs:
                 candidates=library.lookup(name,["phb"],5)

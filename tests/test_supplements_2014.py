@@ -89,6 +89,45 @@ class SupplementTests(unittest.TestCase):
         self.assertEqual(c["infused_items"][c["armor"]],"强化防御")
         self.assertEqual(c["resources"]["物品注法"]["remaining"],5)
 
+    def test_artificer_table_panel_preparation_and_growth(self):
+        import os
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from unittest.mock import patch
+        from dm import daily_magic, growth_drafts, persistence, player_catalog, projection, turns
+        from engine import recovery
+        from tests.test_quick_build import request
+
+        with TemporaryDirectory() as folder, patch.dict(os.environ, {"AIDM_SAVE":str(Path(folder)/"table.sqlite")}):
+            persistence.init()
+            turns.run("create-artificer",request(job="奇械师",race="人类",bg="士兵"))
+            self.assertEqual(projection.snapshot()["party"]["hero"]["class"],"奇械师")
+            with persistence.connection() as db:
+                state,world=persistence.game(db)
+            card=state["party"]["hero"]
+            self.assertEqual(player_catalog.view(card)["preparation_limits"][0]["class"],"奇械师")
+            recovery.rest(state,{"kind":"long"},[])
+            prepared=daily_magic.checkpoint("今天以奇械师身份只准备侦测魔法。",state,world,[])
+            self.assertTrue(prepared["outcomes"],prepared.get("fixed_reply"))
+            self.assertEqual(state["party"]["hero"]["spellbooks"]["奇械师"]["prepared"],["侦测魔法"])
+            spells=player_catalog.view(state["party"]["hero"])["spellbook"]
+            self.assertTrue(next(row for row in spells if row["name"]=="侦测魔法")["ritual"])
+            self.assertTrue(prepared["evidence"][0]["id"].startswith("tce:"))
+            state["party"]["hero"]["xp"]=2700
+            score=state["party"]["hero"]["abilities"]["int"]
+            for level,prompt in enumerate((
+                "我升到奇械师2级，生命值取固定值。",
+                "我要为主角「朝露」提升奇械师到职业等级 3，子职选择「战斗铁卫」，这次生命值取固定值"+growth_drafts.END,
+                "我升到奇械师4级，智力加2点，生命值取固定值。",
+            ),2):
+                result=growth_drafts.checkpoint(prompt,state,world)
+                self.assertEqual(state["party"]["hero"]["level"],level,result)
+                for proof in result["evidence"]:
+                    self.assertIn(proof["quote"],library.read(proof["id"])["text"])
+            card=state["party"]["hero"]
+            self.assertEqual(card["subclasses"]["奇械师"],"战斗铁卫")
+            self.assertEqual(card["abilities"]["int"],score+2)
+
     def test_multiclass_and_half_feats(self):
         s=rules.initial()
         c=make(s,"奇械师")

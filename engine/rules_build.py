@@ -737,6 +737,9 @@ def spend_slot(c,level,op):
 
 PREPARATION_SOURCES={"法师":"phb:r114-1250","牧师":"phb:r58-157","德鲁伊":"phb:r66-638","圣武士":"phb:r84-1408"}
 
+if sid:=supplements.SOURCES.get(("class_feature","施法")):
+    PREPARATION_SOURCES["奇械师"]=sid
+
 
 def preparation_source(card,op):
     from books import library
@@ -744,7 +747,10 @@ def preparation_source(card,op):
     sid=PREPARATION_SOURCES.get(job)
     if not sid:return None
     hit=library.read(sid)
-    return hit,{"id":sid,"title":hit["title"],"quote":hit["text"][hit["text"].index("你可以在完成长休后"):].strip()}
+    text=hit["text"]
+    quote=text[text.index("你可以在完成长休后"):].strip()
+    if hit["kind"]=="tce":quote=quote.splitlines()[0]
+    return hit,{"id":sid,"title":hit["title"],"quote":quote}
 
 
 def prepare(state,op,out,request,group_start):

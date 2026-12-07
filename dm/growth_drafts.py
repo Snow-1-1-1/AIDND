@@ -63,8 +63,19 @@ ASI_SOURCES={"野蛮人":"phb:r49-0","吟游诗人":"phb:r54-514","牧师":"phb:
              "术士":"phb:r102-1018","邪术师":"phb:r108-474","法师":"phb:r115-330"}
 
 
-def asi_evidence(job):
-    hit=library.read(ASI_SOURCES[job])
+artificer_basics=rules_catalog.supplements.SOURCES.get(("class_basics","奇械师"))
+if artificer_basics:
+    HP_SOURCES["奇械师"]=artificer_basics
+if source:=rules_catalog.supplements.SOURCES.get(("class_feature","属性值提升")):
+    ASI_SOURCES["奇械师"]=source
+
+
+def asi_evidence(job,level=None):
+    sid=rules_catalog.supplements.SOURCES.get(("asi_level",level)) if job=="奇械师" else None
+    hit=library.read(sid or ASI_SOURCES[job])
+    if hit["kind"]=="tce":
+        quote=next(line for line in hit["text"].splitlines() if "属性" in line and "20" in line)
+        return {"id":hit["id"],"title":hit["title"],"quote":quote}
     return {"id":hit["id"],"title":hit["title"],"quote":hit["text"].split("\n",2)[2].strip()}
 
 
@@ -72,6 +83,7 @@ def hp_evidence(job):
     hit=library.read(HP_SOURCES[job])
     text=hit["text"]
     start=text.index("生命骰：")
+    if hit["kind"]=="tce":return {"id":hit["id"],"title":hit["title"],"quote":text[start:].splitlines()[0]}
     end=text.index("你的体质调整值",text.index("升级生命值："))+len("你的体质调整值")
     quote=text[start:end]
     return {"id":hit["id"],"title":hit["title"],"quote":quote}
@@ -142,7 +154,7 @@ def checkpoint(text,s,w):
             return {**ck,"fixed_reply":"请指定现有职业的下一级。"}
         op=dict(op="level",actor=actor,hp_method="rolled" if method.startswith("掷") else "fixed",**{"class":job})
         if asi:
-            ck["evidence"].append(asi_evidence(job))
+            ck["evidence"].append(asi_evidence(job,as_level(level)))
             first,second,points=asi.groups()[3:6]
             split=second is not None
             if not rules_build.allows_asi(job,as_level(level)):

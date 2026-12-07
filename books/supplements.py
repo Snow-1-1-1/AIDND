@@ -40,6 +40,8 @@ for chapter,title,body,sid in sections("mpmm"):
                  "resistances":sorted("黯蚀" if d=="暗蚀" else d for d in resists),"traits":list(traits)}
     SOURCES["race",name]=sid
 for chapter,title,body,sid in sections("tce"):
+    if chapter=="原书分页导出补遗" and title=="奇械师建卡资料":
+        SOURCES["class_basics","奇械师"]=sid
     if chapter=="角色选项" and title=="奇械师" and body.strip():
         SOURCES["class",title]=sid
     if not re.search(r" [A-Z]",title):continue
@@ -52,6 +54,7 @@ for chapter,title,body,sid in sections("tce"):
         first=int(sid.partition(":L")[2])
         for line_number,line in enumerate(body.splitlines(),first+1):
             heading=re.match(r"^#### 等级 (\d+): (\S+) [A-Z]",line)
+            if heading and heading[2]=="属性值提升":SOURCES["asi_level",int(heading[1])]=f"tce:L{line_number}"
             if heading:SOURCES.setdefault(("class_feature",heading[2]),f"tce:L{line_number}")
         entries=re.findall(r"^#### 等级 (\d+): (.+?)(?: [A-Z].*)?$",body,re.M)
         CLASS_ROWS=["、".join(text for lv,text in entries if int(lv)==n) for n in range(1,21)]
