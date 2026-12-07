@@ -338,8 +338,8 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
         for t,point in zip(targets,points):
             checks.require(exploration_magic.separation(here,point)<=60,"超出施法距离")
             spell_d4.clear_path(state,op,key,t,here,point)
-    if s in {*rules_spells.SAVE_DAMAGE,*rules_spells.ROLL_ATTACK,*rules_spells.SAVE_CONDITIONS,"灾祸术","魔法飞弹","火焰箭","冷冻射线","电爪","冻寒之触","魔能爆","曳光弹","致伤术","致病射线","圣火术"} or op.get("harmful"):conditions.check_hostility(state,key,targets)
-    if s in {*rules_spells.SAVE_DAMAGE,*rules_spells.ROLL_ATTACK,"魔法飞弹","火焰箭","冷冻射线","电爪","冻寒之触","魔能爆","曳光弹","致伤术","致病射线","圣火术"} or op.get("harmful"):social_magic.harmed(state,key,targets,out)
+    if s in rules_spells.HOSTILE_SPELLS or op.get("harmful"):conditions.check_hostility(state,key,targets)
+    if s in rules_spells.DAMAGE_SPELLS or op.get("harmful"):social_magic.harmed(state,key,targets,out)
     if s in {"人类定身术","怪物定身术"} and targets:
         here=divination.where(state,key)
         points=[divination.where(state,t) for t in targets]

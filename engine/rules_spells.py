@@ -98,6 +98,15 @@ SAVE_DAMAGE={
 "死亡一指":("con",7,0,8,"黯蚀",True)}
 ROLL_ATTACK={"灼热射线":(2,6,"火焰"),"繁彩球":(3,8,None),"巫术箭":(1,12,"闪电"),"荆棘之鞭":(1,6,"穿刺"),"燃火术":(1,8,"火焰")}
 SAVE_CONDITIONS={"人类定身术":("wis","麻痹"),"怪物定身术":("wis","麻痹"),"魅惑人类":("wis","魅惑"),"化兽为友":("wis","魅惑"),"妖火":("dex","妖火"),"纠缠术":("str","束缚"),"恐惧术":("wis","恐慌")}
+DAMAGE_SPELLS = SAVE_DAMAGE.keys() | ROLL_ATTACK.keys() | {
+    "魔法飞弹","火焰箭","冷冻射线","电爪","冻寒之触","魔能爆","曳光弹","致伤术","致病射线","圣火术"}
+HOSTILE_SPELLS = DAMAGE_SPELLS | SAVE_CONDITIONS.keys() | {"灾祸术"}
+
+
+def hostile_cast(op):
+    return op.get("op")=="cast" and (op.get("spell") in HOSTILE_SPELLS or bool(op.get("harmful")))
+
+
 def bind_fireball_sculpt(state,op,text):
     choice=re.search(r"法术塑形(?:只)?保护([^。！？；，,]+)",text)
     if not choice:return op

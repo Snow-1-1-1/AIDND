@@ -7,7 +7,7 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-from adventures.lost_mine import adventure_road as road
+from adventures.lost_mine import adventure_delivery, adventure_road as road
 from books import library
 from dm import action_plans, director, planning, projection, quick_build, spell_case
 from engine import checks, encounter_difficulty as difficulty, protocols, rules, rules_travel
@@ -53,18 +53,25 @@ class TableDifficultyTests(unittest.TestCase):
     def test_two_camps_keep_the_cart_and_progress(self):
         s=character()
         refs=[library.read(k) for k in (rules_travel.PACE,rules_travel.MARCH)]
-        place="无冬城"
+        place="无冬城 · 货车旁"
         for miles in (24,48,60):
             rules.apply(s,[{"op":"travel","days":1,"road":True,"transport":"货车","destination":"凡达林"}],refs,
-                        travel_context={"origin":place,"road_route":"主线","road_hook":True,"request":"驾驶货车前往凡达林"})
+                        travel_context={"origin":place,"road_origin":"无冬城 · 货车旁","road_route":"主线","road_hook":True,"request":"驾驶货车前往凡达林"})
             leg=s["travel"]["hero_last"]
             self.assertEqual(leg["route_miles"],miles)
             place=leg["location"]
             if miles==60:break
             rules.apply(s,[{"op":"rest","kind":"long","overnight":True}])
-            camp=place+" · 路边营地"
+            if miles==24:
+                self.assertEqual(place,"无冬城 · 货车旁 · 往凡达林 24里处")
+                for protected in ("无冬城","凡达林",road.SITE,"码头酒馆"):
+                    road.sync_campsite(s,{"当前地点":place},{"ops":[]},{"location":protected})
+                    self.assertEqual(s["road_journey"]["at"],place)
+            camp="大公路 · 路边营地" if miles==24 else place+" · 路边营地"
             road.sync_campsite(s,{"当前地点":place},{"ops":[{"op":"rest"}]},{"location":camp})
             self.assertEqual(s["road_journey"]["at"],camp)
+            self.assertEqual(adventure_delivery.ledger(s)["location"],camp)
+            self.assertEqual(s["scene_location"],camp)
             place=camp
         self.assertEqual(place,road.SITE)
         self.assertEqual(s["minutes"],3120)
@@ -105,6 +112,22 @@ class TableDifficultyTests(unittest.TestCase):
         self.assertEqual(planner.call_count,1)
         self.assertIn("法术位",plan["unrolled"])
         self.assertIs(after,state)
+
+    def test_mage_armor_during_standoff(self):
+        from tests.test_rules import make
+        state=rules.initial()
+        card=make(state,spells=["法师护甲"],prepared=["法师护甲"])
+        slots=card["slots"][0]
+        ctx=director.context("先给自己用个法师护甲",[],state,director.fresh_world(),[],"")
+        ctx.update(protocol_intents=["combat"],近期对话=[{"role":"assistant","text":"两名强盗拔刀拦住去路。"}])
+        op={"op":"cast","spell":"法师护甲","target":"hero"}
+        with patch.object(planning,"plan_ops",return_value={"ops":[op]}) as planner:
+            _,after,_,_=action_plans.apply_plan(ctx,state,[])
+        self.assertEqual(planner.call_count,1)
+        self.assertFalse(after["combat"].get("active"))
+        hero=after["party"]["hero"]
+        self.assertEqual(hero["slots"][0],slots-1)
+        self.assertIn("法师护甲",[e["name"] for e in hero["effects"]])
 
     def test_spent_action_explains_remaining_choices(self):
         s=character()

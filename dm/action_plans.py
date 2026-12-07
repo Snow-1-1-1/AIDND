@@ -24,6 +24,7 @@ from engine import rules_parry
 from engine import rules_primal
 from engine import rules_ranger
 from engine import rules_recuperation
+from engine import rules_spells
 from engine import rules_supplies
 from engine import rules_travel
 from engine import spell_material_story
@@ -415,7 +416,10 @@ def apply_plan(ctx, state, sources, *, world=None):
                 no_cast=spell_case.empty_cast(ctx,state)
                 if no_cast:return no_cast,state,[],[]
             if not state.get("combat",{}).get("active") and "combat" in ctx.get("protocol_intents",()) and not any(o.get("op")=="start_combat" for o in plan["ops"]):
-                if not plan.get("unrolled") and not plan.get("declined_spell"):
+                hostile=any(op.get("op")=="attack" or rules_spells.hostile_cast(op) for op in plan["ops"])
+                omitted=(not plan["ops"] and not plan.get("unrolled") and not plan.get("declined_spell")
+                         and narration.mechanical_request(request))
+                if hostile or omitted:
                     raise ValueError("交火先实体化现场敌人并提交 start_combat；先攻决出后才能结算攻击或施法。")
             if not plan["ops"] and narration.mechanical_request(ctx["输入"]):
                 omitted = planning.audit_empty_plan(ctx,plan)

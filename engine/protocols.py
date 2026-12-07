@@ -274,10 +274,9 @@ def assemble(state=None,world=None,sources=()):
     if any(light.get("name")==exploration_magic.dancing.NAME for light in state.get("light_sources",[])):
         parts.append(exploration_magic.dancing.SCHEMA)
     from engine import rules_spells
-    hostile_cast=any(name in question for name in (*rules_spells.SAVE_DAMAGE,*rules_spells.SAVE_CONDITIONS,*rules_spells.ROLL_ATTACK)) and any(verb in question for verb in ("释放","施展","施放","使用"))
+    hostile_cast=any(name in question for name in rules_spells.HOSTILE_SPELLS) and any(verb in question for verb in ("释放","施展","施放","使用"))
     matches=[choice.get("match",{}) for choice in world.get("operation_choices",()) if isinstance(choice,dict)]
-    hostile_cast |= any(match.get("op")=="cast" and match.get("spell") in
-                        (rules_spells.SAVE_DAMAGE.keys() | rules_spells.SAVE_CONDITIONS.keys() | rules_spells.ROLL_ATTACK.keys())
+    hostile_cast |= any(rules_spells.hostile_cast(match)
                         for match in matches)
     declared_attack=any(match.get("op")=="attack" for match in matches) or any(verb in question for verb in ("我攻击","发起攻击","再砍","突袭他们"))
     if hostile_cast or declared_attack or "combat" in intents or state.get("combat",{}).get("active") or any(x in relevant for x in ("先攻","突袭","开战")):

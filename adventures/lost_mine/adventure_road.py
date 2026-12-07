@@ -788,7 +788,9 @@ def sync_campsite(state,ctx,plan,draft):
     progress=state.get("road_journey",{})
     old=ctx["当前地点"]
     place=draft.get("location") or old
-    if progress.get("at")!=old or not (place.startswith(old+" · ") or place.startswith(old.split("里处")[0]+"里处 · ") and "里处" in old) or any(op.get("op")=="travel" for op in plan.get("ops",())):
+    if place==old or progress.get("at")!=old or any(op.get("op")=="travel" for op in plan.get("ops",())):
+        return
+    if place in {"无冬城","凡达林",SITE} or not re.search(r"营地|路边|路旁|货车|牛车|车旁|大公路|三猪小径|林边|林缘|树旁|倒木|碎石|里处",place):
         return
     shipment=adventure_delivery.ledger(state)
     if not progress.get("wagon") or record(state).get("robbed") or shipment and shipment["custody"]!="escorting":
