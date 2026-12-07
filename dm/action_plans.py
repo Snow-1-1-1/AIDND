@@ -516,9 +516,16 @@ def apply_plan(ctx, state, sources, *, world=None):
                 else:
                     note+="你打算去哪里取车？"
                 return {"ops":[],"unrolled":note},state,[],[]
-            if len(sources)>source_count and lookups<4:
+            supplied = []
+            if lookups < 4 and isinstance(exc, ValueError):
+                refs = re.findall(r"(?<![A-Za-z0-9_])(?:phb|dmg):r[0-9]+-[0-9]+(?![A-Za-z0-9_])", str(exc))
+                if refs:
+                    supplied = ability_sources.supply(ctx, sources, refs)
+            if (supplied or len(sources)>source_count) and lookups<4:
                 lookups+=1
             else:
                 errors+=1
             feedback = "上一批动作全部未执行。请修正：" + str(exc)[:600] + " 上一批：" + persistence.dump(locals().get("plan",{}))[:2200]
+            if supplied:
+                feedback += " 已补入资料摘录：" + "、".join(supplied) + "。请直接阅读并引用。"
     raise deepseek.ModelError("本轮动作未通过规则校验。可继续此回合，或撤回并分别说明想尝试的动作。")

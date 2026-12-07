@@ -26,7 +26,7 @@ TERRAIN="dmg:r84-1596"
 TRACK="dmg:r179-1146"
 RANGER="phb:r91-344"
 OP="travel"
-SCHEMA="""travel 是战斗外的陆上徒步行程。pace=快速/正常/慢速，hours 或 minutes 或 days 或 miles 四选一，使用所选时间栏。mode 默认 walk，迷失后可用 recover 主动花时间寻路，track 独立处理判迹；丢失踪迹后的重新搜索传 mode:retrack。destination 可为空，也可只作目标，途中任何分岔、危险或决定处可结束本段。已知路程可传 route_miles、route_quote（已给出的模组或以往主持已说出口的原句，含起终点及里数），没有依据就保留目的地为未抵达，不能把玩家自称的距离当事实。新目的地或绕行时先阐明路线。party 默认结伴的在世队员。terrain 用书中地名，difficult:true 表示困难地形。野外适当时机传 navigate:角色位，知道有明确道路/沿河流则 road:true；有太阳或星星可见传 sky_visible:true，准确区域地图需用 map_item 填真实持有的物品。超过每日8小时默认就地停步，只有玩家决定强行军才传 push_on:true。慢步且有遮蔽时可传 stealth:true。tracking={actor,surface:雪地/草地/石地等,days_old,clues,obvious,no_signs,indoors}；可随 travel 分工追踪，单独首次判迹无需虚增时间。二次寻迹在户外花一小时、室内十分钟。旅行自己计时，不用另外 advance；采集通过 forage 记录，装载和饮食通过 provisions 入账。"""
+SCHEMA="""travel 是战斗外的陆上徒步行程。pace=快速/正常/慢速，hours 或 minutes 或 days 或 miles 四选一，使用所选时间栏。mode 默认 walk，迷失后可用 recover 主动花时间寻路，track 独立处理判迹；丢失踪迹后的重新搜索传 mode:retrack。destination 可为空，也可只作目标，途中任何分岔、危险或决定处可结束本段。已知路程可传 route_miles、route_quote（已给出的模组或以往主持已说出口的原句，含起终点及里数），没有依据就保留目的地为未抵达，不能把玩家自称的距离当事实。新目的地或绕行时先阐明路线。party 默认结伴的在世队员。terrain 用书中地名，difficult:true 表示困难地形。野外适当时机传 navigate:角色位，沿明确道路/河流填 road:true，无需另派 navigate 或做野外导航检定；有太阳或星星可见传 sky_visible:true，准确区域地图需用 map_item 填真实持有的物品。超过每日8小时默认就地停步，只有玩家决定强行军才传 push_on:true。慢步且有遮蔽时可传 stealth:true。tracking={actor,surface:雪地/草地/石地等,days_old,clues,obvious,no_signs,indoors}；可随 travel 分工追踪，单独首次判迹无需虚增时间。二次寻迹在户外花一小时、室内十分钟。旅行自己计时，不用另外 advance；采集通过 forage 记录，装载和饮食通过 provisions 入账。"""
 ALIASES={"森林":"森林","丛林":"森林","林地":"森林","密林":"森林","雪原":"极地","沙漠":"荒漠","山脉":"山地","山峦":"山地","田野":"农场","草地":"草原"}
 PACE_ALIAS={"快":"快速","快步":"快速","普通":"正常","常速":"正常","慢":"慢速","缓慢":"慢速"}
 REQUEST=re.compile(r"旅行|远行|行军|赶路|赶往|徒步|步调|启程|上路|沿路|沿途|前往|一路向|出发去|动身去|步行|野外导航|辨认方向|寻路|追踪|循迹|搜寻踪迹|(?:沿|顺着|跟着).{0,12}(?:脚印|血迹|踪迹|走|前进)|(?:继续|接着|往前)(?:走|赶路|前进)|(?:走|跋涉|穿行).{0,6}(?:里|英里|小时|分钟|半天|一天)")
@@ -288,6 +288,9 @@ def fraction(n):
     return Fraction(str(n))
 
 
+MARCH_LIMIT_NOTICE = "今日正常行军已满八小时，可扎营休息至次日，或决定继续强行军"
+
+
 def advance_leg(state,op,party,route,unit,value,rangers,out,waypoint=None):
     pace=op["pace"]
     ft,mi,day=pace_rows(library._ready)[pace]
@@ -307,7 +310,7 @@ def advance_leg(state,op,party,route,unit,value,rangers,out,waypoint=None):
                                (rules_conditions.INCAPACITATED|{"石化","麻痹","受擒","束缚","擒抱"}) for k in party):
                 stopped="有同行者不能继续步行";break
             if not op.get("push_on") and any(row["minutes"]>=480-.001 for row in windows.values()):
-                stopped="已满八小时，停步决定是否强行军";break
+                stopped=MARCH_LIMIT_NOTICE;break
             # Fractional legs share the same absolute hour boundaries. A
             # half-hour here and another half-hour later produce one save.
             limits=[]
@@ -341,10 +344,12 @@ def advance_leg(state,op,party,route,unit,value,rangers,out,waypoint=None):
                 route["miles"]=round(route["miles"]+float(new_miles),8)
                 if route["total"] is not None and route["miles"]>=route["total"]-1e-7:
                     route.update(arrived=True,miles=route["total"]);stopped="抵达目的地";break
-            if requested_distance is not None and moved>=requested_distance:break
             if waypoint is not None and moved>=fraction(waypoint):
                 stopped="在路上遇到阻碍";break
+            if requested_distance is not None and moved>=requested_distance:break
         if stopped:break
+    if moved and not stopped and any(row["minutes"] >= 480-.001 for row in march_windows(state,party).values()):
+        stopped=MARCH_LIMIT_NOTICE
     route["last_walk_minutes"]=float(walking)
     return moved,elapsed,stopped
 

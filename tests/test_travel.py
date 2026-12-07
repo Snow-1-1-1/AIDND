@@ -67,6 +67,41 @@ class TrailTests(unittest.TestCase):
         self.assertEqual(self.s["minutes"],780)
         for c in self.s["party"].values():self.assertEqual(rules.conditions.fatigue(c),5)
 
+    def test_eight_hour_wagon_stop_and_road_navigation_retry(self):
+        from dm import action_plans, planning
+
+        self.s["party"]["hero"]["inventory"]["货车"] = 1
+        out, leg = self.go(hours=8, road=True, transport="货车")
+        self.assertEqual((leg["distance_miles"], leg["elapsed"]), (24, 480))
+        self.assertIn("已满八小时", leg["stopped"])
+        scene = " ".join(out)
+        self.assertIn(leg["stopped"], scene)
+        world = {**director.fresh_world(), "location": leg["location"]}
+        sources = [h for h in self.refs if h["id"] not in (travel.NAV, travel.TERRAIN)]
+        ctx = director.context("继续走吧", [], self.s, world, sources, "")
+        ctx["近期对话"] = [{"role": "assistant", "text": scene}]
+        def plan(context, feedback):
+            ids = {h["id"] for h in context["资料摘录"]}
+            for ref in (travel.NAV, travel.TERRAIN):
+                self.assertEqual(ref in ids, bool(feedback))
+            return {"ops": [{"op": "travel", "transport": "货车", "road": True,
+                             "navigate": "hero", "hours": 1, "push_on": True}],
+                    "evidence": [{"id": travel.PACE, "quote": "正常 300 尺 3 里 24 里"}]}
+
+        with patch.object(planning, "plan_ops", side_effect=plan) as planner, patch("engine.checks.dice", return_value=20):
+            _, state, _, _ = action_plans.apply_plan(ctx, self.s, sources, world=world)
+        self.assertEqual(planner.call_count, 2)
+        self.assertTrue({travel.NAV, travel.TERRAIN} <= {h["id"] for h in sources})
+        self.assertEqual(state["minutes"] - self.s["minutes"], 60)
+        self.assertEqual(state["travel"]["last"]["distance_miles"], 3)
+        self.assertEqual([r["dc"] for r in state["rolls"]], [11])
+
+    def test_arrival_at_eight_hours_keeps_its_stop_reason(self):
+        quote = "灰塔沿大道到古桥共二十四里。"
+        self.ctx["routes"] = [{"id": "scene", "title": "", "text": quote}]
+        _, leg = self.go(hours=8, destination="古桥", route_miles=24, route_quote=quote)
+        self.assertEqual((leg["elapsed"], leg["stopped"]), (480, "抵达目的地"))
+
     def test_failed_navigation_and_bounded_recovery(self):
         with patch("engine.checks.dice",side_effect=[1,3]):
             _,leg=self.go(hours=1,destination="古桥",terrain="森林",navigate="hero")

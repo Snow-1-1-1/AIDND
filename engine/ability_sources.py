@@ -112,11 +112,11 @@ def supply(ctx,sources,needed):
     indexed={h["id"] for h in sources}
     added=[]
     for ref in dict.fromkeys(needed):
-        if ref in seen:continue
+        if ref in seen and ref in indexed:continue
         hit=library.read(ref)
         if hit:
             if ref not in indexed:sources.append(hit)
-            excerpts.append(hit)
+            if ref not in seen and excerpts is not sources:excerpts.append(hit)
             added.append(ref)
     return added
 

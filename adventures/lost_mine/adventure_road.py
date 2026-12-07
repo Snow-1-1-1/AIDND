@@ -461,8 +461,11 @@ def _journey(state,world,refs,resume=False):
     leg=state["travel"]["hero_last"]
     if leg.get("adventure_waypoint")==KEY:
         return prefix+state["party"][driver]["name"]+"驾着货车沿大公路南下，两天后转向东边的三猪小径。又走了半天，你收住缰绳。"+VISTA+"牛车停了下来。",SITE
-    reason=(leg["stopped"] or ("今天的行程告一段落。过夜前，你打算怎样安排随身食物和饮水？"
-                              if cutoff is not None else "按队伍目前的速度，还没走到弯道。"))
+    reason=leg["stopped"]
+    if cutoff is not None and reason in ("", pace.MARCH_LIMIT_NOTICE):
+        reason=(reason or "今天的行程告一段落")+"。过夜前，你打算怎样安排随身食物和饮水？"
+    elif not reason:
+        reason="按队伍目前的速度，还没走到弯道。"
     return prefix+f"从{origin}沿大公路向南，本段实际行进{leg['distance_miles']:g}里。"+reason,leg["location"]
 
 
