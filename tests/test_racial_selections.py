@@ -65,7 +65,7 @@ class RacialSelectionTests(unittest.TestCase):
 
     def test_all_42_feats_use_their_own_source_and_real_prerequisites(self):
         attributes="27点购点属性选力量13、敏捷13、体质12、智力12、感知12、魅力13"
-        for feat in rules.build.FEATS:
+        for feat in rules.build.PHB_FEATS:
             job="法师" if feat in {"元素导师","战地施法者","法术射手"} else "战士"
             with self.subTest(feat=feat):
                 c,refs=self.build("变体人类",[attributes,"种族加值选智力、感知","首级专长选"+feat],job)

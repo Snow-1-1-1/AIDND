@@ -6,7 +6,7 @@ from dm import handbook_service as handbook
 from dm import heritage_facts as heritage
 from books import library
 from engine import rules
-from books.catalog import RACE
+from books.catalog import PHB_RACES as RACE
 
 
 class HeritageFactsTests(unittest.TestCase):

@@ -442,6 +442,24 @@ def monster_action(state,op,out):
     key=op.get("actor");unit=checks.actor(state,key);name=op.get("name");target=op.get("target")
     checks.require(key in state["enemies"] and state["combat"].get("active"),"需由参战怪物使用数据块动作")
     body=unit.get("stat_traits",{}).get(name,"")
+    charged=unit.get("charged_actions",{}).get(name)
+    bonus_names={entry.split("(充能",1)[0].strip() for entry in unit.get("bonus_actions",())}
+    budget_kind="bonus" if name in bonus_names else "action"
+    if charged:body=charged["text"]
+    if "传送" in body and "未占据" in body and "豁免" not in body and budget_kind=="bonus":
+        reach=re.search(r"(\d+)\s*(?:英)?尺",body)
+        checks.require(reach,"条文未列传送距离")
+        pos=state["combat"]["positions"]
+        n=int(reach[1])
+        point=checks.integer(op.get("destination"),pos[key]-n,pos[key]+n,"destination")
+        checks.require(point not in pos.values() and not conditions.all_names(unit)&{"目盲"},"需要可见且未占据的落点")
+        initiative.spend(state,key,budget_kind)
+        if charged:
+            checks.require(name not in unit.get("spent_actions",()),"该动作尚未充能")
+            unit.setdefault("spent_actions",[]).append(name)
+        pos[key]=point
+        out.append(f"{unit['name']}使用{name}传送至{point}尺。")
+        return
     if "锥状区域的反魔法" in body:
         checks.require(state["combat"]["order"][state["combat"]["index"]]==key,"只能在自己的回合调整锥域")
         direction=op.get("direction")
@@ -487,14 +505,14 @@ def monster_action(state,op,out):
     if spec is None:
         body=unit.get("stat_traits",{}).get(name,"")
         checks.require(name in unit.get("save_actions",{}) and statblocks.save_profile(body),"没有此豁免动作")
-        initiative.spend(state,key,"action")
+        initiative.spend(state,key,budget_kind)
         statblocks.resolve_save_action(state,key,name,body,op,out)
         return
     checks.require(name not in unit.get("spent_actions",[]),"该动作尚未充能")
     pos=state["combat"]["positions"]
     target=target or next(iter(op.get("targets") or []),None)
     checks.require(target in pos and target!=key,"须指定参战目标")
-    body=spec["text"];initiative.spend(state,key,"action");unit.setdefault("spent_actions",[]).append(name)
+    body=spec["text"];initiative.spend(state,key,budget_kind);unit.setdefault("spent_actions",[]).append(name)
     if "选择以下选项之一" in body:
         choices=unit.get("charge_options",{}).get(name,{})
         selection=op.get("option") or next(iter(choices),None)

@@ -103,6 +103,11 @@ def _feats(signature):
     for name in FEATS:
         record=library.read(index[name])
         lines=record["text"].splitlines()
+        if record["kind"]=="tce":
+            text=next((line for line in lines if line.startswith("先决条件")),next(line for line in lines if line.strip()))
+            threshold=re.match(r"先决条件\s*[：:]\s*(.+)",text)
+            rows[name]=(threshold[1] if threshold else None,record["start"],{"id":record["id"],"title":record["title"],"quote":text})
+            continue
         i=next(j for j,line in enumerate(lines) if line.startswith(name+" "))
         first=lines[i+1]
         threshold=re.match(r"先决条件\s*[：:]\s*(.+)",first)
@@ -174,6 +179,9 @@ def _feat_effect(name,sig,topic):
     source_lines=record["text"].splitlines()
     if source_lines and source_lines[-1].strip()==str(record["end"]):
         source_lines.pop()
+    if record["kind"]=="tce":
+        body="\n".join(source_lines[1:]).strip()
+        return name+"（《塔莎的万事坩埚》）\n"+body,[{"id":record["id"],"title":record["title"],"quote":body}]
     heading=next(i for i,line in enumerate(source_lines) if line.startswith(name+" "))
     body="\n".join(source_lines[heading+1:]).strip()
     if not body:return None
@@ -245,7 +253,7 @@ def answer(question):
         return "\n\n".join(lines),evidence
     if topic=="feats":
         facts=_feats(sig)
-        selected=names or [n for n,(req,_,_) in facts.items() if group=="all" or (req is not None)==(group=="required")]
+        selected=names or [n for n,(req,_,_) in facts.items() if facts[n][2]["id"].startswith("phb:") and (group=="all" or (req is not None)==(group=="required"))]
         for n in selected:
             req,page,ref=facts[n]
             lines.append(f"- {n}，{req or '该条目未列先决条件'}（《玩家手册》第 {page} 页）。")

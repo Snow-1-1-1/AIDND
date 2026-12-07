@@ -68,7 +68,9 @@ def pick(c,op,name,count,options):
 def refresh(c,job,op,start=False):
     n=c["class_levels"][job];sub=c["subclasses"].get(job,"")
     if not start: c.setdefault("subclass_features",{})
-    c.setdefault("subclass_features",{})[job]=[s for lv,labels in zip(PATH_LEVELS[job],PATHS.get(sub,"").split("|")) if n>=lv for s in labels.split()]
+    c.setdefault("subclass_features",{})[job]=[s for lv,labels in zip(PATH_LEVELS.get(job,()),PATHS.get(sub,"").split("|")) if n>=lv for s in labels.split()]
+    from books.supplements import FEATURES
+    if sub in FEATURES:c["subclass_features"][job]=[name for level,name in FEATURES[sub] if level<=n]
     if sub in rules_dmg_options.SUBCLASSES:rules_dmg_options.reached(c,job,op)
     if job=="游侠":
         from engine import rules_ranger

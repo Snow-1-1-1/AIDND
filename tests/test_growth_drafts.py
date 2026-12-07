@@ -1,3 +1,4 @@
+from books import catalog as printed_catalog
 import copy
 import re
 import unittest
@@ -25,8 +26,8 @@ def advance(state,**choices):
 
 class GrowthDrafts(unittest.TestCase):
     def test_ability_increase_levels_against_every_printed_class_entry(self):
-        self.assertEqual(set(growth_drafts.ASI_SOURCES),set(rules.CLASS))
-        for job in rules.CLASS:
+        self.assertEqual(set(growth_drafts.ASI_SOURCES),set(printed_catalog.PHB_CLASSES))
+        for job in printed_catalog.PHB_CLASSES:
             with self.subTest(job=job):
                 ref=growth_drafts.asi_evidence(job)
                 self.assertIn(ref["quote"],library.read(ref["id"])["text"])
@@ -73,8 +74,8 @@ class GrowthDrafts(unittest.TestCase):
             self.assertEqual(s["party"]["hero"]["abilities"][k],old["party"]["hero"]["abilities"][k]+1)
 
     def test_health_references_match_every_class_die_and_fixed_gain(self):
-        self.assertEqual(set(growth_drafts.HP_SOURCES),set(rules.CLASS))
-        for job,(die,*_) in rules.CLASS.items():
+        self.assertEqual(set(growth_drafts.HP_SOURCES),set(printed_catalog.PHB_CLASSES))
+        for job,(die,*_) in printed_catalog.PHB_CLASSES.items():
             with self.subTest(job=job):
                 ref=growth_drafts.hp_evidence(job)
                 self.assertIn(ref["quote"],library.read(ref["id"])["text"])
@@ -111,7 +112,7 @@ class GrowthDrafts(unittest.TestCase):
     def test_subclass_exact_class_level_not_total_and_immutable_choice(self):
         s=game();advance(s);ready(s);c=s["party"]["hero"]
         self.assertEqual(set(catalog.advancement_choices(c)["subclasses"]["战士"]),set(rules.SUBCLASS["战士"][1].split()))
-        name=rules.SUBCLASS["战士"][1].split()[0]
+        name=printed_catalog.PHB_SUBCLASSES["战士"][1].split()[0]
         rules.apply(s,[{"op":"level","class":"战士","subclass":name}])
         self.assertEqual(s["party"]["hero"]["subclasses"]["战士"],name)
         ready(s);self.assertFalse(catalog.advancement_choices(s["party"]["hero"])["subclasses"])

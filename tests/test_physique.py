@@ -1,3 +1,4 @@
+from books import catalog as printed_catalog
 import json
 import os
 import tempfile
@@ -21,7 +22,7 @@ class PhysiqueTests(unittest.TestCase):
     def test_table_covers_printed_rows_and_all_phb_subraces(self):
         library.prepare()
         self.assertEqual(len(physique.racial_table(library._ready)),12)
-        for race in rules.RACE:
+        for race in printed_catalog.PHB_RACES:
             with self.subTest(race=race):self.assertIsNotNone(physique.race_row({"race":race}))
         self.assertIsNone(physique.race_row({"race":"雅灵"}))
 

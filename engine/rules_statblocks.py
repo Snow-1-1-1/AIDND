@@ -17,7 +17,7 @@ def upgrade(card):
     from books.library import monster
     parsed=monster(card.get("species",""))
     if not parsed:return
-    for field in ("attacks","stat_traits","save_actions","random_actions","flight_speed",
+    for field in ("attacks","stat_traits","bonus_actions","save_actions","random_actions","flight_speed",
                   "regeneration","legendary_actions","charged_actions","charge_options"):
         if field in parsed:card[field]=parsed[field]
     card["printed_actions_version"]=1

@@ -68,7 +68,7 @@ def magic_bonus(card, stat):
 
 def check_requirement(card,requirement,out):
     jobs=card.get("class_levels") or {card.get("class"):card.get("level",0)}
-    device=jobs.get("游荡者",0)>=13 and card.get("subclasses",{}).get("游荡者")=="盗贼"
+    device=jobs.get("奇械师",0)>=14 or jobs.get("游荡者",0)>=13 and card.get("subclasses",{}).get("游荡者")=="盗贼"
     requirement=requirement.replace("魔契师","邪术师")
     applicable=[j for j in rules_catalog.CLASS if j in requirement]
     if "诗人" in requirement:applicable.append("吟游诗人")
@@ -87,6 +87,11 @@ def check_requirement(card,requirement,out):
     if "施法者" in requirement:checks.require(rules_build.has_spell(card),"须具备施法能力")
     if device and (applicable or "矮人" in requirement or "精灵或半精灵" in requirement or minimum):
         out.append("使用魔法装置允许忽略该物品的职业、种族和等级要求（玩家手册第97页）。")
+
+
+def attunement_capacity(card):
+    level=card.get("class_levels",{}).get("奇械师",0)
+    return 3+sum(level>=threshold for threshold in (10,14,18))
 
 
 def service_attunement(state):
@@ -254,7 +259,7 @@ def apply(state,op,out,sources):
         out.append(f"{card['name']}{'着装' if item in worn else '卸下'}{item}，AC {card['ac']}。");return
     if kind in ("attune","unattune"):
         if kind=="attune":
-            checks.require(need and all(CAMPAIGN_ITEM_NAMES.get(n,n)!=item_name for n in attuned) and len(attuned)<3,"需要可同调、尚未同调的物品和空闲的同调位")
+            checks.require(need and all(CAMPAIGN_ITEM_NAMES.get(n,n)!=item_name for n in attuned) and len(attuned)<attunement_capacity(card),"需要可同调、尚未同调的物品和空闲的同调位")
             requirement=attunement_requirement(descriptor)
             check_requirement(card,requirement,out)
         else:

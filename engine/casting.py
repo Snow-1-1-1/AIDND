@@ -104,6 +104,13 @@ def check_spell_components(c,owner,meta,item, racial=False, *, consume=False,spe
         # The feat grants ritual casting, without waiving material components.
         racial=False
     allowed_focus=characters.CLASS_FOCI.get(owner,set())
+    if owner=="奇械师":
+        allowed_focus=(set(c.get("tools",())) & (set(build.ARTISAN)|{"盗贼工具"})) | set(c.get("infused_items",{}))
+        held=next((v for v in (main,off) if v in allowed_focus),None)
+        if not held and (not main or not off):
+            held=next((v for v in c["inventory"] if v in allowed_focus and c["inventory"][v]>0),None)
+        checks.require(held,"奇械师施法须有可持握的熟练工具或注法物品")
+        comp+=" M"
     if spell==shillelagh.NAME and owner=="书之魔契":
         allowed_focus=characters.ARCANE_FOCI
     if main and off:
@@ -241,7 +248,11 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
     if device:
         checks.require(not op.get("ritual"),"物品施法不能仪式施放")
         level,ability,owner,book,gift=device["level"],device["ability"],op["item"],None,None
-    elif npc:level,ability,owner,book,gift=c["monster_spells"][casting_spell],c["casting_ability"],"数据块",None,None
+    elif npc:
+        level=c["monster_spells"][casting_spell]
+        if not level and casting_spell in c.get("innate_uses",{}):
+            level=next((pool[casting_spell] for pool in build.tables()[0].values() if casting_spell in pool),level)
+        ability,owner,book,gift=c["casting_ability"],"数据块",None,None
     else:level,ability,owner,book,gift=build.spell_context(c,op,casting_spell)
     if s=="护盾术" and not shield_trigger and not device:
         c["shield_policy"]=True
@@ -347,7 +358,7 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
                     for t in targets),"此法术需要看见目标")
     ritual=op.get("ritual",False)
     if ritual:
-        checks.require("仪式" in meta.get("school","") and (owner in {"法师","吟游诗人","德鲁伊","牧师","仪式施法者"} or s==familiars.NAME and owner=="链之魔契"),"无法仪式施法")
+        checks.require("仪式" in meta.get("school","") and (owner in {"奇械师","法师","吟游诗人","德鲁伊","牧师","仪式施法者"} or s==familiars.NAME and owner=="链之魔契"),"无法仪式施法")
         if owner=="法师":checks.require(c["inventory"].get("法术书",0)>0,"法师仪式施法需要自己的法术书（PHB 第114页）。")
     racial=gift is not None and not (s==familiars.NAME and owner=="链之魔契")
     timing="1 动作" if duplicate else meta.get("time","1 动作")
@@ -392,7 +403,7 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
                 if not checks.d20(state,out,"卷轴施法检定",checks.mod(c,ability),10+level,actor_key=key,ability=ability)[0]:return
         else:book_actions.update_charges(state,{"actor":key,"amount":device["cost"],"source":device["source"]},c,item,device["body"],out)
     elif npc and casting_spell in c.get("innate_uses",{}):
-        rank=next((pool[s] for pool in tables()[0].values() if s in pool),level)
+        rank=level
         cap=c["innate_uses"][casting_spell]
         if cap is not None:
             usage=c.setdefault("innate_daily",{});day=int(state["minutes"]//1440)
@@ -402,6 +413,9 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
         rank=checks.integer(op.get("rank",level),level,9,"怪物法术位")
         slots=c["monster_slots"];checks.require(slots.get(str(rank),0)>0,"数据块法术位用尽");slots[str(rank)]-=1
     elif level and not ritual and not racial:
+        rank=build.spend_slot(c,level,op)
+    elif gift and gift["source"] in {"精类之触","影界之触","奇械学徒","心灵感应"} and level and (
+            op.get("use_slot") or not c["resources"].get(gift.get("resource"),{}).get("remaining")):
         rank=build.spend_slot(c,level,op)
     elif gift:
         rank=gift["cast_rank"]

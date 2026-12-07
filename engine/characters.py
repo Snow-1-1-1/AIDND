@@ -6,6 +6,7 @@ from books.catalog import BACKGROUND_ALIAS
 from books.catalog import BACKGROUND_GEAR
 from books.catalog import BG_VARIANTS
 from books.catalog import CASTER
+from books import supplements
 from books.catalog import CLASS
 from collections import Counter
 from books.catalog import RACE
@@ -88,7 +89,8 @@ def slot_max(card):
     if job=="邪术师":
         rank=min(5,(level+1)//2)
         return [0]*(rank-1)+[1 if level==1 else 2 if level<11 else 3 if level<17 else 4]
-    if job in {"游侠","圣武士"}:
+    if job=="奇械师":level=(level+1)//2
+    elif job in {"游侠","圣武士"}:
         level=(level+1)//2 if level>=2 else 0
     elif card.get("subclass") in {"奥法骑士","诡术师"}:
         level=(level+2)//3 if level>=3 else 0
@@ -226,11 +228,12 @@ def spells_for(card):
 
 def spell_counts(card):
     job,level=card["class"],card["level"]
-    half=job in {"游侠","圣武士"}
+    half=job in {"游侠","圣武士","奇械师"}
     magic=card["subclass"] in {"奥法骑士","诡术师"}
     if magic: return (3 if card["subclass"]=="诡术师" else 2)+int(level>=10),[3,4,4,4,5,6,6,7,8,8,9,10,10,11,11,11,12,13][level-3]
     cantrips=CANTRIPS.get(job,0)
     cantrips+=int(cantrips>0)*(int(level>=4)+int(level>=10))
+    if job=="奇械师":cantrips=2+int(level>=10)+int(level>=14)
     if job=="法师": known=6+2*(level-1)+len(card.get("scribed",[]))
     elif job in KNOWN: known=KNOWN[job][level-1]
     elif job in PREPARED: known=max(1,(level//2 if half else level)+checks.mod(card,CASTER[job])) if slot_max(card) else 0
@@ -310,6 +313,7 @@ def choose_subclass(card,op):
         return ""
     prior=card.get("subclass")
     sub=op.get("subclass",prior or choices.split()[0])
+    sub=supplements.ALIASES.get(sub,sub)
     checks.require(not prior or prior==sub,"已确定的子职不可在升级时更换")
     optional=dmg_options.SUBCLASSES.get(sub)
     if optional:
@@ -338,7 +342,7 @@ def create(state,op,out):
     checks.require(role in {"hero","companion"},"actor 应为 hero 或 companion")
     old=state["party"].get(role)
     checks.require(not old or old["status"]=="dead","该角色位已有在世角色")
-    job={"盗贼":"游荡者","圣骑士":"圣武士","吟游诗人（诗人）":"吟游诗人","术师":"术士"}.get(op.get("class"),op.get("class")); race=RACE_ALIAS.get(op.get("race"),op.get("race"))
+    job={"魔契师":"邪术师","盗贼":"游荡者","圣骑士":"圣武士","吟游诗人（诗人）":"吟游诗人","术师":"术士"}.get(op.get("class"),op.get("class")); race=RACE_ALIAS.get(op.get("race"),op.get("race"))
     bg={**BACKGROUND_ALIAS,"贤者":"智者","侍祭":"侍僧","浪人":"化外之民","民间英雄":"平民英雄","街童":"流浪儿","工会工匠":"公会工匠","江湖骗子":"骗子","孤儿":"流浪儿"}.get(op.get("background"),op.get("background"))
     if "racial_skill" in op:
         skill=checks.string(op["racial_skill"],"种族技能")
@@ -368,16 +372,33 @@ def create(state,op,out):
     if token is not None:
         checks.require(base_bg=="艺人" and not op.get("starting_wealth") and token in ("情书","一缕头发","饰品"),"艺人装备包的倾慕者信物可选情书、一缕头发或饰品。")
     if custom:bg=checks.string(bg or "自定义背景","自定义背景名称")
-    checks.require(job in CLASS,f"职业 {job} 不在 PHB，可选："+"/".join(CLASS))
+    checks.require(job in CLASS,f"职业 {job} 不在当前书库，可选："+"/".join(CLASS))
     checks.require(race in RACE or race in dmg_options.RACES and race in op.get("_dmg_selected",{}),
             f"种族 {race} 需指定合法亚种，可选："+"/".join(RACE))
     checks.require(base_bg in BACKGROUND,f"背景 {bg} 不在 PHB，可选："+"/".join(BACKGROUND))
     hit,priority,saves,count,allowed=CLASS[job]
     generation=ability_generation.scores_for(state,op,priority)
     scores=dict(generation["base"])
-    bonuses=(RACE.get(race) if race in RACE else dmg_options.RACES[race]).split()
-    checks.require("race_abilities" not in op or race in {"半精灵","变体人类"},"该种族按手册使用固定属性加值。")
-    if race in {"半精灵","变体人类"}:
+    legacy=race in op.get("_dmg_selected",{})
+    flexible=race in supplements.RACES and not legacy
+    bonuses=(dmg_options.RACES[race] if legacy else RACE[race]).split()
+    customize=op.get("custom_origin",False)
+    if customize:
+        checks.require(type(customize) is bool and bool(supplements.FEATS),"定制出身需要塔莎可选规则")
+    if customize and not flexible:
+        if race=="半精灵":bonuses+=["str","dex"]
+        if race=="变体人类":bonuses=["str","dex"]
+        increases=sorted(Counter(bonuses).values(),reverse=True)
+        picks=checks.names(op.get("race_abilities",priority.split()[:len(increases)]),"定制出身属性")
+        checks.require(len(picks)==len(increases) and set(picks)<=set(ABILITIES),"定制出身须为每份原有加值选不同属性")
+        bonuses=[ability for ability,count in zip(picks,increases) for _ in range(count)]
+    if flexible:
+        picks=checks.names(op.get("race_abilities",priority.split()[:2]),"种族属性")
+        checks.require(len(picks) in (2,3) and len(set(picks))==len(picks) and set(picks)<=set(ABILITIES),
+                       "请选择两项不同属性（+2/+1）或三项不同属性（各+1）。")
+        bonuses=([picks[0]] if len(picks)==2 else [])+picks
+    checks.require("race_abilities" not in op or flexible or customize or race in {"半精灵","变体人类"},"该种族按手册使用固定属性加值。")
+    if not customize and race in {"半精灵","变体人类"}:
         picks=checks.names(op.get("race_abilities",[a for a in priority.split() if race=="变体人类" or a!="cha"][:2]),race+"属性加值")
         allowed_scores=set(ABILITIES) if race=="变体人类" else set(ABILITIES)-{"cha"}
         checks.require(len(picks)==2 and set(picks)<=allowed_scores,race+"须选择两项不同的"+("非魅力属性" if race=="半精灵" else "属性"))
@@ -478,7 +499,7 @@ def create(state,op,out):
     if defer_magic:
         set_magic(card,op)
         build.store_book(card,job,card)
-    if race in {"半精灵","变体人类"}:
+    if flexible or customize or race in {"半精灵","变体人类"}:
         card["choices"]["种族属性加值"]=picks
     card["choices"]["职业技能"]=selected
     if race=="半精灵":card["choices"]["种族技能"]=more
@@ -503,6 +524,9 @@ def class_features(card):
     if job=="牧师" and n>=2: r["引导神力"]=(1+int(n>=6)+int(n>=18),"short")
     if job=="德鲁伊" and n>=2: r["荒野形态"]=(2,"short")
     if job=="法师": r["奥术回想"]=(1,"long")
+    if job=="奇械师":
+        if n>=2:r["物品注法"]=(2+sum(n>=lv for lv in (6,10,14,18)),"active")
+        if n>=7:r["灵光一闪"]=(max(1,checks.mod(card,"int")),"long")
     if job=="邪术师" and n>=20:r["魔能掌控"]=(1,"long")
     if job=="圣武士":
         r["圣疗"]=(5*n,"long"); r["神圣感知"]=(max(0,1+checks.mod(card,"cha")),"long")

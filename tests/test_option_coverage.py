@@ -8,7 +8,7 @@ from books.library import page
 from tools.audit_spell_capabilities import base_levels, build
 from engine import rules
 from engine import rules_build
-from books.catalog import CASTER, CLASS, RACE, SPELL_NAMES, SUBCLASS, spell_details, tables
+from books.catalog import CASTER, PHB_CLASSES as CLASS, PHB_RACES as RACE, SPELL_NAMES, PHB_SUBCLASSES as SUBCLASS, spell_details, tables
 from tests.test_rules import make
 
 TITLE = re.compile(r"^([\u3400-\u9fff／/·]+) ([A-Z][A-Za-z’\x27 /,-]+)$")
@@ -85,7 +85,7 @@ class Coverage(unittest.TestCase):
             for row in page("phb",n).splitlines():
                 m=TITLE.fullmatch(row)
                 if m and m[1]!="专长":by_name[m[1]]=n
-        self.assertEqual(set(by_name),set(rules_build.FEATS))
+        self.assertEqual(set(by_name),set(rules_build.PHB_FEATS))
         for feat in by_name:
             with self.subTest(feat=feat):
                 job="法师" if feat in {"战地施法者","元素导师","法术射手"} else "战士"
@@ -96,7 +96,7 @@ class Coverage(unittest.TestCase):
 
     def test_each_spell_learned_and_reloaded(self):
         lists,descriptions=source_spells()
-        self.assertEqual(lists,tables()[0])
+        self.assertEqual(lists,{j:v for j,v in tables()[0].items() if j in CLASS})
         self.assertEqual(set(descriptions),set().union(*[set(v) for v in lists.values()]))
         self.assertEqual(len(descriptions),361)
         prior=base_levels(lists)

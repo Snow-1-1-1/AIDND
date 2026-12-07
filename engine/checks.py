@@ -134,6 +134,18 @@ def record(state, out, text, faces, hidden=False, **details):
 
 
 def d20(state, out, reason, bonus, dc, advantage=0, hidden=False, attack=False, critical_at=20, *, actor_key=None, target_key=None, save_ability=None, one_shot=False, ability=None, disadvantage=False,context=None,superiority=None,proficient_check=None,strength_melee=False):
+    if owner:=(context or {}).get("flash_of_genius"):
+        require(not attack and actor_key and (ability or save_ability),"灵光一闪仅限属性检定或豁免")
+        helper=actor(state,owner)
+        pool=helper.get("resources",{}).get("灵光一闪",{})
+        require(pool.get("remaining",0)>0,"灵光一闪次数用尽")
+        origin,destination=divination.where(state,owner),divination.where(state,actor_key)
+        require(origin is not None and destination is not None and abs(origin-destination)<=30 and
+                conditions.sees_unit(state,owner,actor_key,abs(origin-destination)),"灵光一闪需要30尺内可见的目标")
+        conditions.initiative.spend(state,owner,"reaction")
+        pool["remaining"]-=1
+        bonus+=mod(helper,"int")
+        out.append(f"{helper['name']}使用灵光一闪，检定加值{mod(helper,'int'):+d}。")
     reckless=[]
     if attack:
         barbarian_attacks.first_attack(state,actor_key,context,out)

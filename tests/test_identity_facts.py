@@ -1,3 +1,4 @@
+from books import catalog as printed_catalog
 import copy
 import unittest
 import uuid
@@ -33,7 +34,7 @@ class IdentityTests(unittest.TestCase):
         self.assertIn("取自水手",text);self.assertIn("船家路子",refs[0]["title"])
 
     def test_races_include_only_their_own_traits_and_character_choices(self):
-        for race in rules.RACE:
+        for race in printed_catalog.PHB_RACES:
             with self.subTest(race=race):
                 state=rules.initial()
                 rules.create(state,{"name":"周","race":race,"class":"战士","background":"士兵"},[])
@@ -53,7 +54,7 @@ class IdentityTests(unittest.TestCase):
         self.assertIn("还没有主角",identity.sheet_answer("我的背景特性是什么？",state)[0])
 
     def test_all_subclass_progressions_have_verbatim_feature_evidence(self):
-        for job,(_,branches) in rules.SUBCLASS.items():
+        for job,(_,branches) in printed_catalog.PHB_SUBCLASSES.items():
             for branch in branches.split():
                 with self.subTest(branch=branch):
                     card={"name":"扶风","class":job,"level":20,"subclass":branch}
@@ -72,7 +73,7 @@ class IdentityTests(unittest.TestCase):
             self.assertFalse(chat["party"])
 
     def test_racial_languages_before_creation_match_actual_creation_choices(self):
-        for race in (*rules.RACE,*identity.dmg.RACES):
+        for race in (*printed_catalog.PHB_RACES,*identity.dmg.RACES):
             with self.subTest(race=race):
                 s=rules.initial()
                 answer,refs=identity.sheet_answer(f"{race}天生会哪些语言？",s)

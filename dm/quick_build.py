@@ -41,7 +41,7 @@ QUICK_SPELLS = {
 PICK_LABELS = {"知识祝福技能":"knowledge_skills","知识祝福语言":"knowledge_languages","职业技能":"skills", "职业戏法":"cantrips", "已知一环法术":"known","背景起始工具":"background_gear",
                "法术书一环法术":"book", "今日准备":"prepared", "子职":"subclass",
                "标准数组属性":"array", "27点购点属性":"point_buy", "起始装备":"equipment", "额外语言":"languages",
-               "种族加值":"race_abilities","种族技能":"race_skills","种族戏法":"racial_spell","龙族先祖":"ancestry",
+               "种族体型":"size","种族加值":"race_abilities","种族技能":"race_skills","种族戏法":"racial_spell","龙族先祖":"ancestry",
                "矮人工艺":"dwarf_tool","首级专长":"feat","专长属性":"feat_ability","专长元素":"feat_element",
                "专长施法职业":"feat_spell_class","专长戏法":"feat_cantrips","专长仪式":"feat_rituals",
                "专长一环法术":"feat_spell","专长语言":"feat_languages","专长熟练项":"feat_proficiencies",
@@ -116,7 +116,7 @@ def casting_score(race,job):
 def default_prepared(race,job,scores=None):
     casting=casting_score(race,job)
     if scores:casting+=scores[rules_catalog.CASTER[job]]-15
-    return max(1,1+(casting-10)//2)
+    return max(1,int(job!="奇械师")+(casting-10)//2)
 
 
 def prepared_for(op):
@@ -126,17 +126,25 @@ def prepared_for(op):
     if "race_abilities" in op:
         priority=CLASS[job][1].split()
         default=[k for k in priority if race=="变体人类" or k!="cha"][:2]
-        score+=int(attr in op["race_abilities"])-int(attr in default)
+        if race in rules_catalog.supplements.RACES:
+            picks=op["race_abilities"]
+            score+=int(attr in picks)+int(len(picks)==2 and picks[0]==attr)-int(attr in priority[:2])-int(priority[0]==attr)
+        else:score+=int(attr in op["race_abilities"])-int(attr in default)
     options=rules_build.FEAT_ABILITY.get(op.get("feat"),"").split()
     if options and op.get("feat_choices",{}).get("ability",options[0])==attr:score+=1
-    return max(1,1+(score-10)//2)
+    return max(1,int(job!="奇械师")+(score-10)//2)
 
 
 def racial_selections(op,picks,approved_languages=()):
     race=op["race"]
+    if "size" in picks:
+        sizes=rules_catalog.supplements.RACES.get(race,{}).get("sizes",[])
+        if len(picks["size"])!=1 or picks["size"][0] not in sizes:return False
+        op["size"]=picks["size"][0]
     if "race_abilities" in picks:
         names=picks["race_abilities"]
-        if race not in ("变体人类","半精灵") or len(names)!=2 or len(set(names))!=2 or not set(names)<=ABILITY_KEYS.keys():return False
+        allowed=(2,3) if race in rules_catalog.supplements.RACES else (2,) if race in ("变体人类","半精灵") else ()
+        if len(names) not in allowed or len(set(names))!=len(names) or not set(names)<=ABILITY_KEYS.keys():return False
         if race=="半精灵" and "魅力" in names:return False
         op["race_abilities"]=[ABILITY_KEYS[n] for n in names]
     if "race_skills" in picks:
@@ -443,7 +451,7 @@ def apply_selections(op, selected, fill=False, approved_languages=()):
             if subclass!="知识领域" or job!="牧师" or len(selected[field])!=2:return False
             if field=="knowledge_languages" and not set(selected[field])<=STANDARD_LANGUAGES:return False
             op.setdefault("choices",{})[key]=selected[field]
-    mode="book" if job=="法师" else "prepared" if job in ("牧师","德鲁伊") else "known"
+    mode="book" if job=="法师" else "prepared" if job in ("牧师","德鲁伊","奇械师") else "known"
     pool=characters.spells_for({"class":job,"subclass":subclass})
     if ("book" in selected and mode!="book") or ("known" in selected and mode!="known"):
         return False
@@ -524,11 +532,14 @@ def _sources(signature):
                 label=bare.split("：")[-1] if bare.startswith("变体") else bare
                 label=BACKGROUND_ALIAS.get(label,label)
                 if label in {*BACKGROUND,*BG_VARIANTS,*BACKGROUND_ALIAS}:result["background",label]=sid
+    result.update(rules_catalog.supplements.SOURCES)
     return result
 
 
 def creation_source(category,name):
     library.prepare()
+    from books.supplements import SOURCES
+    if sid:=SOURCES.get((category,name)):return library.read(sid)
     if category=="race" and name in ("敦实半身人","半兽人"):
         return library.read("phb:p28" if name=="敦实半身人" else "phb:p41")
     return library.read(_sources(library._ready)[category,name])
@@ -576,6 +587,9 @@ def first_patron_spells(patron):
 def creation_evidence(key,base,source):
     refs=[]
     lines=source["text"].splitlines()
+    if source["id"].startswith(("tce:","mpmm:")):
+        quote=next((line for line in lines if line.strip() and not line.startswith("#")),lines[0])
+        return [{"id":source["id"],"title":source["title"],"quote":quote}]
     if key=="class":
         quote=source["text"].partition("\n")[2].strip()
     elif key=="race":
@@ -604,7 +618,7 @@ def evidence(op, selected=None):
         refs.append(knowledge_domain.evidence(knowledge_domain.BLESSING_REF)[0][1])
     for key in ("race","class","background"):
         base=op.get("custom_background",{}).get("base",op[key]) if key=="background" else op[key]
-        source=creation_source(key,base) if key=="race" else library.read(index[key,base])
+        source=creation_source(key,base)
         refs.extend(creation_evidence(key,base,source))
         if key=="background" and base=="公会商人" and "merchant_training" in op:
             clause=re.search(r"你可以用领航工具[^。]*。",source["text"])
@@ -631,31 +645,39 @@ def evidence(op, selected=None):
     refs.append({"id":source["id"],"title":source["title"],"quote":quote})
     if op["class"]=="牧师":
         domain=op.get("subclass",rules_catalog.SUBCLASS["牧师"][1].split()[0])
-        _,proof=first_domain_spells(domain)
-        refs.append(proof)
+        if ("domain_spells",domain) in index:
+            _,proof=first_domain_spells(domain)
+            refs.append(proof)
     if not selected:return refs
-    with closing(sqlite3.connect(library.DB)) as db:
-        page=db.execute("SELECT start FROM records WHERE id=?",(index["class",op["class"]],)).fetchone()[0]
-        entries=db.execute("SELECT id,name,text FROM records WHERE kind='phb' AND start BETWEEN ? AND ? ORDER BY rowid",(page,page+3))
-        for sid,title,body in entries:
-            quote=""
-            if title.startswith("熟练项") and "skills" in selected:
-                match=re.search(r"技能[：:].*?(?:项|$)",body,re.S)
-                if match:quote=match[0].strip()
-            elif title.startswith("装备Equipment") and "equipment" in selected:
-                quote="\n".join(body.splitlines()[1:]).strip()
-            elif ((title.startswith("戏法Cantrips") and "cantrips" in selected)
-                  or (title.startswith("法术书Spellbook") and "book" in selected)
-                  or ("Preparing and Casting" in title and "prepared" in selected)
-                  or (title.startswith("已知法术") and "known" in selected)):
-                paras=body.splitlines()[2:]
-                if "Preparing and Casting" in title:
-                    start=next((i for i,s in enumerate(paras) if "你" in s and "准备" in s),0)
-                    paras=paras[start:]
-                quote="\n".join(paras[:6]).strip()
-            if quote:
-                hit=library.read(sid)
-                refs.append({"id":sid,"title":hit["title"],"quote":quote})
+    if index["class",op["class"]].startswith("phb:"):
+        with closing(sqlite3.connect(library.DB)) as db:
+            page=db.execute("SELECT start FROM records WHERE id=?",(index["class",op["class"]],)).fetchone()[0]
+            entries=db.execute("SELECT id,name,text FROM records WHERE kind='phb' AND start BETWEEN ? AND ? ORDER BY rowid",(page,page+3))
+            for sid,title,body in entries:
+                quote=""
+                if title.startswith("熟练项") and "skills" in selected:
+                    match=re.search(r"技能[：:].*?(?:项|$)",body,re.S)
+                    if match:quote=match[0].strip()
+                elif title.startswith("装备Equipment") and "equipment" in selected:
+                    quote="\n".join(body.splitlines()[1:]).strip()
+                elif ((title.startswith("戏法Cantrips") and "cantrips" in selected)
+                      or (title.startswith("法术书Spellbook") and "book" in selected)
+                      or ("Preparing and Casting" in title and "prepared" in selected)
+                      or (title.startswith("已知法术") and "known" in selected)):
+                    paras=body.splitlines()[2:]
+                    if "Preparing and Casting" in title:
+                        start=next((i for i,s in enumerate(paras) if "你" in s and "准备" in s),0)
+                        paras=paras[start:]
+                    quote="\n".join(paras[:6]).strip()
+                if quote:
+                    hit=library.read(sid)
+                    refs.append({"id":sid,"title":hit["title"],"quote":quote})
+    elif any(field in selected for field in ("cantrips","prepared")):
+        hit=creation_source("class_feature","施法")
+        for field,marker in (("cantrips","***戏法"),("prepared","***法术的准备")):
+            if field in selected:
+                quote=next(line for line in hit["text"].splitlines() if line.startswith(marker))
+                refs.append({"id":hit["id"],"title":hit["title"],"quote":quote})
     if selected.get("subclass"):
         hit=creation_source("subclass",op["subclass"])
         refs.append(subclass_evidence(hit))
@@ -665,7 +687,7 @@ def evidence(op, selected=None):
     if op["class"]=="邪术师" and selected.get("known"):
         from engine.rules_paths import PATRON
         patron=op.get("subclass",rules_catalog.SUBCLASS["邪术师"][1].split()[0])
-        if set(selected["known"]).intersection(PATRON[patron].split()[:2]):
+        if set(selected["known"]).intersection(PATRON.get(patron,"").split()[:2]):
             _,proof=first_patron_spells(patron)
             refs.append(proof)
     spell_ids=handbook._spell_index(library._ready)
@@ -680,7 +702,7 @@ def evidence(op, selected=None):
         i=next(i for i,s in enumerate(lines) if "从表格“标准语言”" in s)
         refs.append({"id":hit["id"],"title":hit["title"],"quote":"\n".join(lines[i:i+5])})
     race_fields={"race_abilities","race_skills","racial_spell","ancestry","dwarf_tool","feat"}
-    if race_fields.intersection(selected):
+    if race_fields.intersection(selected) and op["race"] not in rules_catalog.supplements.RACES:
         page,markers={
             "变体人类":(31,[("属性值加成 Ability Score Increase。自选",3)]),
             "半精灵":(39,[("属性值加成 Ability Score Increase。你的魅力",2),("多才多艺 Skill Versatility",1)]),
@@ -777,7 +799,7 @@ def setup_dialogue(text,state,world,recent):
         "只填玩家指定的可选字段：subclass，龙裔种族用ancestry，术士龙族血脉用dragon_ancestor，"
         "两者均为如红龙的名称。若同时选龙裔术士红龙血统，把两项都写明。"
         "法术用字符串数组cantrips、known（已知）、book（法师法术书）、prepared（明确准备）。"
-        "技能skills、种族戏法racial_spell、矮人工艺dwarf_tool、战斗风格style等可选。"
+        "种族体型size、弹性加值race_abilities（中文属性名数组）、技能skills、种族戏法racial_spell、矮人工艺dwarf_tool、战斗风格style等可选。"
         "未指定的字段省略，不擅自选择，缺姓名等身份信息先询问。不能输出剧情。",
         {"本轮":text,"最近对话":recent[-6:],"未完成角色":{k:v for k,v in state.get("unfinished_hero",{}).items()
          if k in ("name","race","class","background")},"职业":list(CLASS),"种族":list(RACE),"背景":list(BACKGROUND)},
@@ -791,16 +813,18 @@ def setup_dialogue(text,state,world,recent):
     if mode!="create" or not isinstance(raw,dict) or raw.get("op")!="create":
         return {**ck,"fixed_reply":"我还需要确认你的建卡选择。你希望保留哪些设定？"}
     raw={k:v for k,v in raw.items() if v not in (None,"",[])}
-    for key,aliases in (("race",RACE_ALIAS),("background",BACKGROUND_ALIAS)):
+    for key,aliases in (("race",RACE_ALIAS),("background",BACKGROUND_ALIAS),("class",rules_catalog.supplements.ALIASES),("subclass",rules_catalog.supplements.ALIASES)):
         if isinstance(raw.get(key),str):raw[key]=aliases.get(raw[key],raw[key])
     fields=("name","class","race","background")
     allowed={"op","actor",*fields,"cantrips","known","book","prepared","spells","subclass","dragon_ancestor",
-             "ancestry","skills","racial_spell","dwarf_tool","style","languages","feat","race_skills","race_abilities"}
+             "ancestry","skills","racial_spell","dwarf_tool","style","languages","feat","race_skills","race_abilities","size"}
     if (set(raw)-allowed or raw.get("actor","hero")!="hero" or not all(isinstance(raw.get(k),str) and raw[k].strip() for k in fields)
             or raw["class"] not in CLASS or raw["race"] not in RACE or raw["background"] not in {*BACKGROUND,*BG_VARIANTS}):
         return {**ck,"fixed_reply":"请确认角色姓名、具体种族、职业和背景，再保存角色卡。"}
     op={k:raw[k] for k in fields}
     choices_text=" ".join([*(m["text"] for m in recent if m["role"]=="user"),text])
+    for alias,canonical in rules_catalog.supplements.ALIASES.items():
+        if alias in choices_text:choices_text+=" "+canonical
     if op["name"] not in choices_text and op["name"]!=state.get("unfinished_hero",{}).get("name"):
         return {**ck,"fixed_reply":"你想给这位角色起什么名字？"}
     unlock,options=rules_catalog.SUBCLASS[op["class"]]
@@ -820,7 +844,7 @@ def setup_dialogue(text,state,world,recent):
             values=[characters.SPELL_ALIAS.get(v,v) for v in values]
         if key=="spells":
             pool=characters.spells_for({"class":op["class"],"subclass":raw.get("subclass","")})
-            group="book" if op["class"]=="法师" else "prepared" if op["class"] in ("牧师","德鲁伊") else "known"
+            group="book" if op["class"]=="法师" else "prepared" if op["class"] in ("牧师","德鲁伊","奇械师") else "known"
             for v in values:selections.setdefault("cantrips" if pool.get(v)==0 else group,[]).append(v)
         else:selections[key]=values
     op.update(op="create",actor="hero",selection=selections,complete_choices=True)

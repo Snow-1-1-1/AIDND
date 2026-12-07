@@ -143,7 +143,7 @@ class DMGBuildTests(unittest.TestCase):
 
     def test_catalog_keeps_phb_scope(self):
         groups=player_catalog.catalog()["groups"]
-        self.assertEqual((len(groups["race"]),len(groups["subclass"])),(15,40))
+        self.assertEqual(tuple(sum(r["source_id"].startswith("phb:") for r in groups[k]) for k in ("race","subclass")),(15,40))
         self.assertEqual({r["name"] for r in groups["dmg_race"]},set(dmg.RACES))
         self.assertEqual({r["name"] for r in groups["dmg_subclass"]},set(dmg.SUBCLASSES))
         self.assertTrue(all("城主指南" in r["source"] and r["optional"] for r in groups["dmg_race"]+groups["dmg_subclass"]))

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from books import library
 from engine import rules
-from engine.rules_build import FEATS
+from engine.rules_build import PHB_FEATS as FEATS
 from tests.test_rules import make
 
 

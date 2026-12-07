@@ -54,6 +54,8 @@ def rest(state,op,out):
         resting=list(filter(eligible,resting))
         resting_beasts=list(filter(eligible,resting_beasts))
         checks.require(resting or resting_beasts,"每24小时可受益于一次长休")
+    requested=op.get("infusions",{})
+    checks.require(isinstance(requested,dict) and (not requested or kind=="long" and set(requested)<={k for k,_ in resting}),"注法只能由完成长休的奇械师施用")
     listeners={}
     meditation=op.get("meditation_minutes",{})
     checks.require(isinstance(meditation,dict) and set(meditation)<=set(state["party"]),"冥想时间须按实际队员填写")
@@ -76,6 +78,19 @@ def rest(state,op,out):
         if c["status"]!="alive":
             out.append(f"{c['name']}在休息结束时无法完成休息，未结算恢复。")
             continue
+        if key in requested:
+            pool=c.get("resources",{}).get("物品注法",{})
+            selected=requested[key]
+            checks.require(pool and isinstance(selected,dict) and len(selected)<=pool["max"],"超出同时注法的物品数量")
+            active=c.setdefault("infused_items",{})
+            for item,infusion in selected.items():
+                checks.require(c["inventory"].get(item,0)>0 and infusion in c.get("infusions_known",()),"注法需要持有物品并习得该注法")
+                checks.require(item not in c.get("attuned",[]) and not item.startswith("+"),"注法需要非魔法物品")
+                for old in list(active):
+                    if old==item or active[old]==infusion:del active[old]
+                active[item]=infusion
+                if len(active)>pool["max"]:del active[next(iter(active))]
+            pool["remaining"]=pool["max"]-len(active)
         c.pop("alarm_watch",None)
         c.pop("healer_treated",None);c.pop("leader_inspired",None)
         c.pop("relentless_dc",None)
@@ -124,7 +139,7 @@ def rest(state,op,out):
                     out.append(f"{c['name']}本次休息登记的冥想不足30分钟，气仍为 {r['remaining']}/{r['max']}。")
                     continue
                 out.append(f"{c['name']}在休息中冥想{meditation[key]}分钟，气恢复至 {r['max']}/{r['max']}。")
-            if kind=="long" or r["rest"]=="short": r["remaining"]=r["max"]
+            if r["rest"]!="active" and (kind=="long" or r["rest"]=="short"): r["remaining"]=r["max"]
         if kind=="short" and c["class_levels"].get("术士",0)>=20 and key not in op.get("skip_sorcerous_restoration",[]):
             points=c["resources"]["术法点"]
             recovered=min(4,points["max"]-points["remaining"])

@@ -4,7 +4,7 @@ from unittest.mock import patch
 from engine import rules
 from engine import rules_build as build
 from engine import rules_paths as paths
-from books.catalog import CLASS,SUBCLASS
+from books.catalog import CLASS,PHB_SUBCLASSES as SUBCLASS
 from tests.test_rules import make
 
 def raise_level(s,job=None,**opts):
@@ -320,7 +320,7 @@ class BuildTests(unittest.TestCase):
         raise_level(s,feat="健壮")
         c=s["party"]["hero"];self.assertGreaterEqual(c["max_hp"],before+8)
         self.assertEqual(c["feats"],["重甲大师","健壮"])
-        for feat in build.FEATS:
+        for feat in build.PHB_FEATS:
             alt=rules.initial();unit=make(alt,"法师")
             unit["abilities"]={a:15 for a in unit["abilities"]};unit["class_levels"]["战士"]=1
             # Heavy armor prerequisite comes from actual proficiency, not a carried coat.

@@ -35,6 +35,7 @@ class PlayerCatalogTests(unittest.TestCase):
 
     def test_each_class_opens_its_own_quick_build(self):
         rows=player_catalog.catalog()["groups"]["class"]
+        rows=[r for r in rows if r["source_id"].startswith("phb:")]
         self.assertEqual(len({r["source_id"] for r in rows}),12)
         for row in rows:
             ref=library.read(row["source_id"])
@@ -97,7 +98,7 @@ class PlayerCatalogTests(unittest.TestCase):
             with self.subTest(spell=row["name"]):
                 hit=library.read(row["source_id"]);self.assertEqual(hit["kind"],"phb")
                 self.assertEqual({job:pool[row["name"]][0] for job,pool in classes.items() if row["name"] in pool},
-                                 {job:row["rank"] for job in row["owners"]})
+                                 {job:row["rank"] for job in row["owners"] if job in classes})
                 for key in ("time","distance","components","duration"):
                     self.assertTrue(row[key]);self.assertIn(compact(row[key]),compact(hit["text"]))
         self.assertIn("动物交谈术",next(r for r in rows if r["name"]=="动物交谈")["aliases"])
@@ -130,7 +131,7 @@ class PlayerCatalogTests(unittest.TestCase):
     def test_handbook_options_and_legacy_actor_are_read_only(self):
         groups=player_catalog.catalog()["groups"]
         self.assertEqual({o["name"] for o in groups["feat"]},set(rules_build.FEATS))
-        self.assertEqual(len(groups["class"]),12)
+        self.assertEqual({row["name"] for row in groups["class"]},set(player_catalog.CLASS))
         self.assertIn("变体人类",{o["name"] for o in groups["race"]})
         card=self.hero("战士")
         for k in ("class_levels","subclasses","hands","traits","spellbooks","feats","gift_spells","unarmored_class"):

@@ -30,7 +30,16 @@ DB = ROOT / ".aidm" / "library.sqlite3"
 PATTERNS = {"phb": "*玩家手册*.pdf", "dmg": "*城主指南*.pdf",
             "monster": "怪物手册*.md", "campaign": "凡戴尔的失落矿坑.md"}
 LABELS = {"phb": "玩家手册", "dmg": "城主指南", "monster": "怪物手册", "campaign": "凡戴尔的失落矿坑"}
-VERSION = 15
+from books.supplements import FILES as OPTIONAL
+LABELS.update({kind:Path(file).stem for kind,file in OPTIONAL.items()})
+ROUTES={"phb":("tce","xge","mpmm","sac"),"dmg":("xge","tce","sac"),"monster":("mpmm",)}
+VERSION = 18
+
+
+def search_kinds(kinds):
+    selected=[kinds] if isinstance(kinds,str) else list(PATTERNS if kinds is None else kinds)
+    return list(dict.fromkeys(k for kind in selected for k in (kind,*ROUTES.get(kind,())) if k in LABELS))
+
 _lock = threading.Lock()
 _ready = None
 
@@ -196,7 +205,7 @@ def _extract_tables(db, number, text):
 
 
 def _parse_monster(lines, source):
-    text = unicodedata.normalize("NFKC", "\n".join(lines))
+    text = unicodedata.normalize("NFKC", "\n".join(lines)).replace("暗蚀","黯蚀")
     def match(pattern):
         found = re.search(pattern, text, re.M | re.I)
         return found[1].strip() if found else None
@@ -247,8 +256,11 @@ def _parse_monster(lines, source):
     flight=re.search(r"飞行\s*(\d+)\s*(?:英)?尺",body)
     if flight:record["flight_speed"]=int(flight[1])
     action_section=body.partition(">### 动作")[2].split(">### ")[0]
+    bonus_section=body.partition(">### 附赠动作")[2].split(">### ")[0]
+    if bonus_section:
+        record["bonus_actions"]=[action_name(n) for n in re.findall(r"^>\*\*\*([^*]+?)[.。]\*\*\*",bonus_section,re.M)]
     record["save_actions"]={name:True for name,detail in record["stat_traits"].items()
-        if name in action_section and "(充能" not in name and "命中" not in detail and save_profile(detail)}
+        if (name in action_section or name in record.get("bonus_actions",())) and "(充能" not in name and "命中" not in detail and save_profile(detail)}
     for action,detail in record["stat_traits"].items():
         if "随机" not in detail:continue
         section=body.partition(detail)[2].split(">***",1)[0]
@@ -278,7 +290,7 @@ def _parse_monster(lines, source):
         for spell in re.findall(r"\*([^*]+?)\*(?=[*,\s]|$)",line.strip()):spells[spell.strip()]=level
         if level:record.setdefault("monster_slots",{})[str(level)]=int(slots.split("法")[0])
     uses={}
-    for label,line in re.findall(r"^>(随意|每项\d+/日)\s*:\s*([^\n]+)",body,re.M):
+    for label,line in re.findall(r"^>\s*(随意|(?:每项)?\d+/日)\s*:\s*([^\n]+)",body,re.M):
         for spell in re.findall(r"\*([^*]+)\*",line):
             uses[spell]=None if label=="随意" else int(re.search(r"\d+",label)[0])
             spells.setdefault(spell,0)
@@ -286,7 +298,7 @@ def _parse_monster(lines, source):
     if spells:
         record["monster_spells"]=spells
         record["casting_dc"]=int(match(r"法术豁免DC\s*(\d+)") or 10)
-        record["casting_ability"]={"智力":"int","感知":"wis","魅力":"cha"}.get(match(r"(?:施法属性为|使用)(智力|感知|魅力)"),"int")
+        record["casting_ability"]={"智力":"int","感知":"wis","魅力":"cha"}.get(match(r"(?:施法属性为|使用|采用|以)\s*(智力|感知|魅力)") or match(r"(智力|感知|魅力)(?:是|为)(?:其|该生物的|此法术的|它的)?施法属性"),"int")
     attacks = []
     for line in text.splitlines():
         hit = re.search(r"命中\s*([+-]\s*\d+)", line) or re.search(
@@ -418,6 +430,7 @@ def _files():
         if len(found) != 1:
             raise FileNotFoundError(f"{BOOKS} 需要一份匹配 {pattern} 的资料，找到 {len(found)} 份。")
         result[kind] = found[0]
+    result.update({kind:BOOKS/file for kind,file in OPTIONAL.items() if (BOOKS/file).is_file()})
     return result
 
 
@@ -531,15 +544,19 @@ def xp_thresholds():
 
 def statblock_id(source):
     """Locate the actual stat block, including module originals and module variants."""
+    if source and re.fullmatch(r"[a-z]+:L\d+",source) and source.partition(":")[0] in LABELS:return source
     label=(source or "").rsplit("；",1)[-1]
     line=re.search(r"数据块[，,]\s*第\s*(\d+)\s*行",label)
     if line:
-        for kind in ("monster","campaign"):
+        for kind in ("monster","campaign",*OPTIONAL):
             if LABELS[kind] in label:return f"{kind}:L{line[1]}"
     return None
 
 
 def class_rows(name):
+    if name=="奇械师":
+        from books.supplements import CLASS_ROWS
+        return CLASS_ROWS[:]
     if name == "魔契师":
         name = "邪术师"
     data = _single("SELECT value FROM facts WHERE key=?",("class:" + name,))
@@ -734,10 +751,12 @@ def read(source_id):
             if figure:
                 result["figure"]={"id":f"phb:i{n}","caption":figure}
         return result
-    md_id=re.fullmatch(r"(monster|campaign):L(\d+)(?::\d+)?",source_id)
+    md_id=re.fullmatch(r"([a-z]+):L(\d+)(?::\d+)?",source_id)
     if md_id:
         kind,n=md_id[1],int(md_id[2])
-        path=_files()[kind]; stamp=path.stat().st_mtime_ns
+        path=_files().get(kind)
+        if not path or path.suffix.lower()!=".md":return None
+        stamp=path.stat().st_mtime_ns
         lines=_md_lines(str(path),stamp)
         if not 1<=n<=len(lines):return None
         starts=_md_starts(str(path),stamp)
@@ -816,13 +835,12 @@ def lookup(query,kinds=None,limit=4):
     layout for the complete page. Multiple results can share a book heading
     (e.g. spellcasting), so preserve both the chapter trail and page.
     """
-    selected=[kinds] if isinstance(kinds,str) else list(PATTERNS if kinds is None else kinds)
-    selected=[k for k in selected if k in PATTERNS]
+    selected=search_kinds(kinds)
     q=str(query).strip()
     for alt,canonical in {"动物交谈术":"动物交谈","植物交谈术":"植物交谈","异界盟誓":"异界誓盟"}.items():
         q=q.replace(alt,canonical)
     if not selected or limit<=0 or not q: return []
-    if re.fullmatch(r"(?:phb|dmg|monster|campaign):[\w:\-]+",q):
+    if re.fullmatch(r"[a-z]+:[\w:\-]+",q):
         hit=read(q)
         return [hit] if hit and hit["kind"] in selected else []
     pm=re.search(r"(?:第\s*(\d+)\s*页|\bp(?:age)?\.?\s*(\d+)\b)",q,re.I)
@@ -897,7 +915,7 @@ def lookup(query,kinds=None,limit=4):
                 for k in pdf:
                     toc=db.execute("SELECT number FROM pages WHERE kind=? AND number<=6 AND text LIKE '%目录%' ORDER BY number LIMIT 1",(k,)).fetchone()
                     if toc:rows.append((-9999,f"{k}:p{toc[0]}"))
-    md=[k for k in selected if k in ("monster","campaign")]
+    md=[k for k in selected if k not in ("phb","dmg")]
     if md:
         # Category-directed requests are the default. Preserve book diversity
         # when the caller asks for both mechanical and adventure sources.
@@ -973,8 +991,7 @@ def roll_table(source_id, face, subface=None):
 
 def search(query, kinds=None, limit=6, *, _include_score=False):
     """Return original passages with stable IDs in relevance order."""
-    selected = [kinds] if isinstance(kinds,str) else list(PATTERNS if kinds is None else kinds)
-    selected = [k for k in selected if k in PATTERNS]
+    selected = search_kinds(kinds)
     words = list(dict.fromkeys(_terms(str(query))))[:100]
     if not selected or not words or limit <= 0:
         return []

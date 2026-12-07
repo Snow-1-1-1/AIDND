@@ -41,6 +41,7 @@ def npc_actions(ctx, state, key, feedback):
     monster=state["enemies"].get(key,{})
     if monster.get("stat_traits"):
         request["数据块动作"]={"条文":monster["stat_traits"],"已耗充能":monster.get("spent_actions",[]),"可施法术":monster.get("monster_spells",{}),"剩余法术位":monster.get("monster_slots",{}),"入口":"多重攻击及充能动作用monster_action(actor,name,target)，分支用option，选择多名用targets，区域中心用point，传送落点用destination，数据块施法用cast。"}
+    if monster.get("bonus_actions"):request["数据块动作"]["附赠动作"]=monster["bonus_actions"]
     if barbarian_instinct.can_open(state,key):
         request["野性直觉"]={"规则":rules_primal.evidence(barbarian_instinct.FERAL),
                          "选择":"接受突袭可提交空行动；若要在本回合行动，先以附赠动作进入狂暴。",

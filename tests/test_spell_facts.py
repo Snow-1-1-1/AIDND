@@ -1,3 +1,4 @@
+from books import catalog as printed_catalog
 import os
 import re
 import tempfile
@@ -43,7 +44,7 @@ class SpellFactsTests(unittest.TestCase):
         self.assertIsNone(spell_facts.answer("给我施放法师护甲，我现在的 AC 怎么算？"))
 
     def test_every_spell_has_cited_header_and_class_list(self):
-        pools=tables()[0]
+        pools={j:v for j,v in tables()[0].items() if j in printed_catalog.PHB_CLASSES}
         names=set().union(*pools.values())
         self.assertEqual(len(names),361)
         for name in sorted(names):

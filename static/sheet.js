@@ -1137,7 +1137,7 @@ function drawBuilder(root) {
     const skills=selectedBackgroundSkills(model,base);
     const allowedSkills=job.skills.filter(n=>!skills.includes(n)&&!race.skills.includes(n)&&!model.raceSkill?.includes(n));
     const complete=(items,limit)=>!items?.length||items.length===limit;
-    const raceComplete=complete(model.raceAbility,2)&&(model.raceAbility||[]).every(n=>race.ability_choices?.includes(n))
+    const raceComplete=(complete(model.raceAbility,2)||(race.size_choices?.length&&model.raceAbility?.length===3))&&(model.raceAbility||[]).every(n=>race.ability_choices?.includes(n))
       &&complete(model.raceSkill,race.skill_count)&&(model.raceSkill||[]).every(n=>!skills.includes(n)&&!model.skill?.includes(n))
       &&Object.entries(model.featParams||{}).every(([key,list])=>list.length===feat?.parameters[key]&&list.every(Boolean)&&new Set(list).size===list.length)
       &&!(model.featParams?.languages||[]).some(n=>unavailableFeatLanguages.has(n)||(!bookData.language.find(l=>l.name===n)?.standard && !approvedLanguage(n)));
@@ -1188,20 +1188,26 @@ function drawBuilder(root) {
   const domain=magic?.domain[subclass]||[], expanded=magic?.expanded[subclass]||[];
   const eligibleSpell=magic?bookData.spell.filter(s=>s.rank<=1 && (s.owners.includes(model.class)||expanded.includes(s.name)) && !domain.includes(s.name)):[];
   const feat=bookData.feat.find(f=>f.name===model.feat);
+  const race=handbookChoices("race").find(r=>r.name===model.race);
   function preparationPreview() {
     const scores=abilitySelection(model), base=magic?.prepared_limits[model.race];
     if(!base || !scores&&(model.ability||model.abilityMethod==="掷骰"||model.abilityMethod==="27点购点"))return null;
     const attr=magic.casting_ability,label=attrNames[attr],bonus=magic.racial_bonus[model.race];
     const defaults=job.priority.filter(k=>model.race!=="半精灵"||k!=="cha").slice(0,2);
-    const byRace=model.raceAbility?.length===2?Number(model.raceAbility.includes(label))-Number(defaults.includes(attr)):0;
+    const picks=model.raceAbility||[];
+    let byRace=0;
+    if(race?.size_choices?.length && [2,3].includes(picks.length)){
+      byRace=Number(picks.includes(label))+Number(picks.length===2 && picks[0]===label)-bonus;
+    }else if(picks.length===2){
+      byRace=Number(picks.includes(label))-Number(defaults.includes(attr));
+    }
     const featAttr=model.featParams?.ability?.[0]||feat?.attributes?.[0];
     const score=(scores?.[attr]??15)+bonus+byRace+Number(featAttr===label);
     const modifier=Math.floor((score-10)/2);
-    return {label,score,modifier,limit:Math.max(1,1+modifier)};
+    return {label,score,modifier,limit:Math.max(1,(model.class==="奇械师"?0:1)+modifier)};
   }
   const preparation=preparationPreview(),preparedLimit=preparation?.limit;
   const leveledLimit=magic?.mode==="prepared"?preparedLimit:magic?.known;
-  const race=handbookChoices("race").find(r=>r.name===model.race);
   const blessing=bookData.subclass.find(s=>s.name===model.subclass&&s.owner===model.class&&s.blessing_skills);
   const sharedLanguages=[...(race?.native_languages||["通用语"]),...(model.featParams?.languages||[])];
   if(subclass==="龙族血脉")sharedLanguages.push("龙语");
@@ -1248,7 +1254,7 @@ function drawBuilder(root) {
     check.onchange=()=>{model.rollTrinket=check.checked;saveDraft(model);updateQuick();};
     field.append(check,"按饰品表掷一件建卡饰品（d100）");block.append(field);
   }
-  if(tab==="gear" && !custom){
+  if(tab==="gear" && !custom && job?.starting_wealth){
     const field=element("label","","起装方式"),select=element("select","wide-field");
     for(const name of ["职业与背景装备包","职业起始财富"])select.append(new Option(name,name));
     select.selectedIndex=useWealth?1:0;
@@ -1375,7 +1381,7 @@ function drawBuilder(root) {
       block.append(element("p","small",tab==="blessingSkills"?"任选两项，相关检定使用双倍熟练加值。":"另学两门语言。特种语言可带入聊天与 DM 商定。"),
         ruleAction("知识祝福",blessing.blessing_source));
     }
-    if(tab==="raceAbility")rows=race.ability_choices.map(name=>({name,detail:"+1",source:race.source}));
+    if(tab==="raceAbility")rows=race.ability_choices.map(name=>({name,detail:race.size_choices?.length?"按所选次序加值":"+1",source:race.source}));
     if(tab==="raceSkill")rows=bookData.skill.filter(s=>model.raceSkill?.includes(s.name)||(!bg?.skills.includes(s.name)&&!model.skill?.includes(s.name)));
     if(tab==="racialSpell")rows=bookData.spell.filter(s=>s.rank===0&&s.owners.includes(race.innate_class));
     if(tab==="dwarfTool")rows=race.tool_choices.map(name=>({name,detail:name==="泥瓦匠工具"?"种族条文称石匠工具":"工匠工具熟练",source:"《玩家手册》· 第 20 页"}));
@@ -1447,7 +1453,7 @@ function drawBuilder(root) {
       block.append(element("p","small","角色可从额外语言中选择 "+languages+" 项。"+hint));
     }
     if(tab==="raceSkill")block.append(element("p","small","从技能中选择 "+race.skill_count+" 项种族熟练。"));
-    if(tab==="raceAbility")block.append(element("p","small","选择两个不同属性，各加 1。"+(model.race==="半精灵"?"魅力另加 2。":"")));
+    if(tab==="raceAbility")block.append(element("p","small",(race.size_choices?.length?"先后选两项加 2、1，或选三项各加 1。":"选择两个不同属性，各加 1。")+(model.race==="半精灵"?"魅力另加 2。":"")));
     const grid=element("div","book-grid");
     function show() {
       grid.replaceChildren();
@@ -1457,7 +1463,7 @@ function drawBuilder(root) {
         if((tab==="blessingSkills"||tab==="blessingLanguages")&&!picked&&(model[tab]||[]).length>=2)tile.disabled=true;
         if(tab==="language"&&!picked && (model.language||[]).length>=languages)tile.disabled=true;
         if(tab==="skill"&&!picked && (model.skill||[]).length>=job.skill_count)tile.disabled=true;
-        if(tab==="raceAbility"&&!picked&&(model.raceAbility||[]).length>=2)tile.disabled=true;
+        if(tab==="raceAbility"&&!picked&&(model.raceAbility||[]).length>=(race.size_choices?.length?3:2))tile.disabled=true;
         if(tab==="raceSkill"&&!picked&&(model.raceSkill||[]).length>=race.skill_count)tile.disabled=true;
         const conflict=picked&&((tab==="raceSkill"&&(bg?.skills?.includes(row.name)||model.skill?.includes(row.name)))||
           (tab==="skill"&&(bg?.skills?.includes(row.name)||race?.skills?.includes(row.name)||model.raceSkill?.includes(row.name))));
@@ -1515,7 +1521,7 @@ function drawBuilder(root) {
       }));
     }
   }
-  const countedChoices=[["skill","职业技能",job?.skill_count],["raceAbility","种族加值",2],
+  const countedChoices=[["skill","职业技能",job?.skill_count],["raceAbility","种族加值",race?.size_choices?.length&&model.raceAbility?.length===3?3:2],
     ["raceSkill","种族技能",race?.skill_count],["language","额外语言",languages],
     ["blessingSkills","知识祝福技能",2],["blessingLanguages","知识祝福语言",2]];
   for(const [key,title,limit] of countedChoices) {

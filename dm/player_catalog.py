@@ -75,7 +75,7 @@ def first_level_magic(job):
     if job not in characters.CANTRIPS:return None
     from dm.quick_build import QUICK_SPELLS, casting_score, default_prepared
     from engine.rules_paths import PATRON, PATRON_TABLES
-    mode="book" if job=="法师" else "prepared" if job in ("牧师","德鲁伊") else "known"
+    mode="book" if job=="法师" else "prepared" if job in ("牧师","德鲁伊","奇械师") else "known"
     limits={}
     if mode in ("book","prepared"):
         # Ask the creation engine for its actual racial bonuses and level-one
@@ -98,18 +98,20 @@ def catalog():
     for name,bonuses in RACE.items():
         attrs = "、".join(f"{ABILITY_NAMES[k]} +{n}" for k,n in Counter(bonuses.split()).items() if k in ABILITY_NAMES)
         if name=="变体人类": attrs="两项不同属性各 +1，另选一项技能和一项专长"
-        traits = build.TRAITS.get(name, "")
+        expanded=rules_catalog.supplements.RACES.get(name)
+        if expanded:attrs="两项不同属性 +2、+1，或三项不同属性各 +1"
+        traits = " ".join(expanded["traits"]) if expanded else build.TRAITS.get(name, "")
         if traits: attrs += " · " + "、".join(traits.split())
         if name=="半精灵": attrs += "，另选两项非魅力属性各 +1"
-        choices=int(name in {"人类","变体人类","半精灵","高等精灵"})
+        choices=int(bool(expanded) or name in {"人类","变体人类","半精灵","高等精灵"})
         preview=checks.initial()
         characters.create(preview,{"name":"目录","race":name,"class":"战士","background":"士兵"},[])
         languages=preview["party"]["hero"]["languages"]
         skills=["察觉"] if name in {"木精灵","高等精灵","卓尔"} else ["威吓"] if name=="半兽人" else []
-        selectable=[v for k,v in ABILITY_NAMES.items() if name=="变体人类" or name=="半精灵" and k!="cha"]
+        selectable=[v for k,v in ABILITY_NAMES.items() if expanded or name=="变体人类" or name=="半精灵" and k!="cha"]
         entry=creation_source("race",name)
         groups["race"].append(option(name,attrs,entry["title"],source_id=entry["id"],extra_languages=choices,
-                                     **build.racial_dimensions(name),
+                                     **build.racial_dimensions(name),size_choices=expanded["sizes"] if expanded else [],
                                      native_languages=languages[:-choices] if choices else languages,skills=skills,
                                      ability_choices=selectable,skill_count={"变体人类":1,"半精灵":2}.get(name,0),
                                      innate_class="法师" if name=="高等精灵" else "",
@@ -122,11 +124,12 @@ def catalog():
         allowed = list(SKILL) if skills=="*" else skills.split()
         save_names = "、".join(ABILITY_NAMES[k] for k in saves.split())
         guide=creation_source("class",name)
-        count,multiplier,wealth_source=build.wealth_rule(name)
-        wealth={"formula":wealth_source["quote"].split()[1],"min_gp":count*multiplier,
+        wealth=None
+        if name!="奇械师":count,multiplier,wealth_source=build.wealth_rule(name)
+        if name!="奇械师":wealth={"formula":wealth_source["quote"].split()[1],"min_gp":count*multiplier,
                 "max_gp":4*count*multiplier,"source":wealth_source["id"]}
         groups["class"].append(option(name,f"生命骰 d{hd} · {save_names}豁免熟练 · 任选 {n} 项职业技能",guide["title"],source_id=guide["id"],
-                                      skills=allowed,skill_count=n,skill_source=CLASS_PROFICIENCY_REFS[name],priority=priority.split(),gear=characters.starting_gear_groups(name),gear_defaults=equipment_groups(name),gear_source=STARTING_EQUIPMENT_REFS[name],starting_wealth=wealth,magic=first_level_magic(name)))
+                                      skills=allowed,skill_count=n,skill_source=CLASS_PROFICIENCY_REFS.get(name,guide["id"]),priority=priority.split(),gear=characters.starting_gear_groups(name),gear_defaults=equipment_groups(name),gear_source=STARTING_EQUIPMENT_REFS.get(name,guide["id"]),starting_wealth=wealth,magic=first_level_magic(name)))
         level,subclasses = SUBCLASS[name]
         for sub in subclasses.split():
             section=creation_source("subclass",sub)
@@ -148,12 +151,12 @@ def catalog():
     for name in build.FEATS:
         record=library.read(feat_ids[name])
         lines=record["text"].splitlines()
-        heading=next(i for i,line in enumerate(lines) if line.startswith(name+" "))
+        heading=next(i for i,line in enumerate(lines) if line.lstrip("# ").startswith(name+" "))
         body=lines[heading+1:]
         prereq=body.pop(0) if body and body[0].startswith("先决条件") else "可用专长选择机会习得"
         desc="".join(line.strip() for line in body)
         if len(desc)>95:desc=desc[:95]+"…"
-        groups["feat"].append(option(name,prereq+" · "+desc if desc else prereq,citation("专长",record["start"]),
+        groups["feat"].append(option(name,prereq+" · "+desc if desc else prereq,record["title"] if record["kind"]=="tce" else citation("专长",record["start"]),
                                      source_id=record["id"]))
     details = spell_details()
     spell_ids=handbook._spell_index(library._ready)

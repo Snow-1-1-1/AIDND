@@ -9,7 +9,7 @@ import unicodedata
 
 from dm import build_facts
 from dm import feature_rules
-from books import library
+from books import library, supplements
 from engine import rules_build
 from engine import rules_dmg_options as dmg
 from books.catalog import BG_VARIANTS, RACE, SUBCLASS
@@ -96,6 +96,16 @@ def _trait_source(signature,race,name):
 def racial_profile(card):
     race=card.get("race","")
     allowed=(rules_build.TRAITS.get(race) or dmg.TRAITS.get(race,"")).split()
+    if card.get("race_source"):
+        hit=library.read(card["race_source"])
+        if hit:
+            lines=hit["text"].splitlines()
+            def source(name):
+                line=next((v for v in lines if name in v and v.strip()),None)
+                return reference(hit,line) if line else None
+            return {"race":race,"traits":[{"name":n,"origin":race,"source":source(n)} for n in card["traits"]],
+                    "native_languages":["通用语"],"languages":card.get("languages",[]),
+                    "ability_bonuses":[f"{ATTR[k]} +{v}" for k,v in card["ability_generation"]["racial"].items() if v]}
     if not allowed:return {}
     library.prepare()
     base=feature_rules.RACE_GROUPS.get(race,race)
@@ -121,7 +131,7 @@ def racial_profile(card):
                                      "background":card.get("background","")}
     if lineage:=choices.get("种族属性加值"):
         result["ability_choices"]=[ATTR[k]+" +1" for k in lineage if k in ATTR]
-    bonuses=Counter(RACE.get(race,dmg.RACES.get(race,"")).split()+list(choices.get("种族属性加值",[])))
+    bonuses=Counter((dmg.RACES[race] if race in dmg.RACES and not card.get("race_source") else RACE.get(race,"")).split()+list(choices.get("种族属性加值",[])))
     result["ability_bonuses"]=[f"{ATTR[k]} +{v}" for k,v in bonuses.items() if k in ATTR]
     return result
 
@@ -146,10 +156,16 @@ def racial(card):
         rows.append(trait["name"]+(f" [{len(refs)}]" if ref else "（角色卡记录）"))
     choices=card.get("choices",{})
     detail=[]
-    bonuses=Counter(RACE.get(race,dmg.RACES.get(race,"")).split()+list(choices.get("种族属性加值",[])))
+    bonuses=Counter((dmg.RACES[race] if race in dmg.RACES and not card.get("race_source") else RACE.get(race,"")).split()+list(choices.get("种族属性加值",[])))
     if bonuses:
         pointers=[]
-        for ref in ability_references(race):
+        if card.get("race_source"):
+            bonuses=Counter({k:v for k,v in card["ability_generation"]["racial"].items() if v})
+            hit=library.read(card["race_source"])
+            line=next((s for s in hit["text"].splitlines() if "**属性值:" in s),None)
+            references=[reference(hit,line)] if line else []
+        else:references=ability_references(race)
+        for ref in references:
             if ref:
                 refs.append(ref)
                 pointers.append(f"[{len(refs)}]")
@@ -170,6 +186,10 @@ def racial(card):
 
 
 def subclass_ref(branch,feature):
+    if sid:=supplements.SOURCES.get(("subclass",branch)):
+        hit=library.read(sid)
+        line=next((s for s in hit["text"].splitlines() if s.startswith("***等级 ") and feature in s),None)
+        if line:return reference(hit,line)
     if branch in dmg.SUBCLASSES:
         sid=dmg.FEATURE_REF.get(feature)
         hit=library.read(sid) if sid else None
@@ -201,11 +221,15 @@ def subclasses(card):
         if not branch:
             if job in SUBCLASS:
                 granted=SUBCLASS[job][0]
-                _,found=build_facts.answer(job+"几级选择子职业？")
+                found=(build_facts.answer(job+"几级选择子职业？") or ("",[]))[1]
                 refs.extend(found)
                 rows.append(f"{job} {level} 级，角色卡尚未选定子职。该职业在 {granted} 级选择分支。 [{len(refs)}]")
             continue
         levels_and_names=dmg.PATHS.get(branch)
+        if branch in supplements.FEATURES:
+            levels_and_names={}
+            for n,name in supplements.FEATURES[branch]:
+                levels_and_names.setdefault(n,[]).append(name)
         if levels_and_names is None:
             levels_and_names={n:v.split() for n,v in zip(PATH_LEVELS.get(job,()),PATHS.get(branch,"").split("|"))}
         stored=card.get("subclass_features",{}).get(job)

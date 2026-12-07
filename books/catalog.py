@@ -60,6 +60,21 @@ SUBCLASS = {
 "术士":(1,"龙族血脉 狂野魔法"),"邪术师":(1,"至高妖精 邪魔 旧日支配者"),
 "德鲁伊":(2,"大地结社 月亮结社"),"法师":(2,"防护学派 咒法学派 预言学派 附魔学派 塑能学派 幻术学派 死灵学派 变化学派"),
 "战士":(3,"勇士 战斗大师 奥法骑士"),"野蛮人":(3,"狂战士道途 图腾武者道途"),"游荡者":(3,"盗贼 刺客 诡术师"),"武僧":(3,"散打宗 暗影宗 四象宗"),"游侠":(3,"猎人 驯兽师"),"吟游诗人":(3,"逸闻学院 勇气学院"),"圣武士":(3,"奉献之誓 古贤之誓 复仇之誓")}
+PHB_CLASSES=CLASS.copy()
+PHB_SUBCLASSES=SUBCLASS.copy()
+PHB_RACES=RACE.copy()
+from books import supplements
+RACE.update(dict.fromkeys(supplements.RACES,""))
+for name in supplements.RACES:
+    if name.endswith("元素裔"):RACE_ALIAS["元素裔 ("+name[0]+")"]=name
+if ("class","奇械师") in supplements.SOURCES:
+    CLASS["奇械师"]=(8,"int con dex wis cha str","con int",2,"奥秘 历史 调查 医药 自然 察觉 巧手")
+    START["奇械师"]="简易,简易,轻弩+弩矢*20,镶钉皮甲|鳞甲,盗贼工具,地城套组"
+    CASTER["奇械师"]="int"
+for job,names in supplements.SUBCLASSES.items():
+    level,prior=SUBCLASS.get(job,(3,""))
+    SUBCLASS[job]=(level," ".join([*prior.split(),*names]))
+
 @lru_cache
 def tables():
     book=next(ROOT.glob("*PHB*.pdf"))
@@ -92,6 +107,16 @@ def tables():
         m=re.match(r"\s*([\u3400-\u9fff]+)\s+.*?\d+ [gsc]p\s+(\d+d\d+|1|—)\s*(钝击|穿刺|挥砍)?\s+(.+)$",line)
         if m: weapons[m[1]]={"dice":m[2],"type":m[3] or "","category":category,"traits":m[4]}
     spells={j:{SPELL_NAMES.get(s,s):n for s,n in pool.items()} for j,pool in spells.items()}
+    if "奇械师" in CLASS:
+        # Only expose spells whose original PHB spell entry is available locally.
+        listed="""酸液飞溅 创造篝火 舞光术 火焰箭 神导术 光亮术 法师之手 修复术 传讯术 毒气喷涌 魔法伎俩 冷冻射线 提升抗性 电爪 维生术 荆棘之鞭
+        警报术 弹射术 疗伤术 侦测魔法 易容术 迅捷撤离 妖火术 虚假生命 羽落术 油腻术 鉴定术 跳跃术 大步奔行 净化食粮 庇护术
+        援助术 变身术 秘法锁 朦胧术 不灭明焰 黑暗视觉 强化属性 变巨缩小术 灼热金属 隐形术 次级复原术 浮空术 魔嘴术 魔化武器 防护毒素 识破隐形 蛛行术 蛛网术
+        闪现术 造粮术 解除魔法 元素武器 飞行术 气化形体 加速术 防护法阵 防护能量 回生术 水下呼吸 水上行走
+        秘法眼 鬼斧神工 行动自如 李欧蒙秘藏箱 摩登肯忠犬 摩登肯私人密室 欧提路克弹力法球 石肤术 塑石术
+        活化物件 毕格比之手 造物术 高等复原术 技能赋予 化石为泥 石墙术"""
+        all_spells={s:n for pool in spells.values() for s,n in pool.items()}
+        spells["奇械师"]={s:all_spells[s] for s in listed.split() if s in all_spells}
     return spells,weapons
 
 

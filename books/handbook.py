@@ -6,7 +6,7 @@ import re,sqlite3,unicodedata
 from books import library
 
 
-PUBLIC_BOOKS = ("phb", "dmg", "monster")
+PUBLIC_BOOKS = ("phb", "dmg", "monster", *library.OPTIONAL)
 
 
 def normalize(text):

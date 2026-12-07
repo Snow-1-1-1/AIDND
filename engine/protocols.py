@@ -145,6 +145,8 @@ def assemble(state=None,world=None,sources=()):
             for field in ("spells","prepared","domain_spells","gift_spells","racial_spells","known_spells"):
                 spells.update(book.get(field,[]))
         levels=card.get("class_levels") or {card.get("class"):card.get("level",1)}
+        if levels.get("奇械师",0)>=2:parts.append("奇械师升级可填infusions_known；长休rest.infusions按角色槽位填{背包物品:已知注法}。")
+        if levels.get("奇械师",0)>=7:parts.append("检定或豁免可指定flash_of_genius为提供灵光一闪的奇械师槽位。")
         parts.extend(text for job,level,text in FEATURES if levels.get(job,0)>=level)
         for job,level,module in (("野蛮人",1,rage),("吟游诗人",1,bardic),("德鲁伊",2,wild_shape),("游侠",1,rules_ranger)):
             if levels.get(job,0)>=level:parts.append(getattr(module,"NAME",job)+" "+module.SCHEMA)

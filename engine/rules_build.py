@@ -9,7 +9,10 @@ from functools import lru_cache
 import re
 from books.catalog import SPELL_NAMES, ABILITIES, CLASS, CASTER, RACE, BACKGROUND, BG_VARIANTS, SKILL, SLOTS, START, tables, spell_details
 
+from books import supplements
 FEATS = "警觉 运动员 演员 冲锋手 强弩专家 防御式决斗 双持客 地城探索者 耐性 元素导师 擒抱者 巨武器大师 医疗师 重甲运用 重甲大师 领袖之证 敏锐心灵 轻甲运用 语言学家 幸运 巫师杀手 魔法学徒 战技专家 中甲大师 灵活移动 中甲运用 骑乘战斗 观察力 长柄武器大师 强健身心 仪式施法者 凶蛮打手 哨兵 神射手 盾牌大师 熟习 隐伏者 法术射手 斗殴高手 健壮 战地施法者 武器大师".split()
+PHB_FEATS=tuple(FEATS)
+FEATS+=list(supplements.FEATS)
 FEAT_ABILITY={"运动员":"str dex","演员":"cha","耐性":"con","重甲运用":"str","重甲大师":"str","敏锐心灵":"int","轻甲运用":"str dex","语言学家":"int","中甲运用":"str dex","观察力":"int wis","强健身心":"str dex con int wis cha","斗殴高手":"str con","武器大师":"str dex"}
 FEAT_STAT={"防御式决斗":"dex","擒抱者":"str","领袖之证":"cha","隐伏者":"dex"}
 FEAT_ARMOR={"中甲运用":"轻甲","中甲大师":"中甲","重甲运用":"中甲","重甲大师":"重甲"}
@@ -27,7 +30,13 @@ TRAITS={
 BG_TOOL={"骗子":"易容工具 文书伪造工具","罪犯":"盗贼工具 游戏","艺人":"易容工具 乐器","平民英雄":"工艺 陆运载具","公会工匠":"工艺","隐士":"草药工具","水手":"领航工具 水运载具","士兵":"游戏 陆运载具","流浪儿":"易容工具 盗贼工具","贵族":"游戏"}
 BG_LANG={"侍僧":2,"公会工匠":1,"隐士":1,"贵族":1,"化外之民":1,"智者":2}
 CLASS_ARMOR={"野蛮人":"轻甲 中甲 盾牌","吟游诗人":"轻甲","牧师":"轻甲 中甲 盾牌","德鲁伊":"轻甲 中甲 盾牌","战士":"轻甲 中甲 重甲 盾牌","武僧":"","圣武士":"轻甲 中甲 重甲 盾牌","游侠":"轻甲 中甲 盾牌","游荡者":"轻甲","术士":"","邪术师":"轻甲","法师":""}
-MULTI_REQ={"野蛮人":("str",),"吟游诗人":("cha",),"牧师":("wis",),"德鲁伊":("wis",),"战士":("str|dex",),"武僧":("dex","wis"),"圣武士":("str","cha"),"游侠":("dex","wis"),"游荡者":("dex",),"术士":("cha",),"邪术师":("cha",),"法师":("int",)}
+CLASS_ARMOR['奇械师']='轻甲 中甲 盾牌'
+for name,body in supplements.FEATS.items():
+    boost=re.search(r"^- .*?(提升 1，至多提升至 20)",body,re.M)
+    if boost:
+        options=[code for code,label in zip(ABILITIES,"力量 敏捷 体质 智力 感知 魅力".split()) if label in boost[0]]
+        FEAT_ABILITY[name]=" ".join(options or ABILITIES)
+MULTI_REQ={'奇械师':('int',),"野蛮人":("str",),"吟游诗人":("cha",),"牧师":("wis",),"德鲁伊":("wis",),"战士":("str|dex",),"武僧":("dex","wis"),"圣武士":("str","cha"),"游侠":("dex","wis"),"游荡者":("dex",),"术士":("cha",),"邪术师":("cha",),"法师":("int",)}
 BG_FEATURE={"侍僧":"信仰庇护","骗子":"假身份","罪犯":"罪犯接头人","艺人":"人见人爱","平民英雄":"好客乡民","公会工匠":"公会成员","隐士":"研究发现","贵族":"特权地位","化外之民":"漂泊者","智者":"研究员","水手":"船家路子","士兵":"军衔","流浪儿":"城中秘密"}
 
 def select(value, count, allowed, label, taken=()):
@@ -69,7 +78,7 @@ def armor_types(c):
 
 
 ADEPT_ELEMENTS=("强酸","冷冻","火焰","闪电","雷鸣")
-FEAT_SPELL_CLASSES=tuple(job for job in CASTER if job not in {"圣武士","游侠"})
+FEAT_SPELL_CLASSES=tuple(job for job in CASTER if job not in {"奇械师","圣武士","游侠"})
 
 
 def available_adept_elements(card):
@@ -172,6 +181,54 @@ def take_feat(c,name,choices):
             leveled=select([choices["spell"]] if "spell" in choices else None,1,[s for s,n in pool.items() if n==1],"一环法术")[0]
             innate(c,leveled,1,CASTER[job],name,name+"·"+leveled); picks.append(leveled)
         data.update(spell_class=job,spells=picks)
+    if name in {"魔能导师","超魔导师"}:checks.require(has_spell(c),"需要施法或契约魔法特性")
+    if name=="枪手":
+        c.setdefault("weapon_training",[]).append("枪械")
+    if name=="战斗学徒":
+        checks.require(any(attacks.weapon_proficient(c,w,v["category"]) for w,v in tables()[1].items()
+                           if "军用" in v["category"]),"需要至少一种军用武器熟练")
+        style=select([choices["style"]] if choices.get("style") else None,1,list(FIGHTER_STYLE_REFS),"战斗风格",fighting_styles(c))[0]
+        c.setdefault("styles",fighting_styles(c)).append(style)
+        data["style"]=style
+    if name=="超魔导师":
+        from engine.rules_paths import META
+        options=select(choices.get("metamagic"),2,META,"超魔法",c["choices"].get("超魔法",[]))
+        c["choices"].setdefault("超魔法",[]).extend(options)
+        c["resources"]["超魔专用术法点"]={"max":2,"remaining":2,"rest":"long"}
+        data["metamagic"]=options
+    if name=="魔能导师":
+        from engine.rules_paths import invocations
+        pool=[label for label,requirement in invocations().items() if not requirement]
+        chosen=select(choices.get("invocations"),1,pool,"魔能祈唤",c["choices"].get("魔能祈唤",[]))
+        c["choices"].setdefault("魔能祈唤",[]).extend(chosen)
+        data["invocations"]=chosen
+    if name in {"大厨","毒师"}:
+        tool={"大厨":"厨师工具","毒师":"毒药工具"}[name]
+        if tool not in c["tools"]:c["tools"].append(tool)
+    if name=="技艺专家":
+        skill=select(choices.get("skills"),1,list(SKILL),"技能",c["skills"])[0]
+        c["skills"].append(skill)
+        expert=select(choices.get("expertise"),1,c["skills"],"专精",c.setdefault("expertise",[]))[0]
+        c["expertise"].append(expert)
+        data.update(skill=skill,expertise=expert)
+    if name in {"精类之触","影界之触"}:
+        from books.catalog import spell_details
+        schools,fixed,default=(("预言","惑控","附魔"),"迷踪步","侦测魔法") if name=="精类之触" else (("幻术","死灵"),"隐形术","无声幻影")
+        learned=choices.get("spell",default)
+        options={s for pool in tables()[0].values() for s,rank in pool.items() if rank==1}
+        checks.require(learned in options and any(school in spell_details().get(learned,{}).get("school","") for school in schools),"所选一环法术的学派不符")
+        for spell,rank in ((fixed,2),(learned,1)):innate(c,spell,rank,data["ability"],name,name+"·"+spell)
+        data["spells"]=[fixed,learned]
+    if name in {"念动力","心灵感应"}:
+        spell,rank=("法师之手",0) if name=="念动力" else ("侦测思想",2)
+        innate(c,spell,rank,data["ability"],name,name if rank else None)
+    if name=="奇械学徒":
+        pool=tables()[0]["奇械师"]
+        for field,rank in (("cantrip",0),("spell",1)):
+            spell=choices.get(field,next(s for s,n in pool.items() if n==rank))
+            checks.require(pool.get(spell)==rank,"所选法术须在奇械师法术表中")
+            innate(c,spell,rank,"int",name,name if rank else None)
+        c["tools"]+=select(choices.get("tools"),1,ARTISAN,"工匠工具",c["tools"])
     if name=="健壮": c["max_hp"]+=2*c["level"];c["hp"]+=2*c["level"] if c["status"]=="alive" else 0
     if name=="幸运": c["resources"]["幸运点"]={"max":3,"remaining":3,"rest":"long"}
     if name=="战技专家":
@@ -183,6 +240,9 @@ def take_feat(c,name,choices):
 
 
 def racial_dimensions(race):
+    if race in supplements.RACES:
+        info=supplements.RACES[race]
+        return {"speed":info["speed"],"darkvision":info["darkvision"],"size":info["sizes"][-1],**info["movement"]}
     small=any(group in race for group in ("半身人","侏儒"))
     traits=TRAITS[race] if race in TRAITS else rules_dmg_options.TRAITS[race]
     return {"size":"小型" if small else "中型",
@@ -204,10 +264,20 @@ def fighting_styles(card):
 def species(c,op):
     race=c["race"];custom=c.get("custom_background");bg=custom["base"] if custom else BG_VARIANTS.get(c["background"],c["background"])
     from engine import custom_background as background_rules
-    c["traits"]=(TRAITS[race] if race in TRAITS else rules_dmg_options.TRAITS[race]).split(); c["background_feature"]=background_rules.feature(custom["feature_from"] if custom else c["background"])
-    c.update(racial_dimensions(race))
+    legacy=race in c.get("dmg_options",{})
+    info=None if legacy else supplements.RACES.get(race)
+    c["traits"]=info["traits"][:] if info else (TRAITS[race] if race in TRAITS else rules_dmg_options.TRAITS[race]).split()
+    c["background_feature"]=background_rules.feature(custom["feature_from"] if custom else c["background"])
+    if legacy:
+        c.update(size="中型",speed=30,darkvision=60 if "黑暗视觉" in c["traits"] else 0)
+    else:c.update(racial_dimensions(race))
+    if info:
+        c["size"]=op.get("size",c["size"])
+        checks.require(c["size"] in info["sizes"],"体型不符合该种族条文")
+        c["race_source"]=supplements.SOURCES["race",race]
     lang=next((v for k,v in {"矮人":"矮人语","精灵":"精灵语","卓尔":"精灵语","半身人":"半身人语","龙裔":"龙语","侏儒":"侏儒语","半兽人":"兽人语","提夫林":"炼狱语"}.items() if k in race),None)
     lang=rules_dmg_options.RACIAL_LANGUAGE.get(race,lang)
+    if info:lang=None
     c["languages"]=["通用语"]+([lang] if lang else [])
     grant_draconic_language(c)
     if custom:
@@ -218,7 +288,7 @@ def species(c,op):
         checks.require(not custom and c["background"]=="公会商人" and training in ("工匠工具","领航工具","额外语言"),"公会商人熟练项须选工匠工具、领航工具或额外语言。")
         c["choices"]["公会商人熟练项"]=training
     background_languages=(0 if custom else BG_LANG.get(bg,0))+int(training=="额外语言")
-    choices=background_languages+int(race in {"高等精灵","人类","变体人类","半精灵"})
+    choices=background_languages+int(bool(info) or race in {"高等精灵","人类","变体人类","半精灵"})
     feat=op.get("feat") if race=="变体人类" else None
     parameters=op.get("feat_choices",{})
     reserved_languages=checks.names(parameters.get("languages",[]),"语言学家") if feat=="语言学家" else []
@@ -228,7 +298,7 @@ def species(c,op):
     language_taken=c["languages"]+(reserved_languages if "languages" not in op else [])
     selected_languages=select(op.get("languages"),choices,LANGUAGES,"额外语言",language_taken)
     if choices:
-        c["creation_languages"]={"selected":selected_languages,"racial_count":int(race in {"高等精灵","人类","变体人类","半精灵"}),
+        c["creation_languages"]={"selected":selected_languages,"racial_count":int(bool(info) or race in {"高等精灵","人类","变体人类","半精灵"}),
                                  "background_count":background_languages}
     c["languages"]+=selected_languages
     c["tools"]=[];pick=op.get("tools",{})
@@ -250,6 +320,7 @@ def species(c,op):
         c["choices"]["职业工具"]=chosen.copy()
         class_slots-=len(chosen)
     if class_category:options += [class_category]*class_slots
+    if c["class"]=="奇械师": options+=["盗贼工具","修理工具","工艺"]
     if c["class"]=="游荡者": options+=["盗贼工具"]; c["languages"].append("盗贼黑话")
     if c["class"]=="德鲁伊": c["languages"].append("德鲁伊语");options+=["草药工具"]
     categories={"工艺":ARTISAN,"矮人工艺":["铁匠工具","泥瓦匠工具","酿酒工具"],"乐器":character_data.INSTRUMENTS,"乐器或工艺":character_data.INSTRUMENTS+ARTISAN,"游戏":GAMES}
@@ -270,9 +341,9 @@ def species(c,op):
         selected=select([op["racial_skill"]] if explicit else None,1,SKILL,"种族技能",c["skills"]+([] if explicit else reserved_proficiencies))
         c["skills"]+=selected
         c["choices"]["种族技能"]=selected
-    c["resistances"]=[]
-    if race=="阿斯莫":c["resistances"]+=["黯蚀","光耀"]
-    if "矮人" in race or race=="敦实半身人": c["resistances"].append("毒素")
+    c["resistances"]=info["resistances"][:] if info else []
+    if not info and race=="阿斯莫":c["resistances"]+=["黯蚀","光耀"]
+    if not info and ("矮人" in race or race=="敦实半身人"): c["resistances"].append("毒素")
     if race=="提夫林": c["resistances"].append("火焰")
     if race=="龙裔":
         ancestry=op.get("ancestry","红龙");checks.require(ancestry in DRAGONS,"未知龙族先祖")
@@ -284,6 +355,7 @@ def species(c,op):
 
 
 def refresh_race(c):
+    if c.get("race_source","").startswith("mpmm:"):return
     if c["race"] in rules_dmg_options.RACES:
         rules_dmg_options.racial_grants(c);return
     if c["race"] not in {"卓尔","提夫林"}: return
@@ -461,12 +533,20 @@ def allows_asi(job,level):
 def combined_slots(c):
     casters=[book_view(c,j) for j in c["class_levels"] if j!="邪术师" and characters.slot_max(book_view(c,j))]
     if len(casters)==1: return characters.slot_max(casters[0])
-    caster_level=sum(v["level"]//(2 if v["class"] in {"圣武士","游侠"} else 3 if v["subclass"] in {"奥法骑士","诡术师"} else 1) for v in casters)
+    caster_level=sum((v["level"]+1)//2 if v["class"]=="奇械师" else v["level"]//(2 if v["class"] in {"圣武士","游侠"} else 3 if v["subclass"] in {"奥法骑士","诡术师"} else 1) for v in casters)
     return SLOTS[caster_level-1][:] if caster_level else []
 
 
 def class_grants(c,job,op):
     n=c["class_levels"][job]
+    if job=="奇械师" and n>=2:
+        known=c.setdefault("infusions_known",[])
+        if "infusions_known" in op:
+            selected=checks.names(op["infusions_known"],"已知注法")
+            limit=4+2*sum(n>=level for level in (6,10,14,18))
+            checks.require(len(selected)<=limit and len(set(known)-set(selected))<=1,"已知注法超过上限或一次替换超过一项")
+            c["infusions_known"]=selected
+            c["infused_items"]={item:infusion for item,infusion in c.get("infused_items",{}).items() if infusion in selected}
     if n==1 and len(c["class_levels"])>1 and job in {"游侠","游荡者","吟游诗人"}:
         pool=list(SKILL) if job=="吟游诗人" else CLASS[job][4].split()
         c["skills"]+=select(op.get("skills"),1,pool,"兼职技能",c["skills"])
@@ -491,7 +571,7 @@ def level_up(state,op,out):
     c=checks.actor(state,op.get("actor","hero"));init_card(c);total=c["level"]
     checks.require(total<20 and c["xp"]>=xp_thresholds()[total],"尚未达到下一级经验阈值")
     growth_pending.guard(state,op.get("actor","hero"),op)
-    job=op.get("class",c["class"])
+    job=supplements.ALIASES.get(op.get("class"),op.get("class",c["class"]))
     checks.require(job in CLASS,"指定升级职业")
     if job not in c["class_levels"]:
         checks.require(all(qualify(c,j) for j in [*c["class_levels"],job]),"兼职需同时满足原职业与新职业的属性先决条件（PHB 163）")
@@ -730,7 +810,7 @@ def preparation_limit(view):
 
 
 def preparation_levels(view):
-    return view["level"]//2 if view["class"]=="圣武士" else view["level"]
+    return view["level"]//2 if view["class"] in {"奇械师","圣武士"} else view["level"]
 
 
 def scribe_terms(c,op):

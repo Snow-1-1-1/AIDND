@@ -130,7 +130,7 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
             from books.library import monster
             printed=monster(unit["species"]) or {}
             unit["statblock_actions_v2"]=True
-            for field in ("save_actions","legendary_max","legendary_resistance","legendary_actions","charge_options","stat_traits","charged_actions","innate_uses","casting_dc","casting_ability","monster_slots","monster_spells","size","creature_type","condition_immunities","damage_immunities","resistances","vulnerabilities"):
+            for field in ("bonus_actions","save_actions","legendary_max","legendary_resistance","legendary_actions","charge_options","stat_traits","charged_actions","innate_uses","casting_dc","casting_ability","monster_slots","monster_spells","size","creature_type","condition_immunities","damage_immunities","resistances","vulnerabilities"):
                 if field in printed:unit.setdefault(field,printed[field])
             unit.setdefault("stat_traits",{})
             if unit.get("monster_spells"):

@@ -3,8 +3,8 @@ import unittest
 
 from dm import build_facts as facts
 from books import library
-from engine.rules_build import FEATS
-from books.catalog import SUBCLASS
+from engine.rules_build import PHB_FEATS as FEATS
+from books.catalog import PHB_SUBCLASSES as SUBCLASS
 
 
 class BuildFactsTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class BuildFactsTests(unittest.TestCase):
         self.assertIn("金属质的护甲和盾",facts.answer("德鲁伊擅长哪些护甲？")[0])
 
     def test_class_skill_lists_match_playable_options_and_source(self):
-        from books.catalog import CLASS
+        from books.catalog import PHB_CLASSES as CLASS
         for job,(_,_,_,count,skills) in CLASS.items():
             with self.subTest(job=job):
                 reply,refs=facts.answer(job+"建卡时能从哪些技能里选几个？")

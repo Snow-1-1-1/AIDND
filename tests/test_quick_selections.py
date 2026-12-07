@@ -172,7 +172,7 @@ class QuickSelectionTests(unittest.TestCase):
                 card=ck["state"]["party"]["hero"]
                 expected=rules.BACKGROUND["士兵"].split()+picks
                 self.assertEqual(card["skills"][:len(expected)],expected)
-                self.assertTrue(any("熟练项" in r["title"] and "技能" in r["quote"] for r in ck["evidence"]))
+                if job in qb.rules_catalog.PHB_CLASSES:self.assertTrue(any("熟练项" in r["title"] and "技能" in r["quote"] for r in ck["evidence"]))
                 self.assertIn("、".join(picks),ck["fixed_reply"])
 
     def test_full_spell_selections_for_all_six_level_one_casting_classes(self):
@@ -200,7 +200,7 @@ class QuickSelectionTests(unittest.TestCase):
                 for s in cantrips+leveled:self.assertTrue(any(s in ref["title"] for ref in ck["evidence"]),s)
                 for ref in ck["evidence"]:
                     self.assertIn(ref["quote"],library.read(ref["id"])["text"])
-                self.assertTrue(any("戏法Cantrips" in r["title"] for r in ck["evidence"]))
+                self.assertTrue(any("戏法Cantrips" in r["title"] or r["id"].startswith("tce:") and "习得两个戏法" in r["quote"] for r in ck["evidence"]))
 
     def test_source_limited_subclass_options(self):
         ck=qb.checkpoint(choice(base.request(race="人类",job="牧师"),"子职选生命领域"),rules.initial(),director.fresh_world())
@@ -254,7 +254,7 @@ class QuickSelectionTests(unittest.TestCase):
                 ck=qb.checkpoint(t,rules.initial(),director.fresh_world())
                 self.assertIsNotNone(ck,job)
                 self.assertEqual(ck["state"]["party"]["hero"]["inventory"],rules.starting_gear(job,"士兵",items))
-                self.assertTrue(any("装备Equipment" in ref["title"] for ref in ck["evidence"]))
+                if job in qb.rules_catalog.PHB_CLASSES:self.assertTrue(any("装备Equipment" in ref["title"] for ref in ck["evidence"]))
 
     def test_array_point_buy_languages_and_changed_spell_preparation_capacity(self):
         warrior=base.request(race="人类",job="战士",bg="士兵")

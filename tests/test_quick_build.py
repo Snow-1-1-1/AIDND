@@ -519,7 +519,7 @@ class QuickBuildTests(unittest.TestCase):
         text=request()
         self.assertEqual(quick_build.parse(text)["name"],"朝露")
         self.assertEqual(quick_build.parse(text.replace("「","“").replace("」","”"))["name"],"朝露")
-        for other in (request(race="精灵"),request(race="雅灵"),request(job="铁匠"),request(bg="未定"),
+        for other in (request(race="精灵"),request(race="未定"),request(job="铁匠"),request(bg="未定"),
                       request(name="未命名"),request(name=""),request(role="NPC"),
                       text.replace("」","”"),text.replace("其余按手册快速建卡。",""),text+"然后去探险。",
                       text.replace("其余","力量和敏捷自选，其余"),text.replace("。其余","，选一个冰系法术。其余"),
@@ -631,7 +631,7 @@ class QuickBuildTests(unittest.TestCase):
                            ("background",[*quick_build.BACKGROUND,*quick_build.BG_VARIANTS])):
             for value in values:
                 with self.subTest(key=key,value=value):
-                    self.assertTrue(library.read(index[key,value])["id"].startswith("phb:"))
+                    self.assertTrue(library.read(index[key,value])["kind"] in {"phb","tce","mpmm"})
                     full=request(**{{"race":"race","class":"job","background":"bg"}[key]:value})
                     self.assertEqual(quick_build.parse(full)[key],value)
         for job,options in quick_build.QUICK_SPELLS.items():

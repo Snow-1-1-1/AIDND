@@ -63,6 +63,10 @@ def approval(state,op,sources,user_request):
     for key,choices in (("race",RACES),("subclass",SUBCLASSES)):
         if key not in op:continue
         op[key]=canonical(op[key])
+        if key=="race" and op[key] in RACES and not (op.get("dm_approved") or op.get("race_book")=="dmg"
+                or state.get("book_options",{}).get(op[key]) or any(h.get("id") in ANCHORS[op[key]] for h in sources)):
+            from books.supplements import RACES as expanded
+            if op[key] in expanded:continue
         if op[key] in choices and (key=="race" or op[key] not in c.get("subclasses",{}).values()):requested.add(op[key])
     if not requested:return op
     ids={h["id"] for h in sources}

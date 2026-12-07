@@ -101,7 +101,7 @@ def near_enemy(state,key):
     positions=state["combat"].get("positions",{})
     if not state["combat"].get("active") or key not in positions:return False
     attacker=checks.actor(state,key)
-    if "强弩专家" in attacker.get("feats",[]):return False
+    if {"强弩专家","枪手"}.intersection(attacker.get("feats",[])):return False
     allies=rules_feat_support.friendly(state,key)
     for other,c in rules_effects.all_units(state).items():
         if other not in positions or rules_feat_support.friendly(state,other)==allies:continue

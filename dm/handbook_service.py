@@ -79,6 +79,8 @@ def _feat_index(signature):
     for sid,title in rows:
         name=re.split(r"[a-z]",title,flags=re.I)[0].strip()
         if name in rules_build.FEATS:result[name]=sid
+    from books.supplements import SOURCES
+    result.update({name:sid for (kind,name),sid in SOURCES.items() if kind=="feat"})
     return result
 
 

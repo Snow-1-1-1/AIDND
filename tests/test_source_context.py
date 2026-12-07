@@ -1,3 +1,4 @@
+from books import catalog as printed_catalog
 import unittest
 
 from books import library
@@ -46,7 +47,7 @@ class ContextTests(unittest.TestCase):
     def test_spell_lists_match_independent_pdf_geometry(self):
         cat=context._catalogue()
         source=cat["lists"]
-        expected=tables()[0]
+        expected={j:v for j,v in tables()[0].items() if j in printed_catalog.PHB_CLASSES}
         self.assertEqual(set(source),{(job,rank) for job,spells in expected.items() for rank in spells.values()})
         for (job,rank),h in source.items():
             with self.subTest(job=job,rank=rank):

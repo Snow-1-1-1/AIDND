@@ -86,10 +86,10 @@ def save_profile(text):
     if not dc or not stat:return None
     ranges=[int(v) for v in re.findall(r"(\d+)尺",text)]
     zone="cone" if re.search("锥形|锥状|线形|线状|直线",text) else "sphere" if re.search("半径|周围|周边|身边|每个在|每个位于",text) else "chosen"
-    radius=re.search(r"(\d+)尺半径|(?:周围|裂隙)(\d+)尺",text)
+    radius=re.search(r"(\d+)尺半径|(?:周围|裂隙|半径)(\d+)尺",text)
     area=int(radius[1] or radius[2]) if radius else ranges[0] if ranges else 0
     damage=re.findall(r"\((\d+d\d+(?:[+-]\d+)?)\)(?:点|的|来自[^。()]{1,10}的)*"+DAMAGE+r"(?:伤害|damage)",text)
-    condition=re.search(r"(震慑|麻痹|恐慌|中毒|失能|魅惑)(?:状态|的目标|\d+分钟)",text)
+    condition=re.search(r"(震慑|麻痹|恐慌|中毒|失能|魅惑)(?:状态|的目标|[一二三四五六七八九十\d]+分钟)",text)
     return dict(stat=STATS[stat[1]],dc=int(dc[1]),zone=zone,reach=max(ranges,default=0),radius=area,damage=damage,
                 half=bool(re.search("减半|一半",text)),condition=condition[1] if condition else "",
                 repeat=bool(re.search("回合结束.{0,6}(?:重复|重新|再(?:次|进行))",text)),text=text)

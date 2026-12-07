@@ -61,7 +61,14 @@ class ObeliskRules(unittest.TestCase):
                         if option:op["option"]=option
                         with patch("engine.checks.dice",return_value=1):r.apply(s,[op])
                         self.assertIn(name,s["enemies"]["m"]["spent_actions"])
-                        self.assertEqual(s["combat"]["budgets"]["m"]["action"],0)
+                        raw=library.read(library.statblock_id(m["source"]))["text"]
+                        heading=""
+                        for line in raw.splitlines():
+                            if line.startswith(">### "):heading=line[5:].strip()
+                            if line.startswith(">***"+name) and "充能" in line:break
+                        budget=s["combat"]["budgets"]["m"]
+                        self.assertEqual((budget["action"],budget["bonus"]),
+                                         (1,0) if heading=="附赠动作" else (0,1))
                         self.assertTrue(any(row.get("dc") for row in s["rolls"]))
         self.assertEqual(total,18)
 
