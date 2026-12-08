@@ -6,17 +6,17 @@
   <meta name="theme-color" content="#12211d">
   <title>旅人手记 · AI 地下城主</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/style.css?v=6">
-  <link rel="stylesheet" href="/static/sheet.css?v=6">
-  <link rel="stylesheet" href="/static/journal.css?v=6">
-  <link rel="stylesheet" href="/static/maps.css?v=6">
-  <script defer src="/static/maps.js?v=6"></script>
+  <link rel="stylesheet" href="/static/style.css?v=8">
+  <link rel="stylesheet" href="/static/sheet.css?v=8">
+  <link rel="stylesheet" href="/static/journal.css?v=8">
+  <link rel="stylesheet" href="/static/maps.css?v=8">
+  <script defer src="/static/maps.js?v=8"></script>
   <script defer src="/static/background.js"></script>
-  <script defer src="/static/sheet.js?v=6"></script>
+  <script defer src="/static/sheet.js?v=8"></script>
   <script defer src="/static/spells.js"></script>
   <script defer src="/static/journal.js"></script>
-  <script defer src="/static/tactical.js"></script>
-  <script defer src="/static/app.js?v=6"></script>
+  <script defer src="/static/tactical.js?v=8"></script>
+  <script defer src="/static/app.js?v=8"></script>
   <script defer src="/static/lobby.js"></script>
 </head>
 <body>
@@ -52,16 +52,20 @@
       <section class="conversation" aria-labelledby="chat-title">
         <div class="section-head"><h2 id="chat-title">跑团对话</h2><span id="combat-badge" hidden></span><span class="thin-rule"></span><i class="head-icon" data-icon="feather"></i></div>
         <div id="tactics" hidden>
-          <details><summary>战斗态势 · 先攻与方位</summary>
-            <div class="tactical-body"><ol aria-label="先攻顺位"></ol><p class="turn-budget"></p>
-              <div class="map-tools" aria-label="战棋工具">
-                <button type="button" data-map="view" aria-pressed="false">俯视方格</button>
-                <button type="button" data-map="in" aria-label="放大">＋</button>
-                <button type="button" data-map="out" aria-label="缩小">−</button>
-                <button type="button" data-map="reset">重置视角</button>
-                <label>范围尺 <select id="map-template"><option value="">关闭</option><option value="cone">15尺锥形</option><option value="sphere">20尺球形</option><option value="range">30尺射程</option></select></label>
+          <details><summary><span class="tactical-title">战斗态势 · 战棋桌</span><span class="turn-budget"></span></summary>
+            <div class="tactical-body">
+              <ol aria-label="先攻顺位"></ol>
+              <div class="battle-stage">
+                <div class="map-tools" aria-label="战棋工具">
+                  <button type="button" data-map="in" aria-label="放大战棋">＋</button>
+                  <button type="button" data-map="out" aria-label="缩小战棋">−</button>
+                  <button type="button" data-map="reset" title="居中适配全部单位">居中</button>
+                  <label class="template-pick">范围尺 <select id="map-template"><option value="">关闭</option><option value="cone">15尺锥形</option><option value="sphere">20尺球形</option><option value="range">30尺射程</option></select></label>
+                  <button type="button" data-map="expand" aria-pressed="false">⛶ 放大战场</button>
+                </div>
+                <div class="battle-map" tabindex="0" aria-label="2D 俯视战棋桌，每格五尺"></div>
+                <div class="target-popover" hidden role="region" aria-label="已选目标"></div>
               </div>
-              <div class="battle-map" tabindex="0" aria-label="战术尺图"></div>
             </div>
           </details>
         </div>

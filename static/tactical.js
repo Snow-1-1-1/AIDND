@@ -1,203 +1,718 @@
 "use strict";
 
-const tacticalPanel=document.querySelector("#tactics");
-const tacticalDetails=tacticalPanel.querySelector("details");
-const battleMap=tacticalPanel.querySelector(".battle-map");
-let tacticalKey=null, tacticalView=null;
+const tacticalPanel = document.querySelector("#tactics");
+const tacticalDetails = tacticalPanel.querySelector("details");
+const battleMap = tacticalPanel.querySelector(".battle-map");
+const targetPopover = tacticalPanel.querySelector(".target-popover");
+const template = tacticalPanel.querySelector("#map-template");
+const expandBtn = tacticalPanel.querySelector('[data-map="expand"]');
+
+let tacticalKey = null;
+let tacticalView = null;
+let selectedSlot = null;
+let battleExpanded = false;
+
+const camera = { zoom: 1, dx: 0, dy: 0 };
+let drag = null;
+let dragMoved = false;
+let paintPointer = null;
 
 function distanceLabel(u) {
-  return (u.distance<=5?"贴身 ":"距主角 ")+Number(u.distance.toFixed(1))+" 尺";
+  return (u.distance <= 5 ? "贴身 " : "距主角 ") + Number(u.distance.toFixed(1)) + " 尺";
 }
 
-function svgNode(tag,attrs,parent,text) {
-  const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
-  for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
-  if(text!=null)node.textContent=text;
-  parent.append(node);
+function svgNode(tag, attrs, parent, text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value != null) node.setAttribute(key, String(value));
+  }
+  if (text != null) node.textContent = text;
+  if (parent) parent.append(node);
   return node;
 }
 
-const camera={top:false,zoom:1,dx:0,dy:0};
-const template=tacticalPanel.querySelector("#map-template");
-let drag=null, paintPointer=null;
+function resetCamera() {
+  Object.assign(camera, { zoom: 1, dx: 0, dy: 0 });
+}
 
-function resetCamera(){Object.assign(camera,{zoom:1,dx:0,dy:0});}
-function drawBattleMap(){
-  if(!tacticalView||!tacticalDetails.open||!battleMap.clientWidth)return;
-  const units=tacticalView.units.filter(u=>!u.out&&Number.isFinite(u.position));
-  const hero=units.find(u=>u.role==="hero");
-  const xyz=u=>u.coords||[u.position,0,u.height||0];
-  const marks=[...(tacticalView.landmarks||[]).map(m=>({...m,terrain:true})),
-    ...tacticalView.sounds.map(coords=>({coords:Array.isArray(coords)?coords:[coords,0,0],name:"响动",terrain:true})),...units];
-  const width=battleMap.clientWidth,height=battleMap.clientHeight;
-  const plane=([x,y,z])=>camera.top?[x,-y]:[(x-y)*.866,(x+y)*.5-z];
-  const points=marks.flatMap(m=>[plane(xyz(m)),plane([...xyz(m).slice(0,2),0])]);
-  points.push([0,0]);
-  const bounds=[0,1].map(i=>[Math.min(...points.map(p=>p[i])),Math.max(...points.map(p=>p[i]))]);
-  const scale=Math.max(.005,Math.min(6,(width-50)/(20+bounds[0][1]-bounds[0][0]),(height-50)/(20+bounds[1][1]-bounds[1][0])))*camera.zoom;
-  const origin=bounds.map(([a,b],i)=>(i?height:width)/2-(a+b)*scale/2+(i?camera.dy:camera.dx));
-  const project=p=>plane(p).map((v,i)=>origin[i]+v*scale);
-  const ground=([px,py])=>{
-    const x=(px-origin[0])/scale,y=(py-origin[1])/scale;
-    return camera.top?[x,-y,0]:[x/1.732+y,y-x/1.732,0];
-  };
-  const corners=(x,y,rx,ry,z=0)=>[[-rx,-ry],[rx,-ry],[rx,ry],[-rx,ry]].map(([a,b])=>project([x+a,y+b,z])).join(" ");
-  const svg=svgNode("svg",{width:"100%",height,viewBox:"0 0 "+width+" "+height,role:"group","aria-label":"战术方格，每格五尺"},document.createDocumentFragment());
-  const pencil="#867658",green="#315a48",ink="#433f36";
-  const defs=svgNode("defs",{},svg);
-  // A transformed repeating tile keeps even a very long battlefield bounded in DOM size.
-  const [vx,vy]=plane([5,0,0]),[wx,wy]=plane([0,5,0]);
-  const grid=svgNode("pattern",{id:"map-grid",width:1,height:1,patternUnits:"userSpaceOnUse",
-    patternTransform:"matrix("+[vx*scale,vy*scale,wx*scale,wy*scale,...origin].join(" ")+")"},defs);
-  // The pattern matrix scales its strokes too. Use the projected spacing
-  // perpendicular to each grid line to keep its screen width at one pixel.
-  const spacing=scale*Math.abs(vx*wy-vy*wx)/Math.hypot(vx,vy);
-  svgNode("rect",{x:0,y:0,width:1,height:1,fill:"none",stroke:pencil,
-    "stroke-width":Math.min(.25,1/spacing),opacity:.32},grid);
-  svgNode("rect",{width,height,fill:"url(#map-grid)"},svg);
-  function disc(p,r,attrs,parent=svg){
-    const [x,y]=project(p);
-    return svgNode("ellipse",{cx:x,cy:y,rx:r*scale*(camera.top?1:Math.sqrt(1.5)),ry:r*scale*(camera.top?1:Math.SQRT1_2),...attrs},parent);
+function setExpanded(next) {
+  battleExpanded = !!next;
+  tacticalPanel.classList.toggle("battle-expanded", battleExpanded);
+  document.body.classList.toggle("battle-modal-open", battleExpanded);
+  if (expandBtn) {
+    expandBtn.setAttribute("aria-pressed", String(battleExpanded));
+    expandBtn.textContent = battleExpanded ? "✕ 收起战场" : "⛶ 放大战场";
   }
-  const line=(a,b,attrs,parent=svg)=>svgNode("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],...attrs},parent);
-  for(const z of tacticalView.zones||[]){
-    const attrs={fill:"#769086",opacity:.32,stroke:green};
-    if(z.shape==="box"){
-      const [x,y,h]=z.coords;
-      svgNode("polygon",{points:corners(x,y,z.length/2,z.width/2,h),...attrs},svg);
-      if(!camera.top&&z.height){
-        svgNode("polygon",{points:corners(x,y,z.length/2,z.width/2,h+z.height),...attrs},svg);
-        for(const a of [-1,1])for(const b of [-1,1]){
-          const p=[x+a*z.length/2,y+b*z.width/2,h];
-          line(project(p),project([p[0],p[1],h+z.height]),{stroke:green,opacity:.4});
+  if (battleExpanded && !tacticalDetails.open) tacticalDetails.open = true;
+  requestAnimationFrame(drawBattleMap);
+}
+
+function detectBiome() {
+  const loc = (typeof game !== "undefined" && game?.location) ? game.location : "";
+  if (/洞|窝点|地窖|矿|井|地下|堡|废墟|墓|暗道|石桥|天桥|岩架|犬舍/.test(loc)) {
+    return {
+      key: "dungeon",
+      label: "地城石砖",
+      bgA: "#e6e0d0", bgB: "#d6cebc",
+      gridMinor: "rgba(92, 84, 70, .24)", gridMajor: "rgba(74, 66, 54, .44)",
+      accent: "#6e6556", road: "rgba(116, 108, 94, .18)",
+      vignette: "rgba(30, 27, 22, .22)"
+    };
+  }
+  if (/凡达林|镇|城|旅馆|店|商行|酒馆|屋|厅|街|铺|庄园|门/.test(loc)) {
+    return {
+      key: "town",
+      label: "城镇木石",
+      bgA: "#f2ead6", bgB: "#e5d9bc",
+      gridMinor: "rgba(128, 106, 74, .22)", gridMajor: "rgba(104, 84, 54, .4)",
+      accent: "#8c724c", road: "rgba(154, 130, 92, .18)",
+      vignette: "rgba(48, 36, 18, .16)"
+    };
+  }
+  return {
+    key: "wilds",
+    label: "林间商路",
+    bgA: "#efeada", bgB: "#e0d9c0",
+    gridMinor: "rgba(104, 110, 82, .22)", gridMajor: "rgba(78, 90, 62, .4)",
+    accent: "#6c7a56", road: "rgba(176, 152, 108, .26)",
+    vignette: "rgba(28, 42, 28, .18)"
+  };
+}
+
+function tokenGlyph(u, foeIdx) {
+  if (u.role === "hero") return (u.name || "主").slice(0, 1);
+  if (u.ally) return (u.name || "友").slice(0, 1);
+  return foeIdx > 0 ? String(foeIdx) : (u.name || "敌").slice(0, 1);
+}
+
+function estimateLabelWidth(text) {
+  let px = 14;
+  for (const ch of String(text)) px += ch.charCodeAt(0) > 127 ? 11.5 : 6.8;
+  return Math.max(42, px);
+}
+
+function draftToComposer(text) {
+  const input = document.querySelector("#input");
+  if (!input || input.disabled) return;
+  const prev = input.value.trimEnd();
+  input.value = prev ? prev + "\n" + text : text;
+  input.dispatchEvent(new Event("input"));
+  if (battleExpanded) setExpanded(false);
+  input.focus();
+}
+
+function renderTargetPopover() {
+  if (!targetPopover) return;
+  const units = tacticalView?.units || [];
+  const u = selectedSlot ? units.find(item => item.slot === selectedSlot && !item.out) : null;
+  if (!u) {
+    selectedSlot = null;
+    targetPopover.hidden = true;
+    targetPopover.replaceChildren();
+    return;
+  }
+  targetPopover.hidden = false;
+  targetPopover.replaceChildren();
+  const info = document.createElement("div");
+  info.className = "target-pop-info";
+  const nameEl = document.createElement("strong");
+  nameEl.textContent = u.name;
+  const metaParts = [];
+  if (Number.isFinite(u.distance)) metaParts.push(distanceLabel(u));
+  if (u.height) metaParts.push("高度 " + u.height + " 尺");
+  if (!u.ally && u.wound) metaParts.push(u.wound);
+  if (u.ally && u.hp != null) metaParts.push("HP " + u.hp + "/" + u.max_hp);
+  if (u.conditions?.length) metaParts.push(u.conditions.join("、"));
+  const metaEl = document.createElement("span");
+  metaEl.textContent = metaParts.join(" · ");
+  info.append(nameEl, metaEl);
+
+  const actions = document.createElement("div");
+  actions.className = "target-pop-actions";
+  const addAct = (label, handler, cls = "") => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "target-act" + (cls ? " " + cls : "");
+    b.textContent = label;
+    b.onclick = handler;
+    actions.append(b);
+  };
+  if (!u.ally) {
+    addAct("攻击", () => draftToComposer("我攻击" + u.name + "。"), "primary");
+    addAct("靠近", () => draftToComposer("我向" + u.name + "靠近。"));
+  } else if (u.role !== "hero") {
+    addAct("协助", () => draftToComposer("我协助" + u.name + "。"));
+    addAct("靠近", () => draftToComposer("我向" + u.name + "靠近。"));
+  }
+  addAct("取消", () => { selectedSlot = null; syncSelectedBadges(); renderTargetPopover(); drawBattleMap(); }, "ghost");
+  targetPopover.append(info, actions);
+}
+
+function drawLandmarkIcon(g, name, x, y, accent) {
+  if (/车|马/.test(name)) {
+    svgNode("rect", { x: x - 9, y: y - 5, width: 18, height: 10, rx: 2, fill: "#b08b57", stroke: "#5c4222", "stroke-width": 1.3 }, g);
+    svgNode("line", { x1: x - 6, y1: y - 5, x2: x - 6, y2: y + 5, stroke: "#6d4e29", "stroke-width": 1 }, g);
+    svgNode("line", { x1: x + 6, y1: y - 5, x2: x + 6, y2: y + 5, stroke: "#6d4e29", "stroke-width": 1 }, g);
+    return;
+  }
+  if (/树|灌木|草|林/.test(name)) {
+    svgNode("circle", { cx: x - 3, cy: y + 1, r: 5.5, fill: "#6e8a59", opacity: .82 }, g);
+    svgNode("circle", { cx: x + 3, cy: y, r: 5, fill: "#567446", opacity: .85 }, g);
+    svgNode("circle", { cx: x, cy: y - 3, r: 4.5, fill: "#7f9d68", opacity: .9, stroke: "#3e5534", "stroke-width": .9 }, g);
+    return;
+  }
+  if (/桥/.test(name)) {
+    svgNode("rect", { x: x - 10, y: y - 5, width: 20, height: 10, rx: 1.5, fill: "#b8a789", stroke: "#655844", "stroke-width": 1.2 }, g);
+    for (const dx of [-5, 0, 5]) svgNode("line", { x1: x + dx, y1: y - 5, x2: x + dx, y2: y + 5, stroke: "#756750", "stroke-width": .9 }, g);
+    return;
+  }
+  if (/响动/.test(name)) {
+    for (const r of [5, 10, 15]) {
+      svgNode("circle", { cx: x, cy: y, r, fill: "none", stroke: "#9c6d2c", "stroke-width": r === 5 ? 1.5 : 1, opacity: r === 5 ? .85 : r === 10 ? .5 : .28, "stroke-dasharray": r > 5 ? "3 2" : null }, g);
+    }
+    svgNode("circle", { cx: x, cy: y, r: 2.5, fill: "#9c6d2c" }, g);
+    return;
+  }
+  svgNode("polygon", { points: `${x},${y - 7} ${x + 7},${y} ${x},${y + 7} ${x - 7},${y}`, fill: "#c9b896", stroke: accent, "stroke-width": 1.3 }, g);
+}
+
+function drawBattleMap() {
+  if (!tacticalView || !tacticalDetails.open || !battleMap.clientWidth) return;
+  const width = battleMap.clientWidth;
+  const height = battleMap.clientHeight;
+  const biome = detectBiome();
+
+  const units = tacticalView.units.filter(u => !u.out && Number.isFinite(u.position));
+  const hero = units.find(u => u.role === "hero");
+  const xyz = u => u.coords || [u.position, 0, u.height || 0];
+
+  let foeCounter = 0;
+  const unitMarks = units.map(u => ({
+    ...u,
+    foeIndex: !u.ally ? ++foeCounter : 0
+  }));
+  const terrainMarks = [
+    ...(tacticalView.landmarks || []).map(m => ({ ...m, terrain: true })),
+    ...(tacticalView.sounds || []).map(coords => ({ coords: Array.isArray(coords) ? coords : [coords, 0, 0], name: "响动", terrain: true }))
+  ];
+  const allMarks = [...terrainMarks, ...unitMarks];
+
+  // Pure 2D Top-Down projection: +X right (forward), +Y up (screen -y)
+  const pts = allMarks.map(m => { const [x, y] = xyz(m); return [x, -y]; });
+  if (!pts.length) pts.push([0, 0]);
+  const padFeet = 9;
+  const minX = Math.min(...pts.map(p => p[0])) - padFeet;
+  const maxX = Math.max(...pts.map(p => p[0])) + padFeet;
+  const minY = Math.min(...pts.map(p => p[1])) - padFeet;
+  const maxY = Math.max(...pts.map(p => p[1])) + padFeet;
+  const spanX = Math.max(30, maxX - minX);
+  const spanY = Math.max(18, maxY - minY);
+
+  const marginX = Math.min(54, width * 0.08);
+  const marginY = Math.min(34, height * 0.16);
+  const baseScale = Math.max(1.5, Math.min(12, (width - marginX * 2) / spanX, (height - marginY * 2) / spanY));
+  const scale = baseScale * camera.zoom;
+  const cxWorld = (minX + maxX) / 2;
+  const cyWorld = (minY + maxY) / 2;
+  const ox = width / 2 - cxWorld * scale + camera.dx;
+  const oy = height / 2 - cyWorld * scale + camera.dy;
+
+  const project = ([x, y]) => [ox + x * scale, oy - y * scale];
+  const screenToWorld = ([px, py]) => [(px - ox) / scale, (oy - py) / scale, 0];
+
+  const svg = svgNode("svg", {
+    width: "100%", height, viewBox: `0 0 ${width} ${height}`,
+    role: "group", "aria-label": "2D 俯视战棋桌，每格五尺"
+  }, document.createDocumentFragment());
+
+  const defs = svgNode("defs", {}, svg);
+
+  // Warm tabletop parchment/stone radial background gradient
+  const bgGrad = svgNode("radialGradient", { id: "mat-bg", cx: "50%", cy: "46%", r: "68%" }, defs);
+  svgNode("stop", { offset: "0%", "stop-color": biome.bgA }, bgGrad);
+  svgNode("stop", { offset: "100%", "stop-color": biome.bgB }, bgGrad);
+
+  // Soft edge vignette for collector tabletop mat feel
+  const vigGrad = svgNode("radialGradient", { id: "mat-vig", cx: "50%", cy: "50%", r: "62%" }, defs);
+  svgNode("stop", { offset: "65%", "stop-color": "#000", "stop-opacity": "0" }, vigGrad);
+  svgNode("stop", { offset: "100%", "stop-color": biome.vignette, "stop-opacity": "1" }, vigGrad);
+
+  // Token gradients (Emerald Ally / Oxblood Foe)
+  const allyGrad = svgNode("radialGradient", { id: "tok-ally", cx: "35%", cy: "30%", r: "70%" }, defs);
+  svgNode("stop", { offset: "0%", "stop-color": "#37775c" }, allyGrad);
+  svgNode("stop", { offset: "100%", "stop-color": "#1a3e30" }, allyGrad);
+
+  const foeGrad = svgNode("radialGradient", { id: "tok-foe", cx: "35%", cy: "30%", r: "70%" }, defs);
+  svgNode("stop", { offset: "0%", "stop-color": "#b44738" }, foeGrad);
+  svgNode("stop", { offset: "100%", "stop-color": "#6b2219" }, foeGrad);
+
+  // Crisp 2D 5ft minor + 25ft major square grid patterns
+  const cell = 5 * scale;
+  const major = 25 * scale;
+  const gMod = (v, m) => ((v % m) + m) % m;
+  const patMinor = svgNode("pattern", { id: "grid-5", width: cell, height: cell, patternUnits: "userSpaceOnUse", x: gMod(ox, cell), y: gMod(oy, cell) }, defs);
+  svgNode("path", { d: `M ${cell} 0 L 0 0 0 ${cell}`, fill: "none", stroke: biome.gridMinor, "stroke-width": 1 }, patMinor);
+  const patMajor = svgNode("pattern", { id: "grid-25", width: major, height: major, patternUnits: "userSpaceOnUse", x: gMod(ox, major), y: gMod(oy, major) }, defs);
+  svgNode("path", { d: `M ${major} 0 L 0 0 0 ${major}`, fill: "none", stroke: biome.gridMajor, "stroke-width": 1.15 }, patMajor);
+
+  // Base mat + atmospheric hand-drawn biome accent
+  svgNode("rect", { width, height, fill: "url(#mat-bg)" }, svg);
+  if (biome.key === "wilds") {
+    const [rx0, ry0] = project([minX - 20, 0]);
+    const [rx1, ry1] = project([maxX + 20, 0]);
+    const band = Math.max(18, 12 * scale);
+    svgNode("path", {
+      d: `M ${rx0} ${ry0} Q ${(rx0 + rx1) / 2} ${ry0 - band * 0.35} ${rx1} ${ry1}`,
+      fill: "none", stroke: biome.road, "stroke-width": band, "stroke-linecap": "round"
+    }, svg);
+    svgNode("path", {
+      d: `M ${rx0} ${ry0} Q ${(rx0 + rx1) / 2} ${ry0 - band * 0.35} ${rx1} ${ry1}`,
+      fill: "none", stroke: "rgba(138, 114, 74, .2)", "stroke-width": 1.2, "stroke-dasharray": "8 7"
+    }, svg);
+  }
+  svgNode("rect", { width, height, fill: "url(#grid-5)" }, svg);
+  svgNode("rect", { width, height, fill: "url(#grid-25)" }, svg);
+  svgNode("rect", { width, height, fill: "url(#mat-vig)", "pointer-events": "none" }, svg);
+
+  const line = (a, b, attrs, parent = svg) => svgNode("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], ...attrs }, parent);
+
+  // Spell Zones (Lights, AoE areas, Walls)
+  for (const z of tacticalView.zones || []) {
+    const [zx, zy] = project(z.coords);
+    const isLight = z.shape === "light";
+    const fill = isLight ? "rgba(242, 206, 114, .22)" : "rgba(56, 118, 96, .22)";
+    const stroke = isLight ? "#c29234" : "#2f6b54";
+    if (z.shape === "box") {
+      const bw = (z.length || 10) * scale, bh = (z.width || 10) * scale;
+      svgNode("rect", { x: zx - bw / 2, y: zy - bh / 2, width: bw, height: bh, rx: 4, fill, stroke, "stroke-width": 1.4, "stroke-dasharray": "5 3" }, svg);
+    } else if (z.end) {
+      line([zx, zy], project(z.end), { stroke, "stroke-width": Math.max(4, 2 * scale), "stroke-linecap": "round", opacity: .55 });
+    } else {
+      svgNode("circle", { cx: zx, cy: zy, r: (z.radius || 10) * scale, fill, stroke, "stroke-width": 1.4, "stroke-dasharray": isLight ? "4 4" : "6 3" }, svg);
+    }
+    svgNode("text", { x: zx, y: zy + 4, "text-anchor": "middle", class: "zone-label", fill: stroke }, svg, z.name);
+  }
+
+  // Hero remaining movement radius aura
+  if (hero && tacticalView.active_slot === "hero" && tacticalView.budget?.feet > 0) {
+    const [hx, hy] = project(xyz(hero));
+    const mr = tacticalView.budget.feet * scale;
+    svgNode("circle", { cx: hx, cy: hy, r: mr, fill: "rgba(42, 108, 82, .06)", stroke: "#2d6a51", "stroke-width": 1.5, "stroke-dasharray": "6 5", opacity: .82 }, svg);
+  }
+
+  // AoE template overlay layer
+  const overlay = svgNode("g", { "pointer-events": "none" }, svg);
+  // Measurement guide layer (hover / locked target)
+  const guide = svgNode("g", { "pointer-events": "none" }, svg);
+  const tokenLayer = svgNode("g", {}, svg);
+  const labelLayer = svgNode("g", { "pointer-events": "none" }, svg);
+
+  // Landmarks & heard sounds
+  for (const m of terrainMarks) {
+    const [x, y] = project(xyz(m));
+    const g = svgNode("g", { class: "map-landmark" }, tokenLayer);
+    drawLandmarkIcon(g, m.name, x, y, biome.accent);
+  }
+
+  // Size medium-creature tokens strictly inside a 5-ft square so adjacent 5-ft tokens NEVER collide!
+  const tokenR = Math.max(9.5, Math.min(15, cell * 0.43));
+  const tokenCoords = [];
+  const pieces = [];
+
+  function drawMeasurement(targetUnit) {
+    guide.replaceChildren();
+    if (!hero || !targetUnit || targetUnit.terrain || targetUnit.slot === hero.slot) return;
+    const hp = xyz(hero), tp = xyz(targetUnit);
+    const a = project(hp), b = project(tp);
+    line(a, b, { stroke: "#b88938", "stroke-width": 2, "stroke-dasharray": "5 4" }, guide);
+    svgNode("circle", { cx: b[0], cy: b[1], r: tokenR + 6, fill: "none", stroke: "#d59f3c", "stroke-width": 1.8, "stroke-dasharray": "4 3" }, guide);
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    const dz = tp[2] - hp[2];
+    const distTxt = Number((targetUnit.distance ?? Math.hypot(tp[0] - hp[0], tp[1] - hp[1], dz)).toFixed(1)) + " 尺" + (dz ? (dz > 0 ? " ↑" : " ↓") + Math.abs(dz) + "尺" : "");
+    const bw = estimateLabelWidth(distTxt);
+    svgNode("rect", { x: mx - bw / 2, y: my - 11, width: bw, height: 20, rx: 10, fill: "#1e372d", stroke: "#dfc080", "stroke-width": 1.2 }, guide);
+    svgNode("text", { x: mx, y: my + 3, "text-anchor": "middle", class: "measure-pill-text", fill: "#fff5d8" }, guide, distTxt);
+  }
+
+  // Draw sculpted VTT tokens
+  for (const u of unitMarks) {
+    const p = xyz(u);
+    const [x, y] = project(p);
+    const elevated = p[2] > 0;
+    const isActive = u.slot === tacticalView.active_slot;
+    const isSelected = u.slot === selectedSlot;
+    tokenCoords.push({ x, y, r: tokenR + 4 });
+
+    const g = svgNode("g", {
+      class: "vtt-token" + (isActive ? " is-active" : "") + (isSelected ? " is-selected" : ""),
+      tabindex: 0, role: "button",
+      "aria-label": u.name + " " + (Number.isFinite(u.distance) ? distanceLabel(u) : "") + (u.wound ? " " + u.wound : "")
+    }, tokenLayer);
+
+    // Ground shadow (offset downward if airborne/elevated on bridge!)
+    svgNode("ellipse", {
+      cx: x + (elevated ? 4 : 1.5),
+      cy: y + (elevated ? tokenR + 6 : tokenR * 0.72),
+      rx: tokenR * (elevated ? 0.72 : 0.92),
+      ry: tokenR * 0.36,
+      fill: "rgba(18, 26, 20, .26)"
+    }, g);
+
+    // Active turn golden beacon ring
+    if (isActive) {
+      svgNode("circle", { cx: x, cy: y, r: tokenR + 5, fill: "none", stroke: "#d9a94c", "stroke-width": 2.2, class: "active-halo" }, g);
+    }
+    if (isSelected) {
+      svgNode("circle", { cx: x, cy: y, r: tokenR + 7.5, fill: "none", stroke: "#c44536", "stroke-width": 1.8, "stroke-dasharray": "4 3" }, g);
+    }
+
+    // Token coin body
+    const rim = isActive ? "#f0cf82" : u.ally ? "#e4d2a4" : u.wound === "重伤" ? "#f29d7a" : "#f5e9cf";
+    const disc = svgNode("circle", {
+      cx: x, cy: y, r: tokenR,
+      fill: u.ally ? "url(#tok-ally)" : "url(#tok-foe)",
+      stroke: rim, "stroke-width": isActive ? 2.8 : 2.1
+    }, g);
+    svgNode("circle", { cx: x, cy: y, r: tokenR - 3, fill: "none", stroke: "rgba(255, 248, 226, .28)", "stroke-width": 1 }, g);
+
+    // Centered crisp token glyph
+    svgNode("text", { x, y: y + 4.5, "text-anchor": "middle", class: "token-glyph", fill: "#fff7e2" }, g, tokenGlyph(u, u.foeIndex));
+
+    // Elevation badge ONLY when z != 0 (e.g. ↑20尺 on bridge / flying!)
+    if (p[2]) {
+      const zTxt = (p[2] > 0 ? "↑" : "↓") + Math.abs(p[2]) + "尺";
+      const zw = estimateLabelWidth(zTxt) - 4;
+      svgNode("rect", { x: x + tokenR - 5, y: y - tokenR - 6, width: zw, height: 15, rx: 7.5, fill: "#1e4b63", stroke: "#b7e4f8", "stroke-width": 1 }, g);
+      svgNode("text", { x: x + tokenR - 5 + zw / 2, y: y - tokenR + 4.5, "text-anchor": "middle", class: "z-badge-text", fill: "#eef9ff" }, g, zTxt);
+    }
+
+    g.addEventListener("pointerenter", () => drawMeasurement(u));
+    g.addEventListener("focus", () => drawMeasurement(u));
+    g.addEventListener("pointerleave", () => {
+      const locked = selectedSlot ? unitMarks.find(item => item.slot === selectedSlot) : null;
+      if (locked) drawMeasurement(locked); else guide.replaceChildren();
+    });
+    g.addEventListener("blur", () => {
+      const locked = selectedSlot ? unitMarks.find(item => item.slot === selectedSlot) : null;
+      if (locked) drawMeasurement(locked); else guide.replaceChildren();
+    });
+    g.addEventListener("click", (e) => {
+      if (dragMoved) return;
+      e.stopPropagation();
+      selectedSlot = selectedSlot === u.slot ? null : u.slot;
+      syncSelectedBadges();
+      renderTargetPopover();
+      drawBattleMap();
+    });
+    g.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        selectedSlot = selectedSlot === u.slot ? null : u.slot;
+        syncSelectedBadges();
+        renderTargetPopover();
+        drawBattleMap();
+      }
+    });
+    pieces.push([u, disc]);
+  }
+
+  // True 2D collision-free pill label placement (tests 18 radial slots against tokens, HUD & existing labels!)
+  const placedBoxes = [
+    { x: 0, y: 0, w: 145, h: 36 },                     // reserve top-left biome badge
+    { x: Math.max(0, width - 310), y: 0, w: 310, h: 40 }, // reserve top-right floating map-tools
+    { x: 0, y: Math.max(0, height - 30), w: 150, h: 30 }  // reserve bottom-left scale bar + compass
+  ];
+  const labelHeight = 19;
+  const collides = (bx, by, bw, bh) => {
+    if (bx < 4 || by < 4 || bx + bw > width - 4 || by + bh > height - 6) return true;
+    for (const o of placedBoxes) {
+      if (bx < o.x + o.w + 4 && bx + bw + 4 > o.x && by < o.y + o.h + 3 && by + bh + 3 > o.y) return true;
+    }
+    for (const t of tokenCoords) {
+      const nx = Math.max(bx, Math.min(t.x, bx + bw));
+      const ny = Math.max(by, Math.min(t.y, by + bh));
+      if (Math.hypot(t.x - nx, t.y - ny) < t.r + 2) return true;
+    }
+    return false;
+  };
+
+  for (const m of [...unitMarks, ...terrainMarks]) {
+    const [tx, ty] = project(xyz(m));
+    const isTerrain = !!m.terrain;
+    const title = !isTerrain && m.foeIndex ? `${m.foeIndex}. ${m.name}` : m.name;
+    const bw = estimateLabelWidth(title);
+    const bh = isTerrain ? 16 : labelHeight;
+    const r = isTerrain ? 10 : tokenR;
+
+    const candidates = [
+      [tx - bw / 2, ty - r - bh - 5],             // top
+      [tx - bw / 2, ty + r + 6],                  // bottom
+      [tx + r + 8, ty - bh / 2],                  // right
+      [tx - r - bw - 8, ty - bh / 2],             // left
+      [tx + r + 6, ty - r - bh - 4],              // top-right
+      [tx + r + 6, ty + r + 5],                   // bottom-right
+      [tx - r - bw - 6, ty - r - bh - 4],         // top-left
+      [tx - r - bw - 6, ty + r + 5],              // bottom-left
+      [tx - bw / 2, ty - r - bh - 26],            // far top
+      [tx - bw / 2, ty + r + 27],                 // far bottom
+      [tx + r + 24, ty - r - bh - 8],             // wide top-right
+      [tx + r + 24, ty + r + 8],                  // wide bottom-right
+      [tx + r + 28, ty - bh / 2],                 // far right
+      [tx - r - bw - 24, ty - r - bh - 8],        // wide top-left
+      [tx - r - bw - 24, ty + r + 8],             // wide bottom-left
+      [tx - r - bw - 28, ty - bh / 2],            // far left
+      [tx + r + 42, ty - bh / 2],                 // extra right
+      [tx - r - bw - 42, ty - bh / 2],            // extra left
+    ];
+
+    let chosen = candidates.find(([cx, cy]) => !collides(cx, cy, bw, bh));
+    if (!chosen) {
+      // Spiral fallback that STILL avoids token circles!
+      let fx = Math.max(6, Math.min(width - bw - 6, tx + r + 14));
+      let fy = Math.max(38, Math.min(height - bh - 10, ty - bh / 2));
+      for (let step = 0; step < 12; step++) {
+        const tryY = Math.max(38, Math.min(height - bh - 10, ty + (step % 2 ? 1 : -1) * (r + 10 + Math.floor(step / 2) * (bh + 4))));
+        if (!collides(fx, tryY, bw, bh)) { fy = tryY; break; }
+      }
+      chosen = [fx, fy];
+    }
+
+    const [lx, ly] = chosen;
+    placedBoxes.push({ x: lx, y: ly, w: bw, h: bh });
+
+    // Draw subtle leader line if label was pushed away from its token
+    const nearX = Math.max(lx, Math.min(tx, lx + bw));
+    const nearY = Math.max(ly, Math.min(ty, ly + bh));
+    if (Math.hypot(nearX - tx, nearY - ty) > r + 9) {
+      line([tx, ty], [nearX, nearY], {
+        stroke: isTerrain ? "rgba(110, 98, 76, .5)" : m.ally ? "rgba(38, 88, 66, .5)" : "rgba(148, 56, 44, .5)",
+        "stroke-width": 1.1, "stroke-dasharray": "2 2"
+      }, labelLayer);
+    }
+
+    const bgFill = isTerrain ? "rgba(246, 240, 224, .88)" : m.ally ? "rgba(250, 247, 238, .94)" : "rgba(253, 246, 238, .94)";
+    const bdStroke = isTerrain ? "rgba(142, 128, 98, .55)" : m.ally ? "rgba(38, 92, 68, .55)" : "rgba(154, 58, 46, .55)";
+    const txtColor = isTerrain ? "#5c5342" : m.ally ? "#1b4433" : "#7e2a20";
+    svgNode("rect", { x: lx, y: ly, width: bw, height: bh, rx: bh / 2, fill: bgFill, stroke: bdStroke, "stroke-width": 1 }, labelLayer);
+    svgNode("text", { x: lx + bw / 2, y: ly + bh * 0.72, "text-anchor": "middle", class: "vtt-label-text", fill: txtColor }, labelLayer, title);
+  }
+
+  // Re-render locked target measurement if one is selected
+  if (selectedSlot) {
+    const locked = unitMarks.find(item => item.slot === selectedSlot);
+    if (locked) drawMeasurement(locked);
+  }
+
+  // Append overlays cleanly in z-order
+  svg.append(overlay, tokenLayer, guide, labelLayer);
+
+  // Tasteful Cartographer HUD overlays: Top-left biome/grid pill, Top-right mini compass rose, Bottom-left scale bar
+  const hudLayer = svgNode("g", { "pointer-events": "none" }, svg);
+  const badgeText = biome.label + " · 5 尺/格";
+  const badgeW = estimateLabelWidth(badgeText) + 4;
+  svgNode("rect", { x: 10, y: 8, width: badgeW, height: 21, rx: 10.5, fill: "rgba(25, 42, 36, .76)", stroke: "rgba(220, 190, 128, .45)", "stroke-width": 1 }, hudLayer);
+  svgNode("text", { x: 10 + badgeW / 2, y: 22, "text-anchor": "middle", class: "hud-svg-text", fill: "#f6e9c8" }, hudLayer, badgeText);
+
+  // Crisp bottom-left scale bar + subtle mini compass rose right beside it (leaving top-right clean for map tools!)
+  const rulerY = height - 10;
+  const rulerFeet = Math.max(5, Math.round(58 / scale / 5) * 5);
+  const rulerPx = rulerFeet * scale;
+  const crx = 22, cry = rulerY - 3;
+  svgNode("circle", { cx: crx, cy: cry, r: 10.5, fill: "rgba(25, 42, 36, .74)", stroke: "rgba(220, 190, 128, .55)", "stroke-width": 1 }, hudLayer);
+  svgNode("polygon", { points: `${crx},${cry - 7} ${crx + 2.5},${cry} ${crx},${cry - 1.5} ${crx - 2.5},${cry}`, fill: "#e6c57f" }, hudLayer);
+  svgNode("polygon", { points: `${crx},${cry + 7} ${crx + 2},${cry} ${crx},${cry + 1.5} ${crx - 2},${cry}`, fill: "rgba(230, 197, 127, .38)" }, hudLayer);
+  svgNode("rect", { x: 38, y: rulerY - 12, width: rulerPx + 36, height: 18, rx: 9, fill: "rgba(250, 245, 232, .85)", stroke: "rgba(156, 140, 106, .5)", "stroke-width": 1 }, hudLayer);
+  line([46, rulerY - 3], [46 + rulerPx, rulerY - 3], { stroke: "#5c503a", "stroke-width": 1.6 }, hudLayer);
+  line([46, rulerY - 6], [46, rulerY], { stroke: "#5c503a", "stroke-width": 1.4 }, hudLayer);
+  line([46 + rulerPx, rulerY - 6], [46 + rulerPx, rulerY], { stroke: "#5c503a", "stroke-width": 1.4 }, hudLayer);
+  svgNode("text", { x: 50 + rulerPx, y: rulerY + 0.5, class: "scale-text", fill: "#463e2e" }, hudLayer, rulerFeet + "尺");
+
+  // AoE Spell Template interactive painter (exact 2D square grid + glowing geometry)
+  paintPointer = (px, py) => {
+    overlay.replaceChildren();
+    for (const [, el] of pieces) el.classList.remove("in-template");
+    if (!template.value || !hero) return;
+    const h = xyz(hero);
+    const pointer = screenToWorld([px, py]).map(n => 5 * Math.round(n / 5));
+    const isSphere = template.value === "sphere";
+    const isCone = template.value === "cone";
+    const center = isSphere ? pointer : h;
+    const r = isSphere ? 20 : template.value === "range" ? 30 : 15;
+    const aim = [pointer[0] - h[0], pointer[1] - h[1]];
+    const len = Math.hypot(aim[0], aim[1]) || 1;
+
+    function includes(p) {
+      const dx = p[0] - center[0], dy = p[1] - center[1], dz = (p[2] || 0) - (center[2] || 0);
+      if (Math.hypot(dx, dy, dz) > r + 0.001) return false;
+      if (!isCone) return true;
+      const along = (dx * aim[0] + dy * aim[1]) / len;
+      const perp = Math.abs(dx * aim[1] - dy * aim[0]) / len;
+      return along > 0 && Math.hypot(perp, dz) <= along / 2;
+    }
+
+    // Highlight affected 5-ft cells
+    for (let gx = Math.floor((center[0] - r) / 5) * 5; gx <= center[0] + r; gx += 5) {
+      for (let gy = Math.floor((center[1] - r) / 5) * 5; gy <= center[1] + r; gy += 5) {
+        if (includes([gx, gy, 0])) {
+          const [sx, sy] = project([gx, gy]);
+          svgNode("rect", { x: sx - cell / 2, y: sy - cell / 2, width: cell, height: cell, fill: "rgba(218, 152, 46, .28)", stroke: "rgba(196, 128, 28, .42)", "stroke-width": 1 }, overlay);
         }
       }
     }
-    else if(z.end)line(project(z.coords),project(z.end),{stroke:green,opacity:.4,"stroke-width":4});
-    else disc(z.coords,z.radius,attrs);
-    const [x,y]=project(z.coords);svgNode("text",{x,y,fill:green},svg,z.name);
-  }
-  if(hero&&tacticalView.active_slot==="hero"&&tacticalView.budget)
-    disc([...xyz(hero).slice(0,2),0],tacticalView.budget.feet,{fill:"none",stroke:green,"stroke-dasharray":"5 5"});
-  const overlay=svgNode("g",{"pointer-events":"none"},svg);
-  const pieces=[],labels=[];
-  const guide=svgNode("g",{"pointer-events":"none"},svg);
-  const detail=m=>{
-    guide.replaceChildren();
-    if(!hero||m.terrain)return;
-    line(project(xyz(hero)),project(xyz(m)),{stroke:"#a77d38","stroke-dasharray":"4 3"},guide);
-    const h=xyz(m)[2]-xyz(hero)[2],d=m.distance||0;
-    svgNode("text",{x:8,y:height-8,class:"map-readout"},guide,m.name+" · "+Number(d.toFixed(1))+" 尺 · 高 "+(h>=0?"+":"")+h+" 尺 · "+[m.wound,...m.conditions].join(" "));
-  };
-  for(const m of marks.sort((a,b)=>project(xyz(a))[1]-project(xyz(b))[1])){
-    const p=xyz(m),[x,y]=project(p),base=project([p[0],p[1],0]);
-    const color=m.terrain?pencil:m.ally?green:"#854636";
-    if(p[2]){
-      svgNode("polygon",{points:corners(p[0],p[1],2,2),fill:pencil,opacity:.28},svg);
-      line(base,[x,y],{stroke:pencil,"stroke-dasharray":"2 3"});
+    // Smooth glowing outer geometry
+    const [cx, cy] = project(center);
+    if (isCone) {
+      const ux = aim[0] / len, uy = aim[1] / len;
+      const px1 = center[0] + (ux * r - uy * (r / 2)), py1 = center[1] + (uy * r + ux * (r / 2));
+      const px2 = center[0] + (ux * r + uy * (r / 2)), py2 = center[1] + (uy * r - ux * (r / 2));
+      const [s1x, s1y] = project([px1, py1]), [s2x, s2y] = project([px2, py2]);
+      svgNode("polygon", { points: `${cx},${cy} ${s1x},${s1y} ${s2x},${s2y}`, fill: "rgba(226, 158, 48, .18)", stroke: "#c47d1e", "stroke-width": 2 }, overlay);
+    } else {
+      svgNode("circle", { cx, cy, r: r * scale, fill: "rgba(226, 158, 48, .14)", stroke: "#c47d1e", "stroke-width": 2, "stroke-dasharray": isSphere ? null : "6 4" }, overlay);
     }
-    const g=svgNode("g",{tabindex:0,role:"img","aria-label":m.name+(m.terrain?"":" "+distanceLabel(m)+" "+m.wound)},svg);
-    const piece=svgNode(m.terrain?"rect":"circle",m.terrain?{x:x-4,y:y-4,width:8,height:8,fill:color}:{cx:x,cy:y,r:6,fill:color,stroke:m.slot===tacticalView.active_slot?"#b39564":"#f6efdc","stroke-width":2.5},g);
-    const title=m.name+(p[2]?" ↑"+p[2]+"尺":"");
-    let ly=y-9,lx=Math.max(3,Math.min(width-title.length*12,x+5));
-    while(labels.some(([left,right,by])=>Math.abs(ly-by)<14&&left<lx+title.length*12&&right>lx))ly+=15;
-    labels.push([lx,lx+title.length*12,ly]);
-    svgNode("text",{x:lx,y:ly,class:"map-label",fill:color},g,title);
-    for(const event of ["pointerenter","focus"])g.addEventListener(event,()=>{
-      detail(m);
-      if(event==="focus")paintPointer?.(...project([p[0],p[1],0]));
-    });
-    for(const event of ["pointerleave","blur"])g.addEventListener(event,()=>guide.replaceChildren());
-    pieces.push([m,piece]);
-  }
-  svg.append(guide);
-  svgNode("text",{x:8,y:16,fill:ink},svg,"5 尺 / 格　前 +X　侧 +Y　高 +Z");
-  const rulerY=height-20,ruler=Math.max(5,Math.round(60/scale/5)*5);
-  line([8,rulerY],[8+ruler*scale,rulerY],{stroke:pencil});
-  for(const n of [0,ruler]){
-    line([8+n*scale,rulerY-3],[8+n*scale,rulerY+3],{stroke:pencil});
-    svgNode("text",{x:8+n*scale,y:rulerY-5,fill:pencil},svg,n+"尺");
-  }
-  const axisOrigin=[width-44,28];
-  for(const [v,t] of [[[1,0,0],"X"],[[0,1,0],"Y"],[[0,0,1],"Z"]]){
-    const [dx,dy]=plane(v),b=[axisOrigin[0]+18*dx,axisOrigin[1]+18*dy];
-    if(!dx&&!dy)continue;
-    line(axisOrigin,b,{stroke:pencil});svgNode("text",{x:b[0],y:b[1],fill:pencil},svg,t);
-  }
-  paintPointer=(px,py)=>{
-    overlay.replaceChildren();
-    for(const [,el] of pieces)el.classList.remove("in-template");
-    if(!template.value||!hero)return;
-    const h=xyz(hero),pointer=ground([px,py]).map(n=>5*Math.round(n/5)),sphere=template.value==="sphere";
-    const center=sphere?pointer:h,r=sphere?20:template.value==="range"?30:15;
-    const aim=[pointer[0]-h[0],pointer[1]-h[1]],len=Math.hypot(...aim)||1;
-    function includes(p){
-      const [x,y,z]=p.map((v,i)=>v-center[i]),along=(x*aim[0]+y*aim[1])/len;
-      return Math.hypot(x,y,z)<=r+.001&&(template.value!=="cone"||(along>0&&Math.hypot((x*aim[1]-y*aim[0])/len,z)<=along/2));
-    }
-    for(let x=Math.floor((center[0]-r)/5)*5;x<=center[0]+r;x+=5)
-      for(let y=Math.floor((center[1]-r)/5)*5;y<=center[1]+r;y+=5)
-        if(includes([x,y,0]))svgNode("polygon",{points:corners(x,y,2.5,2.5),fill:"#bc8b44",opacity:.32},overlay);
-    for(const [m,el] of pieces)el.classList.toggle("in-template",!m.terrain&&includes(xyz(m)));
+    for (const [m, el] of pieces) el.classList.toggle("in-template", !m.terrain && includes(xyz(m)));
   };
+
   battleMap.replaceChildren(svg);
 }
-function zoomMap(factor){camera.zoom=Math.min(12,Math.max(.2,camera.zoom*factor));drawBattleMap();}
-tacticalPanel.querySelector(".map-tools").addEventListener("click",event=>{
-  const btn=event.target.closest("[data-map]");if(!btn)return;
-  switch(btn.dataset.map){
-    case "in":return zoomMap(1.3);
-    case "out":return zoomMap(1/1.3);
-    case "view":camera.top=!camera.top;btn.textContent=camera.top?"2.5D 立体":"俯视方格";btn.setAttribute("aria-pressed",String(camera.top));break;
-    case "reset":resetCamera();break;
-  }
-  drawBattleMap();
-});
-template.addEventListener("change",drawBattleMap);
-battleMap.addEventListener("wheel",e=>{e.preventDefault();zoomMap(e.deltaY<0?1.15:1/1.15);},{passive:false});
-battleMap.addEventListener("pointerdown",e=>{if(e.button===0){drag=[e.clientX,e.clientY];battleMap.setPointerCapture(e.pointerId);}});
-battleMap.addEventListener("pointermove",e=>{
-  if(drag){camera.dx+=e.clientX-drag[0];camera.dy+=e.clientY-drag[1];drag=[e.clientX,e.clientY];drawBattleMap();return;}
-  const r=battleMap.getBoundingClientRect();paintPointer?.(e.clientX-r.left,e.clientY-r.top);
-});
-battleMap.addEventListener("lostpointercapture",()=>{drag=null;});
-battleMap.addEventListener("keydown",e=>{
-  const step={ArrowLeft:[20,0],ArrowRight:[-20,0],ArrowUp:[0,20],ArrowDown:[0,-20]}[e.key];
-  if(step){e.preventDefault();camera.dx+=step[0];camera.dy+=step[1];drawBattleMap();}
-});
 
-function renderTactics(view,table) {
-  tacticalPanel.hidden=!view.round;
-  tacticalView=view.round?view:null;
-  if(!view.round){tacticalKey=null;return;}
-  const key="aidm.tactics."+table+"."+view.encounter;
-  if(key!==tacticalKey){
-    tacticalKey=key;resetCamera();
-    try{tacticalDetails.open=sessionStorage.getItem(key)!=="folded";}catch{tacticalDetails.open=true;}
-  }
-  const list=tacticalPanel.querySelector("ol");
-  list.replaceChildren();
-  for(const u of view.units){
-    const badge=document.createElement("li");
-    badge.className=u.ally?"ally":"foe";
-    if(u.slot===view.active_slot)badge.setAttribute("aria-current","step");
-    if(u.out)badge.classList.add("out");
-    const name=document.createElement("strong");name.textContent=u.name;badge.append(name);
-    const labels=[u.ally?"HP "+u.hp+"/"+u.max_hp+(u.temp_hp?" +"+u.temp_hp+" 临时":""):u.wound];
-    if(!u.ally&&Number.isFinite(u.distance))labels.push(distanceLabel(u));
-    if(u.ally&&u.out)labels.push(u.wound);
-    if(u.height)labels.push("高度 "+u.height+" 尺");
-    if(u.surprised)labels.push("受突袭");
-    badge.append(document.createTextNode([...labels,...u.conditions].join(" · ")));list.append(badge);
-  }
-  const b=view.budget, budget=tacticalPanel.querySelector(".turn-budget");
-  budget.hidden=!b;
-  budget.textContent=b?"剩余　动作 "+b.action+"　附赠动作 "+b.bonus+"　反应 "+b.reaction+"　移动 "+b.feet+" 尺"+(b.haste?"　加速动作 "+b.haste:""):"";
+function zoomMap(factor) {
+  camera.zoom = Math.min(6, Math.max(0.4, camera.zoom * factor));
   drawBattleMap();
 }
 
-tacticalDetails.addEventListener("toggle",()=>{
-  if(tacticalKey){try{sessionStorage.setItem(tacticalKey,tacticalDetails.open?"open":"folded");}catch{}}
+tacticalPanel.querySelector(".map-tools").addEventListener("click", event => {
+  const btn = event.target.closest("[data-map]");
+  if (!btn) return;
+  switch (btn.dataset.map) {
+    case "in": return zoomMap(1.25);
+    case "out": return zoomMap(0.8);
+    case "reset": resetCamera(); drawBattleMap(); return;
+    case "expand": setExpanded(!battleExpanded); return;
+  }
+});
+
+template.addEventListener("change", drawBattleMap);
+
+battleMap.addEventListener("wheel", e => {
+  e.preventDefault();
+  zoomMap(e.deltaY < 0 ? 1.15 : 1 / 1.15);
+}, { passive: false });
+
+battleMap.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  drag = { x: e.clientX, y: e.clientY, id: e.pointerId, captured: false };
+  dragMoved = false;
+});
+
+battleMap.addEventListener("pointermove", e => {
+  if (drag) {
+    const mx = e.clientX - drag.x, my = e.clientY - drag.y;
+    if (!dragMoved && Math.hypot(mx, my) > 4) {
+      dragMoved = true;
+      drag.captured = true;
+      try { battleMap.setPointerCapture(drag.id); } catch {}
+    }
+    if (dragMoved) {
+      camera.dx += mx;
+      camera.dy += my;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      drawBattleMap();
+    }
+    return;
+  }
+  const r = battleMap.getBoundingClientRect();
+  paintPointer?.(e.clientX - r.left, e.clientY - r.top);
+});
+
+battleMap.addEventListener("pointerup", () => { drag = null; });
+battleMap.addEventListener("pointercancel", () => { drag = null; });
+battleMap.addEventListener("lostpointercapture", () => { drag = null; });
+battleMap.addEventListener("click", () => {
+  if (!dragMoved && selectedSlot) {
+    selectedSlot = null;
+    syncSelectedBadges();
+    renderTargetPopover();
+    drawBattleMap();
+  }
+});
+
+battleMap.addEventListener("keydown", e => {
+  const step = { ArrowLeft: [24, 0], ArrowRight: [-24, 0], ArrowUp: [0, 24], ArrowDown: [0, -24] }[e.key];
+  if (step) { e.preventDefault(); camera.dx += step[0]; camera.dy += step[1]; drawBattleMap(); }
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && battleExpanded) {
+    e.preventDefault();
+    setExpanded(false);
+  }
+});
+
+function syncSelectedBadges() {
+  for (const li of tacticalPanel.querySelectorAll("ol li")) {
+    li.classList.toggle("selected", !!selectedSlot && li.dataset.slot === selectedSlot);
+  }
+}
+
+function renderTactics(view, table) {
+  tacticalPanel.hidden = !view.round;
+  tacticalView = view.round ? view : null;
+  if (!view.round) {
+    tacticalKey = null;
+    selectedSlot = null;
+    if (battleExpanded) setExpanded(false);
+    renderTargetPopover();
+    return;
+  }
+  const key = "aidm.tactics." + table + "." + view.encounter;
+  if (key !== tacticalKey) {
+    tacticalKey = key;
+    selectedSlot = null;
+    resetCamera();
+    try { tacticalDetails.open = sessionStorage.getItem(key) !== "folded"; } catch { tacticalDetails.open = true; }
+  }
+  const list = tacticalPanel.querySelector("ol");
+  list.replaceChildren();
+  for (const u of view.units) {
+    const badge = document.createElement("li");
+    badge.className = u.ally ? "ally" : "foe";
+    badge.dataset.slot = u.slot;
+    if (u.slot === view.active_slot) badge.setAttribute("aria-current", "step");
+    if (u.slot === selectedSlot) badge.classList.add("selected");
+    if (u.out) badge.classList.add("out");
+    const name = document.createElement("strong");
+    name.textContent = u.name;
+    badge.append(name);
+    const labels = [u.ally ? "HP " + u.hp + "/" + u.max_hp + (u.temp_hp ? " +" + u.temp_hp : "") : u.wound];
+    if (!u.ally && Number.isFinite(u.distance)) labels.push(distanceLabel(u));
+    if (u.ally && u.out) labels.push(u.wound);
+    if (u.height) labels.push("↑" + u.height + "尺");
+    if (u.surprised) labels.push("受突袭");
+    badge.append(document.createTextNode([...labels, ...u.conditions].join(" · ")));
+    if (!u.out) {
+      badge.style.cursor = "pointer";
+      badge.onclick = () => {
+        selectedSlot = selectedSlot === u.slot ? null : u.slot;
+        syncSelectedBadges();
+        renderTargetPopover();
+        drawBattleMap();
+      };
+    }
+    list.append(badge);
+  }
+  const b = view.budget, budget = tacticalPanel.querySelector(".turn-budget");
+  budget.hidden = !b;
+  budget.textContent = b ? `动作 ${b.action} · 附赠 ${b.bonus} · 反应 ${b.reaction} · 移动 ${b.feet} 尺` + (b.haste ? ` · 加速 ${b.haste}` : "") : "";
+  renderTargetPopover();
+  drawBattleMap();
+}
+
+tacticalDetails.addEventListener("toggle", () => {
+  if (tacticalKey) { try { sessionStorage.setItem(tacticalKey, tacticalDetails.open ? "open" : "folded"); } catch {} }
+  if (!tacticalDetails.open && battleExpanded) setExpanded(false);
   drawBattleMap();
 });
+
 new ResizeObserver(drawBattleMap).observe(battleMap);
