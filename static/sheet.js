@@ -2,8 +2,6 @@
 
 let selectedActor = "hero";
 let characterTab = "summary";
-let gearFilter = "all";
-let gearSearch = "";
 let bookData, bookTask, bookError = "";
 const builders = {hero:{}, companion:{}};
 const builderTabs = {hero:"race", companion:"race"};
@@ -106,829 +104,92 @@ function facts(parent, rows) {
 function signed(n) { return n>=0 ? "+"+n : String(n); }
 function drawCharacterSheet(root) {
   if (!game.party?.[selectedActor]?.name) selectedActor = "hero";
-  const tabs = element("div","actor-switch");
-  cardEntries().forEach(({key,label,card})=>{
-    const b=toggleButton(label+(card?.name ? " · "+card.name : ""),selectedActor===key,()=>{selectedActor=key;renderSheet();});
-    tabs.append(b);
-  });
-  if (tabs.childElementCount > 1) root.append(tabs);
-  const card=game.party?.[selectedActor];
-  if (!card?.name) { drawBuilder(root); return; }
-  const tabTitles = {summary:"角色卡",gear:"装备与行囊",spell:"法术",race:"种族特质",growth:"成长与特性",downtime:"休整项目"};
+  const card = game.party?.[selectedActor];
+  if (!card?.name) {
+    const tabs = element("div", "actor-switch");
+    cardEntries().forEach(({ key, label, card: c }) => {
+      tabs.append(toggleButton(label + (c?.name ? " · " + c.name : ""), selectedActor === key, () => { selectedActor = key; renderSheet(); }));
+    });
+    if (tabs.childElementCount > 1) root.append(tabs);
+    drawBuilder(root);
+    return;
+  }
+
+  if (characterTab === "race") characterTab = "summary";
+  if (characterTab === "downtime" && !card.downtime_projects?.length) characterTab = "summary";
+
+  const tabTitles = { summary: "角色卡", gear: "行囊与装备", spell: "法术书", growth: "成长与升级", downtime: "休整项目" };
   const titleEl = $("#sheet-title");
   if (titleEl) titleEl.textContent = (tabTitles[characterTab] || "角色卡") + " · " + card.name;
-  const banner=element("div","sheet-banner");
-  const identity=element("div");
-  const overlineRow = element("div","banner-overline-row");
-  overlineRow.append(element("p","card-overline",actorText()+" · 等级 "+card.level));
-  if (card.inspiration) overlineRow.append(element("span","banner-insp","★ 已持有激励"));
-  identity.append(overlineRow, element("h3","character-name",card.name));
-  const levels=Object.entries(card.class_levels || {[card.class]:card.level}).map(([job,level])=>job+(Object.keys(card.class_levels||{}).length>1 ? " "+level : "")).join(" / ");
-  identity.append(element("p","identity-line",[card.race,levels,card.subclass,card.background].filter(Boolean).join(" · ")));
-  const vitals=element("div","vitals");
-  const initStr = typeof initiativeText === "function" ? initiativeText(card) : (card.abilities?.dex == null ? "—" : signed(Math.floor((card.abilities.dex - 10) / 2)));
-  const spd = card.effective_speed ?? card.speed;
-  const hpText = card.hp + " / " + card.max_hp + (card.temp_hp > 0 ? " +" + card.temp_hp : "");
-  for(const [label,value] of [["生命",hpText],["护甲 AC",card.ac],["速度",spd != null ? spd + " 尺" : "—"],["先攻",initStr]]) {
-    const box=element("div"); box.append(element("small","",label),element("strong","",value));vitals.append(box);
-  }
-  banner.append(identity,vitals);root.append(banner);
-  const nav=element("div","card-tabs");
-  const pages=[["summary","角色"],["gear","装备与行囊"],["spell","法术"],["race","种族特质"],["growth","成长与特性"]];
-  if(card.downtime_projects?.length) pages.push(["downtime","休整项目"]);
-  else if(characterTab==="downtime") characterTab="summary";
-  for(const [id,title] of pages) {
-    nav.append(toggleButton(title,characterTab===id,()=>{characterTab=id;renderSheet();}));
-  }
-  root.append(nav);
-  if(characterTab==="gear") drawGear(root,card);
-  else if(characterTab==="spell") drawSpells(root,card);
-  else if(characterTab==="race") drawRace(root,card);
-  else if(characterTab==="downtime") drawDowntime(root,card);
-  else if(characterTab==="growth") drawGrowth(root,card);
-  else drawSummary(root,card);
-}
 
-function drawRace(root,card) {
-  const profile=card.racial_profile||{}, traits=profile.traits||[];
-  const group=section(root,card.race||"种族特质");
-  facts(group,[["种族属性加值",profile.ability_bonuses?.join("、")],["其中自选",profile.ability_choices?.join("、")]]);
-  for(const trait of traits) {
-    const detail=element("details","racial-trait"), heading=element("summary");
-    heading.append(element("strong","",trait.name),element("span","small",trait.origin));
-    detail.append(heading);
-    if(trait.selection)detail.append(element("p","feature-record","角色选择 · "+trait.selection));
-    if(trait.source) {
-      detail.append(element("blockquote","racial-quote",trait.source.quote));
-      detail.append(ruleAction(trait.name,trait.source.id));
-    }
-    group.append(detail);
-  }
-  if(!traits.length)group.append(element("p","empty-note","当前角色卡未登记可展示的种族特质。"));
-  const lang=section(root,"语言"), pool=profile.language_selection;
-  facts(lang,[["种族固定",profile.native_languages?.join("、")],
-    ["角色掌握", (profile.languages||card.languages||[]).join("、")]]);
-  if(pool?.selected.length) {
-    const slots=[[pool.racial_count,card.race],[pool.background_count,(pool.background||"角色")+"背景"]]
-      .filter(([n])=>n).map(([n,label])=>label+" "+n+" 门").join("、");
-    lang.append(element("p","feature-record","建卡自选（"+slots+"） · "+pool.selected.join("、")));
-  }
-  if(profile.language_source) {
-    const detail=element("details","racial-trait");
-    detail.append(element("summary","","种族语言原文"),element("blockquote","racial-quote",profile.language_source.quote),
-      ruleAction("语言",profile.language_source.id));
-    lang.append(detail);
-  }
-  if(card.language_profile?.length) {
-    const sources=element("details","racial-trait");
-    sources.append(element("summary","","每门语言的来源与文字"));
-    for(const entry of card.language_profile) {
-      const row=element("div","feature-record");
-      row.append(element("strong","",entry.name+" · "+entry.category));
-      const provenance=entry.grants.map(g=>g.label).join("、")||"旧记录未记载取得来源";
-      row.append(element("p","small",provenance+(entry.script?" · "+(entry.script==="—"?"表中未列文字":entry.script+"文字"):"")));
-      for(const g of entry.grants)if(g.ref)row.append(ruleAction(g.label,g.ref));
-      sources.append(row);
-    }
-    lang.append(sources);
-  }
-  for(const [caption,id] of [["标准语言表","phb:r123-324"],["特种语言表","phb:r123-578"],["原初语方言与语言选择","phb:r123-0"]]) {
-    lang.append(actionButton(caption,()=>openReference({id}),"ref-action"));
-  }
-}
+  const shell = element("div", "folio-sheet-shell");
 
-function drawSummary(root,card) {
-  const rulesMinutes=game.rules_minutes??game.minutes;
+  const masthead = element("header", "fs-masthead");
+  const ident = element("div", "fs-ident");
+  const crestBox = element("span", "fs-crest-mini");
+  if (window.sheetIcons) crestBox.append(window.sheetIcons.classCrest(card.class));
+  const identText = element("div", "fs-ident-text");
+  const topRow = element("div", "fs-ident-top");
+  topRow.append(element("h3", "", card.name), element("span", "fs-lv-pill", "Lv." + card.level));
+  const canLevelUp = !!(card.next_level_xp && (card.xp || 0) >= card.next_level_xp);
+  if (card.inspiration) topRow.append(element("span", "banner-insp", "持有激励"));
+  if (canLevelUp) {
+    const lvBtn = element("button", "hud-levelup-btn", "可升级");
+    lvBtn.type = "button";
+    lvBtn.onclick = () => { characterTab = "growth"; renderSheet(); };
+    topRow.append(lvBtn);
+  }
+  const levels = Object.entries(card.class_levels || { [card.class]: card.level })
+    .map(([job, lv]) => job + (Object.keys(card.class_levels || {}).length > 1 ? " " + lv : "")).join(" / ");
+  identText.append(topRow, element("p", "fs-ident-sub", [actorText(), card.race, levels, card.subclass, card.background].filter(Boolean).join(" · ")));
+  ident.append(crestBox, identText);
 
-  // 1. Core 6 D&D Ability Medallions right at the top
-  const saveSet = new Set(card.saves || []);
-  const attributes=element("div","attributes");
-  for(const [key,label] of Object.entries(attrNames)) {
-    const score=card.abilities?.[key], cell=element("div","attribute" + (saveSet.has(key) ? " prof-save" : ""));
-    if (saveSet.has(key)) cell.title = label + "豁免熟练";
-    cell.append(element("small","",label + (saveSet.has(key) ? " · 豁免" : "")),element("strong","",score??"—"),element("span","",score==null?"—":signed(Math.floor((score-10)/2))));
-    attributes.append(cell);
-  }
-  root.append(attributes);
-
-  // 2. Core Combat Readiness & Spell/Class Resources Dashboard
-  const dash = element("div","summary-dash");
-  const combatBox = element("div","dash-panel");
-  combatBox.append(element("h4","dash-title","战备与基础状态"));
-  const slots=card.equipment_view?.slots;
-  const combatRows = [];
-  if(slots) combatRows.push(["主手",slots["主手"]||"空手"],["副手",slots["副手"]||"空手"],["护甲",slots["身体"]||"未着甲"]);
-  combatRows.push(
-    ["状态",memberStatus(card)],
-    ["生命骰",card.hit_pool?Object.entries(card.hit_pool).map(([die,r])=>"d"+die+"："+r.remaining+" / "+r.max).join("、"):card.hit_die?card.hit_dice+"d"+card.hit_die:null],
-    ["经验值",card.next_level_xp ? card.xp+" / "+card.next_level_xp : card.xp],
-    ["黑暗视觉",card.darkvision?card.darkvision+" 尺":null],
-    ["体型",card.size],
-    ["坐骑",card.mount?card.mount.name+" · HP "+card.mount.hp+" / "+card.mount.max_hp:null],
-    ["专注",card.concentration],
-    ["死亡豁免",card.status==="dying" ? "成功 "+(card.death_success||0)+" / 3 · 失败 "+(card.death_fail||0)+" / 3" : null],
-    ["伤势",card.status==="stable" ? "已稳定，仍处于昏迷" : null]
-  );
-  facts(combatBox, combatRows);
-  if(card.spell_dice?.party_targets?.length) combatBox.append(element("p","small","本次专注的队内目标 · "+card.spell_dice.party_targets.join("、")));
-  if(card.concentration)combatBox.append(chatAction("结束专注",card.thoughts?(selectedActor==="hero"?"我":"让同伴")+"结束侦测思想的专注。":"让"+querySubject(card)+"主动结束对「"+card.concentration+"」的专注。"));
-  if(card.shield_policy)combatBox.append(chatAction("取消护盾术预设","取消"+querySubject(card)+"的护盾术反应安排。"));
-  if(card.short_rest_recovery) {
-    const song=card.short_rest_recovery.song_die;
-    if(song) {
-      facts(combatBox,[["休憩曲","下一粒生命骰额外恢复 1d"+song]]);
-      combatBox.append(ruleAction("休憩曲","phb:r54-88"));
-    }
-    for(const [die,pool] of Object.entries(card.hit_pool||{})) {
-      if(pool.remaining>0)combatBox.append(chatAction("使用一粒 d"+die+" 生命骰",(selectedActor==="hero"?"我":"同伴")+"用一粒 d"+die+" 生命骰"));
-    }
-  }
-  if(card.jack_of_all_trades) {
-    facts(combatBox,[["万事通","未计入熟练加值的属性检定 +"+card.jack_of_all_trades.bonus]]);
-    combatBox.append(ruleAction("万事通",card.jack_of_all_trades.source));
-  }
-  dash.append(combatBox);
-
-  const hasSlots = (card.slot_max?.some(n=>n>0) || card.slots?.some(n=>n>0) || card.pact);
-  const hasResources = Object.keys(card.resources||{}).length > 0;
-  if (hasSlots || hasResources) {
-    const resBox = element("div","dash-panel");
-    resBox.append(element("h4","dash-title","法术位与职业资源"));
-    renderSlotOrbStrip(card, resBox);
-    if (hasResources) {
-      facts(resBox, Object.entries(card.resources).map(([name,r])=>[name,r.unlimited||name==="荒野形态"&&card.class_levels?.["德鲁伊"]>=20?"不限次数":r.remaining+" / "+r.max]));
-      if(card.ki_view) {
-        facts(resBox,[["气豁免 DC",String(card.ki_view.dc)],["气的恢复",card.ki_view.recovery]]);
-        resBox.append(ruleAction("气",card.ki_view.source));
-      }
-    }
-    dash.append(resBox);
-  }
-  root.append(dash);
-
-  // 3. Conditional active combat/companion/effect sections (only rendered when present)
-  if(card.form) {
-    const f=card.form, box=section(root,"当前形态");
-    if(f.kind==="荒野形态"&&Object.keys(f.gear||{}).length)facts(box,[["装备选择",Object.entries(f.gear).map(([i,m])=>i+"（"+({drop:"掉落",meld:"融入",wear:"着装"}[m])+"）").join("、")]]);
-    facts(box,[["当前形态",f.name+" · CR "+f.cr],["原本身份",[f.normal_race,f.normal_class].filter(Boolean).join(" · ")],["恢复原形时的生命",f.normal_hp+" / "+f.normal_max_hp],["自然攻击",f.attacks.join("、")],["移动方式",f.movement],["感官",f.senses]]);
-    box.append(element("p","small",f.kind==="荒野形态"?"荒野形态保留智力、感知、魅力和已有专注。装备按变身时的选择处理。":"阵营与个性保留。装备融入形体，无法说话、施法或执行需要手的动作。"));
-  }
-  if(card.observed_beasts?.length) badges(root,"亲眼见过的野兽",card.observed_beasts);
-  if(card.effective_conditions?.length || card.exhaustion) {
-    const states=section(root,"当前异常状态");
-    for(const v of card.effective_conditions||[])states.append(chatAction(v.name+" · PHB "+v.page,"查规则："+v.name+"状态如何影响行动？"));
-    if(card.exhaustion) {
-      states.append(chatAction("力竭 "+card.exhaustion+" 级 · PHB 291","查规则：力竭怎样恢复？"));
-      states.append(element("p","small",(card.exhaustion_effects||[]).join("，")+"。"));
-      if(card.unexhausted_max_hp!=null)
-        facts(states,[["当前生命上限",card.max_hp],["解除力竭减半后的上限",card.unexhausted_max_hp]]);
-    }
-  }
-  const others=card.other_conditions??card.conditions??[];
-  badges(root,"其他状态",others);
-  const diceEffects=card.spell_dice?.benefits||[];
-  if(card.active_effects?.length) {
-    const group=section(root,"持续生效中的效果");
-    for(const info of diceEffects) {
-      const effect=card.active_effects.find(e=>e.name===info.spell);
-      const row=element("div","effect-record");
-      const seconds=Math.max(0,Math.round((info.until-rulesMinutes)*60));
-      row.append(element("strong","",info.spell),element("small","",info.caster+"施放 · "+(info.applied?"生效":"与同名法术重合")+" · 剩余 "+seconds+" 秒"));
-      if(effect?.summary)row.append(element("p","small",effect.summary));
-      if(info.applied && ["提升抗性","神导术"].includes(info.spell)) {
-        const kind=info.spell==="神导术"?"属性检定":"豁免";
-        row.append(chatAction(info.reserved?"取消预留":"下次"+kind+"使用","让"+querySubject(card)+"下次"+kind+(info.reserved?"不用":"使用")+info.spell+"。","ref-action"));
-      }
-      row.append(iconRefButton(info.spell+"原文",{id:info.source,query:info.spell}));group.append(row);
-    }
-    for(const effect of card.active_effects) {
-      if(diceEffects.some(e=>e.spell===effect.name))continue;
-      const row=element("div","effect-record");
-      const seconds=Math.max(0,Math.round((effect.until-rulesMinutes)*60));
-      const duration=effect.suspended ? "石化中暂停" : effect.turn_limit ? effect.turn_limit : effect.next_turn_start ? "至本人下回合开始" : effect.end_turns ? "至本人下回合结束" : seconds<60 ? "剩余 "+seconds+" 秒" : "剩余 "+Math.ceil(seconds/60)+" 分钟";
-      row.append(element("strong","",effect.name),element("small","",[duration,effect.repeat_save?"回合末再掷豁免":""].filter(Boolean).join(" · ")));
-      if(effect.summary)row.append(element("p","small",effect.summary));
-      if(effect.rule_source)row.append(iconRefButton(effect.name+"原文",{id:effect.rule_source,query:effect.name}));
-      group.append(row);
-    }
-  }
-  badges(root,"伤害抗性",card.resistances||[]);
-  if(card.familiar) {
-    const pet=card.familiar, box=section(root,"魔宠"), person=selectedActor==="hero"?"我":"让同伴";
-    facts(box,[["形态",pet.form+" · "+pet.creature_type],["所在",{present:"现身",pocket:"小位面",vanished:"形体已消失"}[pet.presence]],
-      ["生命",pet.hp+" / "+pet.max_hp],["护甲等级",pet.ac],["移动",pet.movement],["感官",pet.senses],["下回合指令",pet.pending_orders?.join("、")],
-      ["心灵交流",pet.within_100?"一百尺内可用":pet.within_link?"缚主之音 · 同一位面":"目前不可用"],["视听",pet.linked_senses?"正借用魔宠的感官":null],
-      ["当前协助",pet.active_help]]);
-    box.append(ruleAction("获得魔宠",pet.source));
-    if(pet.chain) {
-      const pact=ruleAction("链之魔契","phb:r107-1496");pact.textContent="链之魔契条文";box.append(pact);
-      facts(box,[["代为攻击",pet.attacks?.join("、")]]);
-    }
-    if(pet.voice) {
-      const link=ruleAction("缚主之音","phb:r111-1500");link.textContent="缚主之音条文";box.append(link);
-    }
-    if(pet.within_link)box.append(chatAction("借用感官",person+"借用魔宠的感官。"));
-    if(pet.presence==="present")box.append(chatAction("暂时解散",person+"暂时解散魔宠。"));
-    if(pet.presence==="pocket")box.append(chatAction("召回魔宠",person+"召回魔宠。"));
-  }
-  if(card.thoughts) {
-    const box=section(root,"侦测思想");
-    facts(box,[["剩余时间",card.thoughts.remaining+" 秒"],["感应到的心念",card.thoughts.handles.join("、")]]);
-    const prefix=selectedActor==="hero"?"我":"让同伴";
-    box.append(chatAction("搜索附近心念",prefix+"搜索三十尺内的思想。"),ruleAction("侦测思想",card.thoughts.source));
-    if(card.thoughts.focused)box.append(chatAction("深入当前目标（对方会察觉）",prefix+"尝试深入当前目标的思想。"));
-    for(const handle of card.thoughts.handles)box.append(chatAction("读取"+handle,prefix+"读取"+handle+"的表层念头。"));
-  }
-  if(card.beast_companion) {
-    const beast=card.beast_companion, box=section(root,"野兽伴侣");
-    facts(box,[["名字",beast.name],["种类",beast.species+" · CR "+beast.cr],["体型",beast.size],
-      ["生命",beast.hp+" / "+beast.max_hp],["护甲等级",beast.ac],["移动",beast.movement],
-      ["可用生命骰",beast.hit_dice+" / "+beast.hit_dice_max+" d"+beast.hit_die],
-      ["状态",[({alive:"存活",dead:"死亡",stable:"稳定",dying:"濒死"})[beast.status]||beast.status,...(beast.conditions||[])].join(" · ")],
-      ["临时生命",beast.temp_hp||null],["感官",beast.senses],["技能",Object.entries(beast.skill_bonus).map(([name,bonus])=>name+" "+(bonus>=0?"+":"")+bonus).join("、")],
-      ["攻击",beast.attacks.map(a=>a.name+" "+(a.attack_bonus>=0?"+":"")+a.attack_bonus+" 命中，"+a.damage+" 伤害").join("；")]]);
-    box.append(ruleAction("游侠伴侣","phb:r93-1280"));
-  }
-  if(card.dragon_wings){
-    const wings=card.dragon_wings, box=section(root,"龙翼");
-    facts(box,[["状态",wings.extended?"已展开":"已收起"],["飞行速度",wings.extended?wings.speed+" 尺":null]]);
-    const action=wings.extended?"收起龙翼":"展开龙翼";
-    box.append(chatAction(action,actorText()+action+"。"),ruleAction("龙翼",wings.source));
-  }
-  if(card.affinity_resistance){
-    const affinity=card.affinity_resistance, box=section(root,"元素亲和");
-    facts(box,[["限时抗性",affinity.element],["剩余时间",durationText(affinity.remaining_minutes)]]);
-    box.append(ruleAction("元素亲和",affinity.source));
-  }
-  if(card.dragon_breath){
-    const breath=card.dragon_breath, box=section(root,"吐息武器");
-    facts(box,[["先祖",breath.ancestry],["范围",breath.area],["伤害",breath.dice+" "+breath.element],
-      ["豁免",breath.save_name+" DC "+breath.dc+"，成功减半"],["使用",(breath.ref.startsWith("ftd:")?"替换一次攻击 · 长休恢复":"一个动作 · 短休或长休恢复")+" · 剩余 "+breath.remaining+" 次"]]);
-    box.append(ruleAction("龙裔特质",breath.ref));
-  }
-  if(card.dancing_lights) {
-    const lights=card.dancing_lights, box=section(root,"舞光术光源");
-    facts(box,[["形态",lights.shape],["所在地点",lights.place],["光源位置",lights.points.map(p=>(Array.isArray(p)?"（"+p.join("，")+"）":p)+"尺").join("、")],
-      ["光照","每处半径10尺微光"],["专注剩余",Math.max(0,Math.round((lights.until-rulesMinutes)*60))+"秒"]]);
-    if(!lights.at_scene)box.append(element("p","small","光源仍在原处，与当前场景的距离待确认。"));
-    box.append(ruleAction("舞光术",lights.source));
-  }
-  if(card.knowledge_domain){
-    const knowledge=card.knowledge_domain,box=section(root,"知识祝福");
-    facts(box,[["双倍熟练",knowledge.skills.join("、")],["所学语言",knowledge.languages.join("、")||"可选择两门"]]);
-    box.append(ruleAction("知识祝福",knowledge.source));
-    if(card.blessing_language_choices?.length>=2) {
-      const selectLang=label=>{
-        const select=element("select","wide-field");select.setAttribute("aria-label",label);
-        const empty=element("option","",label);empty.value="";select.append(empty);
-        for(const lang of card.blessing_language_choices)select.append(element("option","",lang));
-        return select;
-      };
-      const first=selectLang("知识祝福第一门语言"),second=selectLang("知识祝福第二门语言");
-      const send=actionButton("把两门语言带入聊天",()=>toChat("为"+actorText()+"「"+card.name+"」选择知识祝福语言："+first.value+"、"+second.value+"。"),"action-btn");
-      const update=()=>{send.disabled=!first.value||!second.value||first.value===second.value||busy||!!readPending();};
-      first.onchange=second.onchange=update;update();
-      box.append(first,second,send);
-    }
-    if(knowledge.temporary){
-      const current=knowledge.temporary, temporary=section(root,"岁月知识");
-      facts(temporary,[["临时熟练",current.subject],["到期时间","游戏第 "+current.until+" 分钟"]]);
-      temporary.append(ruleAction("岁月知识",current.source));
-    }
+  const navRight = element("div", "fs-nav-right");
+  const entries = cardEntries();
+  if (entries.length > 1) {
+    const actorWrap = element("div", "fs-actor-pills");
+    entries.forEach(({ key, label, card: c }) => {
+      const b = element("button", "fs-mode-btn", c?.name || label);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(selectedActor === key));
+      b.onclick = () => { selectedActor = key; renderSheet(); };
+      actorWrap.append(b);
+    });
+    navRight.append(actorWrap);
   }
 
-  // 4. Scannable Proficiencies & Expertise Chips
-  const trained=section(root,"熟练与专精");
-  const skillChips = element("div","tags prof-tags");
-  for (const s of (card.saves || [])) skillChips.append(element("span","worn","豁免 · " + (attrNames[s] || s)));
-  const expSet = new Set(card.expertise || []);
-  for (const sk of (card.skills || [])) {
-    const mod = card.base_skill_modifiers?.[sk];
-    const txt = sk + (mod != null ? " " + signed(mod) : "") + (expSet.has(sk) ? " ★" : "");
-    skillChips.append(element("span", expSet.has(sk) ? "spell-note" : "tag", txt));
+  const modeTabs = element("div", "fs-mode-tabs");
+  const pages = [["summary", "角色卡"], ["gear", "行囊与装备"], ["spell", "法术书"], ["growth", "成长与升级"]];
+  if (card.downtime_projects?.length) pages.push(["downtime", "休整项目"]);
+  for (const [id, label] of pages) {
+    const btn = element("button", "fs-mode-btn" + (id === "growth" && canLevelUp ? " has-alert" : ""), label);
+    btn.type = "button";
+    btn.setAttribute("aria-pressed", String(characterTab === id));
+    btn.onclick = () => { characterTab = id; renderSheet(); };
+    modeTabs.append(btn);
   }
-  if (skillChips.childElementCount) trained.append(skillChips);
-  const toolTraining=card.tool_training_bonuses
-    ? Object.entries(card.tool_training_bonuses).map(([name,bonus])=>name+" "+signed(bonus))
-    : (card.tools||[]);
-  facts(trained,[["护甲熟练",(card.armor_training||[]).join("、")],["语言",(card.languages||[]).join("、")],["工具熟练",toolTraining.join("、")]]);
-  if(card.base_save_modifiers){
-    const det=element("details","racial-trait");
-    det.append(element("summary","","展开全部 6 项基础豁免加值"));
-    facts(det,Object.entries(card.base_save_modifiers).map(([key,value])=>[attrNames[key],signed(value)]));
-    trained.append(det);
-  }
-  if(card.base_skill_modifiers){
-    const det=element("details","racial-trait");
-    det.append(element("summary","","展开全部 18 项技能基础检定加值"));
-    facts(det,Object.entries(card.base_skill_modifiers).map(([name,value])=>[name,signed(value)]));
-    trained.append(det);
-  }
+  navRight.append(modeTabs);
+  masthead.append(ident, navRight);
+  shell.append(masthead);
 
-  // 5. Secondary Flavor & Archive Drawer (Height/Weight, Roleplay, Creation Origin — folded cleanly!)
-  const archive = element("details","archive-drawer");
-  archive.append(element("summary","","人物档案、体貌与建卡记录"));
-  const archiveBody = element("div","archive-body");
-  const physical=card.physical_profile;
-  if(physical){
-    const appRow = element("div","archive-block");
-    appRow.append(element("strong","","身高与体重"), element("p","small",physical.description));
-    const appBtns = element("div","tags");
-    appBtns.append(ruleAction("身高体重表","phb:r121-1534"));
-    if(physical.editable)appBtns.append(chatAction("按手册掷骰","为"+actorText()+"按手册掷身高和体重。","ref-action"),
-      actionButton("手动登记",()=>toChat("为"+actorText()+"登记身高＿厘米，体重＿公斤。"),"ref-action"));
-    appRow.append(appBtns);
-    archiveBody.append(appRow);
-  }
-  const profile=card.roleplay||{}, plan=card.inspiration_plan||{};
-  const rollType={attack:"攻击检定",check:"属性检定",save:"豁免检定"}[plan.roll];
-  const planned=rollType && [plan.ability==="death"?"死亡":attrNames[plan.ability],rollType].filter(Boolean).join(" · ");
-  const rpRows = [["个性特点",Array.isArray(profile.traits)?profile.traits.join("；"):null],["理想",profile.ideal],
-    ["牵绊",profile.bond],["缺点",profile.flaw],["激励",card.inspiration?"已持有":"未持有"],
-    ["获得缘由",card.inspiration_reason],["预留",card.inspiration?planned:null]];
-  if (rpRows.some(([,v])=>v!=null && v!=="")) {
-    const rpBlock = element("div","archive-block");
-    rpBlock.append(element("strong","","扮演与激励"));
-    facts(rpBlock, rpRows);
-    archiveBody.append(rpBlock);
-  }
-  if(card.ability_generation) {
-    const origin=card.ability_generation;
-    const abBlock = element("div","archive-block");
-    const method={array:"标准数组",point_buy:"27 点购点",rolled:"掷骰"}[origin.method] || origin.method;
-    abBlock.append(element("strong","","建卡属性来源 · " + method));
-    const parts = Object.entries(attrNames).map(([key,label])=>label+" "+origin.base[key]+(origin.racial[key]?signed(origin.racial[key]):"")).join(" · ");
-    abBlock.append(element("p","small",parts));
-    if(origin.dice?.length)abBlock.append(element("p","small","原始骰组 "+origin.dice.map(row=>row.join("、")).join(" / ")));
-    if(origin.method==="point_buy")abBlock.append(element("p","small","已用 "+origin.spent+" / 27 点"));
-    abBlock.append(ruleAction("决定属性值","phb:r12-1647"));
-    archiveBody.append(abBlock);
-  }
-  if (archiveBody.childElementCount) { archive.append(archiveBody); root.append(archive); }
-}
-
-function classifyGearItem(it) {
-  if (it.category === "武器" || it.category === "防具" || it.is_shield) return "combat";
-  if (it.casting_gear || it.potion_source || it.attunement || it.wear_bonus || it.wear_source ||
-      /法术书|材料包|法器|法杖|魔杖|圣徽|药水|药剂|卷轴|戒指|护符|斗篷|魔导|符文|钥匙|地图|密信/.test(it.name || "")) return "arcane";
-  return "supply";
-}
-
-function drawGear(root,card) {
-  const gear=card.equipment_view || {};
-  const slots=gear.slots||{"主手":card.hands?.main,"副手":card.hands?.off||(card.shield?"盾牌":""),"身体":card.armor};
-
-  // 1. Visual Equipped Paper-Doll Slots (Main Hand / Off Hand / Body)
-  const sectionGear=section(root,"当前装备"), grid=element("div","equipped-grid armory-slots");
-  const slotIcons = {"主手":"⚔","副手":"⛨","身体":"❖"};
-  for(const [name,item] of Object.entries(slots)) {
-    const b=element("div","equipped-item" + (item ? " filled" : " empty-slot"));
-    const top = element("div","slot-card-top");
-    top.append(element("small","", (slotIcons[name] || "◈") + " " + name));
-    const weapon=gear.items?.find(row=>row.name===item && row.weapon_base);
-    if (weapon) top.append(iconRefButton("查看基础武器原文",{id:"phb:r149-0",tableRow:weapon.weapon_base}));
-    b.append(top, element("strong","",item || (name === "身体" ? "未着甲" : "空手")));
-    if(weapon) {
-      const sub = [weapon.detail, (weapon.weapon_traits || "").replace(/\s+/g, " · ")].filter(Boolean).join(" · ");
-      if (sub) b.append(element("small","slot-sub",sub));
-      if(weapon.martial_arts_die) {
-        const ma = element("div","slot-extra");
-        ma.append(element("small","","武艺 "+weapon.martial_arts_die), iconRefButton("查看武艺原文",{id:"phb:r78-76"}));
-        b.append(ma);
-      }
-    }
-    grid.append(b);
-  }
-  sectionGear.append(grid);
-
-  // 2. Compact 3-Column Armory Summary Strip: AC Breakdown | Gold Purse | Carry Load
-  const summaryStrip = element("div","gear-dashboard");
-
-  // AC Card
-  const acCard = element("div","gear-stat-card");
-  const acHead = element("div","gear-stat-head");
-  acHead.append(element("small","","护甲等级"));
-  const acRefs = element("div","tags");
-  acRefs.append(iconRefButton("查看护甲等级规则",{id:"phb:r14-1381"}));
-  const contributions=card.ac_explanation||[];
-  if(card.armor||card.shield) acRefs.append(iconRefButton("查看护甲与盾牌数值表",{id:"phb:r145-624",tableRow:card.armor?(contributions[0]?.name||card.armor):"盾牌"}));
-  acHead.append(acRefs);
-  acCard.append(acHead, element("strong","gear-big-val","AC " + card.ac));
-  if(contributions.length) acCard.append(element("p","small",contributions.map((p,i)=>(i===0 ? p.value : signed(p.value))+" "+p.name).join(" ")));
-  if(gear.speed!=null) acCard.append(element("p","small","移速 "+gear.speed+" 尺"));
-  if(gear.dressing) {
-    const d=gear.dressing;
-    acCard.append(element("p","small",(d.don?"正在穿上":"正在脱下")+d.name+" · "+d.rounds+"/"+d.required+" 轮"));
-    const dBtns = element("div","tags");
-    dBtns.append(chatAction("继续","让"+querySubject(card)+"继续"+(d.don?"穿上":"脱下")+d.name+"。","ref-action"),
-      chatAction("停止","让"+querySubject(card)+"停止穿脱甲。","ref-action"));
-    acCard.append(dBtns);
-  }
-  summaryStrip.append(acCard);
-
-  // Purse / Coinage Card
-  const purseCard = element("div","gear-stat-card purse");
-  const purseHead = element("div","gear-stat-head");
-  purseHead.append(element("small","","随身钱袋"));
-  purseCard.append(purseHead, element("strong","gear-big-val gold", (gear.wallet_cp/100).toLocaleString("zh-CN",{maximumFractionDigits:2}) + " 金币"));
-  const coins=(gear.items||[]).filter(item=>item.category==="钱币");
-  if(coins.length) {
-    const cWrap = element("div","tags");
-    for (const c of coins) cWrap.append(element("span","coin-pill",c.name + " ×" + c.quantity));
-    purseCard.append(cWrap);
-  }
-  if(gear.history?.length) {
-    const history=element("details","compact-details");
-    history.append(element("summary","","最近收支（"+gear.history.length+"）"));
-    for(const entry of gear.history) {
-      const cash=entry.cash_change_cp;
-      const payment=Number.isFinite(cash)?(cash<0?"付 ":"收 ")+Math.abs(cash)+" 铜":"";
-      const coinsChanged=Object.entries(entry.coin_changes||{}).map(([coin,count])=>coin+" "+signed(count)).join("、");
-      const row=element("div","history-row");
-      row.append(element("strong","",entry.item+" "+(entry.quantity>0?"+":"")+entry.quantity),
-        element("small","",[entry.merchant,payment,coinsChanged].filter(Boolean).join(" · ")));
-      history.append(row);
-    }
-    purseCard.append(history);
-  }
-  summaryStrip.append(purseCard);
-
-  // Carry Weight Card (if available)
-  if(card.carrying) {
-    const load=card.carrying;
-    const pounds=v=>Number(v.toFixed(2))+" 磅";
-    const loadCard = element("div","gear-stat-card");
-    const loadHead = element("div","gear-stat-head");
-    loadHead.append(element("small","","随身负重"), iconRefButton("抬举与载重规则",{id:"phb:r176-105"}));
-    loadCard.append(loadHead, element("strong","gear-big-val",(load.exact?"":"≥ ")+pounds(load.known_lb)));
-    if (load.capacity_lb) {
-      const pct = Math.min(100, Math.round(100 * load.known_lb / load.capacity_lb));
-      const bar = element("div","hp-track load-track"), fill = element("span", pct > 85 ? "low" : pct > 60 ? "warn" : "ok");
-      fill.style.width = pct + "%";
-      bar.append(fill);
-      loadCard.append(bar, element("p","small","上限 "+pounds(load.capacity_lb) + (load.unknown.length ? " · 另 "+load.unknown.length+" 项未计重" : "")));
-    }
-    const wList=element("details","compact-details");
-    wList.append(element("summary","","逐项重量"));
-    if(load.unknown.length) wList.append(element("p","small","未计重："+load.unknown.join("、")));
-    facts(wList,load.rows.map(row=>[row.name+" ×"+row.quantity,row.lb==null?"待定":pounds(row.lb)]));
-    loadCard.append(wList);
-    summaryStrip.append(loadCard);
-  }
-  root.append(summaryStrip);
-
-  // Special conditional gear blocks (damaged items, weapon bonds, magic attunement)
-  if(card.item_condition_rows?.length){
-    const conditions=section(root,"物品状况");
-    for(const item of card.item_condition_rows){
-      const detail=element("details","racial-trait"),title=element("summary");
-      title.append(element("strong","",item.name+" · "+item.status));detail.append(title);
-      facts(detail,[["损坏记录",item.defect],["保管人",item.holder],["现场依据",item.source]]);
-      if(item.rule_source)detail.append(ruleAction("修复术",item.rule_source));
-      conditions.append(detail);
-    }
-  }
-  if(card.weapon_bonds?.length) {
-    const bonds=section(root,"联结武器");
-    for(const item of card.weapon_bonds) {
-      const row=element("details","racial-trait");row.append(element("summary","",item.item));
-      facts(row,[["实物编号",item.id]]);row.append(ruleAction("武器联结原文",item.source));bonds.append(row);
-    }
-  }
-  const attuned=card.attuned||[], worn=card.worn_magic||{}, charges=card.item_charges||{};
-  if(attuned.length||Object.keys(worn).length||Object.keys(charges).length) {
-    const magic=section(root,"魔法物品与同调");
-    facts(magic,[["同调 "+attuned.length+" / 3",attuned.join("、")||"无"],["穿戴",Object.keys(worn).join("、")||"无"]]);
-    for(const [name,res] of Object.entries(charges)) {
-      const row=element("div","feature-row");row.append(element("span","",name),element("strong","","充能 "+res.remaining+" / "+res.max));
-      magic.append(row);
-    }
-  }
-
-  // 3. Smart Categorized Backpack (Weapons/Armor -> Arcane/Consumables -> Compact 2-Column Supplies)
-  const rawItems = (gear.items || Object.entries(card.inventory||{}).filter(([,q])=>q>0).map(([name,quantity])=>({name,quantity,category:"随身物品",equipped:[]})))
-    .filter(it => it.category !== "钱币");
-  const packSection = section(root,"行囊物品");
-  if(!rawItems.length) { packSection.append(element("p","empty-note","行囊里暂时没有物品。")); return; }
-
-  const grouped = {combat:[], arcane:[], supply:[]};
-  for (const it of rawItems) grouped[classifyGearItem(it)].push(it);
-  if (gearFilter !== "all" && !grouped[gearFilter]?.length) gearFilter = "all";
-
-  // Category Filter Bar + Search
-  const controls = element("div","pack-toolbar");
-  const filterWrap = element("div","pack-filters");
-  const filterDefs = [
-    ["all","全部",rawItems.length],
-    ["combat","武器防具",grouped.combat.length],
-    ["arcane","施法与关键",grouped.arcane.length],
-    ["supply","冒险杂物",grouped.supply.length],
-  ];
-  for (const [id, lbl, count] of filterDefs) {
-    if (id !== "all" && !count) continue;
-    filterWrap.append(toggleButton(lbl + " " + count, gearFilter === id, () => { gearFilter = id; renderSheet(); }));
-  }
-  controls.append(filterWrap);
-  if (rawItems.length > 6) {
-    const search = element("input","pack-search");
-    search.type = "search"; search.placeholder = "筛选物品名称…"; search.value = gearSearch;
-    search.setAttribute("aria-label","筛选行囊物品");
-    search.oninput = () => { gearSearch = search.value; renderPackBody(); };
-    controls.append(search);
-  }
-  packSection.append(controls);
-
-  const packBody = element("div","pack-body");
-  packSection.append(packBody);
-
-  const buildItemRefs = (it) => {
-    const btns = [];
-    if(it.weapon_source) btns.push(iconRefButton("基础武器表",{id:it.weapon_source,quote:it.weapon_quote}));
-    if(it.wear_source) btns.push(iconRefButton("饰品原文",{id:it.wear_source}));
-    if(it.item_source) btns.push(iconRefButton("物品原文",{id:it.item_source}));
-    if(it.supply_source) btns.push(iconRefButton("价格与重量原表",{id:it.supply_source,quote:it.supply_quote}));
-    if(it.potion_source) btns.push(iconRefButton("药水恢复量表",{id:it.potion_source}));
-    if(it.shillelagh_source) btns.push(iconRefButton("橡棍术原文",{id:it.shillelagh_source}));
-    if(it.armor_rules) {
-      btns.push(iconRefButton("护甲表",{id:it.armor_source||"phb:p145",quote:it.armor_quote}));
-      btns.push(iconRefButton("穿脱用时与熟练",{id:"phb:p146"}));
-    }
-    return btns;
+  const helpers = {
+    element, signed, attrNames, memberStatus,
+    initiativeText: (c) => typeof initiativeText === "function" ? initiativeText(c) : (c.abilities?.dex == null ? "—" : signed(Math.floor((c.abilities.dex - 10) / 2))),
+    durationText, querySubject, actorText, selectedActor, cardEntries,
+    section, facts, badges, chatAction, ruleAction, actionButton, iconRefButton,
+    openReference, openSpellCatalog, spellSourceActions, renderSlotOrbStrip,
+    toChat, readPending, busy, renderSheet,
+    switchTab: (tab) => { characterTab = tab; renderSheet(); },
+    getRulesMinutes: () => game.rules_minutes ?? game.minutes
   };
 
-  const buildItemMeta = (it) => {
-    const bits = [];
-    if (it.detail) bits.push(it.detail);
-    if (it.properties) bits.push(it.properties);
-    if (it.attunement) bits.push(it.attunement);
-    if (it.wear_bonus) bits.push(it.wear_bonus);
-    if (it.container_status) {
-      const cd = [it.container_status];
-      if(it.visible_liquid) cd.push(it.visible_liquid);
-      if(it.visible_contents?.length) cd.push(it.visible_contents.map(v=>v.name+" ×"+v.quantity).join("、"));
-      else if(it.visible_contents && !it.visible_liquid) cd.push("空");
-      else if(it.visible_liquid==="") cd.push("已倒空");
-      bits.push(cd.join(" · "));
-    }
-    return bits.join(" · ");
-  };
+  if (characterTab === "gear") window.sheetViews.drawGear(shell, card, helpers);
+  else if (characterTab === "spell") window.sheetViews.drawSpells(shell, card, helpers);
+  else if (characterTab === "downtime") drawDowntime(shell, card);
+  else if (characterTab === "growth") drawGrowth(shell, card);
+  else window.sheetViews.drawSummary(shell, card, helpers);
 
-  const buildItemActions = (it) => {
-    const acts = [];
-    if (it.potion_source) {
-      acts.push(chatAction("饮用",(selectedActor==="companion"?"同伴":"我")+"喝下一瓶"+it.name+"。","gear-act primary"));
-    }
-    if(["武器","防具"].includes(it.category)||it.casting_gear) {
-      const subject="让"+querySubject(card);
-      if(!it.equipped?.length && (it.category==="武器"||it.casting_gear)) {
-        for(const slot of ["主手","副手"]) acts.push(chatAction(slot,subject+"将"+it.name+"换至"+slot+"。","gear-act"));
-      } else if((it.category==="武器"||it.casting_gear) && it.equipped?.length>1) {
-        for(const slot of it.equipped) acts.push(chatAction("卸"+slot,subject+"收起"+slot+"的"+it.name+"。","gear-act"));
-      } else if(it.is_shield && !it.equipped?.length && slots["副手"]) {
-        acts.push(chatAction("换至副手",subject+"将"+it.name+"换至副手。","gear-act"));
-      } else {
-        const phrase=it.equipped?.length ? "卸下"+it.name : "装备"+it.name;
-        acts.push(chatAction(it.equipped?.length?"卸下":"装备",subject+phrase+"。","gear-act" + (it.equipped?.length ? "" : " primary")));
-      }
-    }
-    return acts;
-  };
-
-  function renderPackBody() {
-    packBody.replaceChildren();
-    const q = gearSearch.trim().toLowerCase();
-    const match = (it) => !q || (it.name||"").toLowerCase().includes(q) || (it.detail||"").toLowerCase().includes(q);
-    const groupsToShow = gearFilter === "all" ? ["combat","arcane","supply"] : [gearFilter];
-    const groupTitles = {combat:"武器与防具", arcane:"施法器与关键物品", supply:"冒险杂物与补给"};
-    let shown = 0;
-
-    for (const key of groupsToShow) {
-      const rows = grouped[key].filter(match);
-      if (!rows.length) continue;
-      shown += rows.length;
-      if (gearFilter === "all") packBody.append(element("h5","pack-group-head",groupTitles[key] + "（" + rows.length + "）"));
-
-      if (key === "supply") {
-        // Ultra-clean 2-column compact pocket grid for mundane supplies!
-        const gridEl = element("div","supply-grid");
-        for (const it of rows) {
-          const tile = element("div","supply-tile");
-          const left = element("div","supply-info");
-          left.append(element("strong","",it.name));
-          const meta = buildItemMeta(it);
-          if (meta) left.append(element("small","",meta));
-          const right = element("div","supply-right");
-          right.append(element("span","qty-pill","×" + it.quantity));
-          for (const btn of buildItemRefs(it).slice(0, 1)) right.append(btn);
-          tile.append(left, right);
-          gridEl.append(tile);
-        }
-        packBody.append(gridEl);
-      } else {
-        // Prominent RPG gear cards for Weapons/Armor & Arcane/Consumables
-        const listEl = element("div","gear-card-list");
-        for (const it of rows) {
-          const cardEl = element("div","gear-card " + key + (it.equipped?.length ? " is-equipped" : ""));
-          const info = element("div","gear-card-info");
-          const nameRow = element("div","gear-name-row");
-          nameRow.append(element("strong","",it.name));
-          if (it.equipped?.length) nameRow.append(element("span","worn","已装备 · " + it.equipped.join("/")));
-          if (it.quantity > 1) nameRow.append(element("span","qty-pill","×" + it.quantity));
-          info.append(nameRow);
-          const meta = buildItemMeta(it);
-          if (meta) info.append(element("small","gear-meta",meta));
-          const right = element("div","gear-card-actions");
-          for (const act of buildItemActions(it)) right.append(act);
-          for (const refBtn of buildItemRefs(it)) right.append(refBtn);
-          cardEl.append(info, right);
-          listEl.append(cardEl);
-        }
-        packBody.append(listEl);
-      }
-    }
-    if (!shown) packBody.append(element("p","empty-note","没有匹配「" + gearSearch + "」的物品。"));
-  }
-  renderPackBody();
-}
-function drawSpells(root,card) {
-  if(card.blade_barrier) {
-    const wall=card.blade_barrier, box=section(root,"正在维持剑刃护壁");
-    const point=p=>"（"+p.join("，")+"）尺";
-    const shape=wall.shape==="环形墙"
-      ? [["环心",point(wall.point)],["直径",wall.diameter+" 尺"]]
-      : [["起点",point(wall.point)],["终点",point(wall.end)]];
-    facts(box,[["地点",wall.place],["墙形",wall.shape],...shape,["高度",wall.height+" 尺"],
-      ["厚度",wall.thickness+" 尺"],["敏捷豁免 DC",wall.dc],["专注剩余",wall.remaining_seconds+" 秒"]]);
-    box.append(ruleAction("剑刃护壁原文",wall.source));
-  }
-  if(card.prayer_progress) {
-    const progress=card.prayer_progress, box=section(root,"正在施展治疗祷言");
-    facts(box,[["已投入动作",progress.actions+" / "+progress.required],["受术者",progress.targets.join("、")]]);
-    if(progress.can_continue)box.append(chatAction("继续祷告","我继续祷告。","ref-action"));
-    if(selectedActor==="hero")box.append(chatAction("停止施法","我主动结束专注，停止施展治疗祷言。","ref-action"));
-  }
-  if(card.knight_spell_origins) {
-    const box=section(root,"奥法骑士任意学派名额");
-    for(const [name,entry] of Object.entries(card.knight_spell_origins).filter(([,v])=>v.open)) {
-      facts(box,[[entry.slot_level?"战士 "+entry.slot_level+" 级名额":"旧角色已知跨学派法术",name]]);
-    }
-    box.append(ruleAction("奥法骑士施法原文","phb:r75-0"));
-  }
-  root.append(actionButton("浏览全部法术",()=>openSpellCatalog(),"ref-action"));
-  if(card.transcriptions?.length) {
-    const log=section(root,"最近抄录");
-    for(const entry of [...card.transcriptions].reverse()) {
-      const row=element("details","spell-row");
-      row.append(element("summary","",entry.spell+" · "+(entry.success?"已抄入"+entry.book:"抄录失败")));
-      facts(row,[["原本",entry.item],["用时",entry.minutes+" 分钟"],["开支",entry.fee+" 金币"]]);
-      const refs=element("div","tags");
-      if(entry.scroll) {
-        row.append(element("p","small","本次使用的卷轴已被摧毁。"));
-        refs.append(actionButton("卷轴检定原文",()=>openReference({id:"dmg:r148-980"}),"ref-action"));
-      }
-      refs.append(actionButton("抄录规则原文",()=>openReference({id:entry.book==="仪式书"?"phb:r169-0":"phb:r114-301"}),"ref-action"));
-      row.append(refs);log.append(row);
-    }
-  }
-  const cap=card.slot_max||card.slots||[];
-  if(cap.length && !card.pact?.standalone) {
-    const box=section(root,"法术位"), strip=element("div","slot-strip");
-    (card.slots||cap).forEach((n,i)=>{
-      const max=cap[i]||0;
-      const total=Math.max(max,n||0);
-      if(!total)return;
-      const cell=element("div","slot-cell");
-      const orbs=element("span","slot-orbs");
-      for(let idx=0;idx<total;idx++) orbs.append(element("i","slot-orb"+(idx<n?" lit":" empty")));
-      cell.append(element("small","",(i+1)+" 环"), orbs, element("b","",max?n+" / "+max:n+" 额外"));
-      strip.append(cell);
-    });box.append(strip);
-  }
-  const spells=card.spellbook || (card.spells||[]).map(name=>({name,origins:[card.class],readiness:(card.prepared||[]).includes(name)?"已准备":"已习得"}));
-  if(card.preparation_limits?.some(p=>p.limit)) {
-    const prep=section(root,"今日准备");
-    for(const p of card.preparation_limits.filter(p=>p.limit)) {
-      const fixed=p.automatic?" · 始终准备 "+p.automatic+" 项":"";
-      prep.append(element("p","feature-record",p.class+"自选 "+p.selected+" / "+p.limit+" 项"+fixed));
-      for(const [tag,label] of [["已准备","自选法术"],["始终准备","始终准备法术"]]) {
-        const names=spells.filter(sp=>sp.labels_by_origin?.[p.class]?.includes(tag)).map(sp=>sp.name);
-        if(names.length)prep.append(element("p","small",label+" · "+names.join("、")));
-      }
-      if(p.source) {
-        const level=p.class+" "+p.class_level+" 级"+(p.counted_levels!==p.class_level?"（折半向下取整，计 "+p.counted_levels+"）":"");
-        prep.append(element("p","small",level+"，"+p.ability+"调整值 "+signed(p.modifier)+"，可自选 "+p.limit+" 项，最高可准备 "+p.max_rank+" 环法术。"),
-                    ruleAction(p.class+"准备规则",p.source));
-      }
-      if(p.first)prep.append(element("p","small","刚获得本职业的施法能力，可在聊天中选择第一份准备清单。"));
-    }
-  }
-  if(card.pact) {
-    const p=card.pact; root.append(element("p","small","契约法术位 · "+p.rank+" 环 "+p.remaining+" / "+p.max+" · 短休恢复"+(p.pearl_slots?" · 珍珠恢复的 3 环契约位 "+p.pearl_slots:"")));
-  }
-  if(!spells.length) {root.append(element("p","empty-note","角色卡尚未记录法术。"));return;}
-  const ready=spells.filter(s=>s.available||s.ritual).length;
-  const list=section(root,"法术清单 · "+spells.length+" 项");
-  list.append(element("p","small","当前可选 "+ready+" 项，施法时还会核对目标、距离和行动。"));
-  const bookRows=spells.filter(sp=>sp.scopes_by_origin?.["法师"]?.includes("book"));
-  const unprepared=new Set(bookRows.filter(sp=>!sp.scopes_by_origin["法师"].includes("prepared")).map(sp=>sp.name));
-  if(bookRows.length){
-    const label=element("label","small");
-    const filter=element("input");
-    filter.type="checkbox";
-    label.append(filter,"只看法术书中未准备的法术（"+unprepared.size+"）");
-    list.append(label);
-    filter.onchange=()=>{
-      for(const row of list.querySelectorAll(".spell-row"))row.hidden=filter.checked&&!unprepared.has(row.dataset.spell);
-    };
-  }
-  spells.forEach(sp=>{
-    const line=element("details","spell-row");
-    line.dataset.spell=sp.name;
-    const sum=element("summary"), block=element("div");
-    const sources=sp.origins?.length>1 && sp.labels_by_origin
-      ? Object.entries(sp.labels_by_origin).map(([origin,tags])=>origin+"·"+tags.join("/"))
-      : [...(sp.origins||[]),...(sp.labels||[]).filter(t=>t!=="戏法")];
-    block.append(element("strong","",sp.name),element("small","",[sp.rank==null?"":sp.rank===0?"戏法":sp.rank+" 环",...sources].filter(Boolean).join(" · ")));
-    sum.append(block,element("span",sp.available?"worn":"spell-note",sp.readiness));line.append(sum);
-    for(const pool of sp.feature_uses||[]) {
-      const recharge={long:"长休后恢复",short:"短休或长休后恢复"}[pool.rest];
-      line.append(element("p","small",[pool.origin+"剩余 "+pool.remaining+"/"+pool.max+" 次",recharge].filter(Boolean).join(" · ")));
-    }
-    facts(line,[["施法时间",sp.time],["施法距离",sp.distance],["持续时间",sp.duration],["成分",sp.components],...(sp.casting||[]).map(c=>[[c.origin,c.spell_list && c.spell_list+"列表",c.ability].filter(Boolean).join(" · "),"攻击 "+signed(c.attack)+" / 豁免 DC "+c.dc]),["出处",sp.source]]);
-    const materials={...sp.usable_materials};
-    let recipient;
-    if(["法师护甲","树肤术","防护能量伤害","疗伤术","治愈真言"].includes(sp.name) && sp.available) {
-      const label=element("label","small","受术者");
-      recipient=element("select","wide-field");
-      recipient.append(new Option("在对话中指定",""),new Option("自己","自己"));
-      for(const member of cardEntries()) {
-        if(member.key!==selectedActor && member.card?.name)
-          recipient.append(new Option(member.card.name,member.label+"「"+member.card.name+"」"));
-      }
-      label.append(recipient);line.append(label);
-    }
-    let alterChoice;
-    if(sp.name==="变身术" && sp.available) {
-      const label=element("label","small","变身术选项");
-      alterChoice=element("select","wide-field");
-      for(const [title,value] of [["在对话中指定",""],["水生适应","水生适应"],
-          ["改变外貌","改变外貌，"],...["钝击","挥砍","穿刺"].map(type=>["天生武器（"+type+"）","天生武器，造成"+type+"伤害"])]) {
-        alterChoice.append(new Option(title,value));
-      }
-      label.append(alterChoice);line.append(label);
-    }
-    let wardType;
-    let energyType;
-    if(sp.name==="防护能量伤害" && sp.available) {
-      const label=element("label","small","抵抗的伤害类型");
-      energyType=element("select","wide-field");
-      energyType.append(new Option("在对话中指定",""));
-      for(const type of ["强酸","冷冻","火焰","闪电","雷鸣"])energyType.append(new Option(type,type));
-      label.append(energyType);line.append(label);
-    }
-    if(sp.name==="防护善恶"&&sp.available) {
-      const label=element("label","small","防护的生物类型");
-      wardType=element("select","wide-field");
-      wardType.append(new Option("待选择",""));
-      for(const type of ["异怪","天界生物","元素生物","精类生物","邪魔","不死生物"])wardType.append(new Option(type,type));
-      label.append(wardType);line.append(label);
-    }
-    for(const [origin,item] of Object.entries(materials)) {
-      const options=sp.material_choices?.[origin]||[item];
-      if(options.length===1){facts(line,[[origin+"可用材料",item]]);continue;}
-      const label=element("label","small",origin+"施法材料"), select=element("select","wide-field");
-      for(const name of options)select.append(new Option(name,name));
-      select.onchange=()=>{materials[origin]=select.value;};
-      label.append(select);line.append(label);
-    }
-    for(const [origin,reasons] of Object.entries(sp.ritual_blockers||{})) {
-      line.append(element("p","small",origin+"仪式施法："+reasons.join("；")+"。"));
-    }
-    if(sp.ritual_minutes!=null) {
-      facts(line,[["仪式施法时间",durationText(sp.ritual_minutes)],
-        ["所缺书籍",sp.missing_ritual_books?.join(" 或 ")],
-        ["开始仪式",card.concentration?"将结束对「"+card.concentration+"」的专注":null]]);
-    }
-    const actions=spellSourceActions(sp.name,sp.source_id,sp.grant_sources);
-    if(sp.available && sp.name==="护盾术")actions.append(chatAction("预设反应","如果"+querySubject(card)+"被攻击命中或成为魔法飞弹目标，则立即用反应施放护盾术。","ref-action"));
-    else if(sp.available) {
-      for(const origin of sp.methods) {
-        const multi=sp.origins.length>1;
-        const draft=()=>"让"+querySubject(card)+(multi?"使用"+origin+"来源":"")+"施放「"+sp.name+"」，"+
-          (materials[origin]?"使用材料「"+materials[origin]+"」，":"")+(wardType?.value?"防护"+wardType.value+"，":"")+
-          (energyType?.value?"抵抗"+energyType.value+"，":"")+
-          (alterChoice?.value?"选择"+alterChoice.value:"")+(recipient?.value?"目标是"+recipient.value+"。":"");
-        actions.append(chatAction(multi?"用"+origin+"施放":"施放",draft,"ref-action"));
-      }
-    }
-    for(const [origin,scopes] of Object.entries(sp.scopes_by_origin||{})) {
-      if(!scopes.includes("ritual"))continue;
-      actions.append(chatAction("用"+origin+"举行仪式",()=>"让"+querySubject(card)+"使用"+origin+"来源以仪式施放「"+sp.name+"」"+
-        (materials[origin]?"，使用材料「"+materials[origin]+"」":"")+"。","ref-action"));
-    }
-    if(sp.ritual_minutes!=null)actions.append(chatAction("询问仪式施法","查规则："+querySubject(card)+"以仪式施放「"+sp.name+"」需要多久，有哪些条件？","ref-action"));
-    line.append(actions);list.append(line);
-  });
+  root.append(shell);
 }
 function drawDowntime(root,card) {
   for(const project of card.downtime_projects) {
@@ -959,7 +220,6 @@ function drawGrowth(root,card) {
   facts(sectionBase,[["种族",card.race],["背景",card.background],["背景特性",card.background_feature],["职业等级",Object.entries(card.class_levels||{[card.class]:card.level}).map(([k,v])=>k+" "+v+" 级").join("、")],
     ["子职",Object.entries(card.subclasses||{}).map(([k,v])=>k+" · "+v).filter(Boolean).join("、")||card.subclass||"尚未选择"],["战斗风格",card.styles?.join("、")||card.style]]);
   if(card.next_level_xp && card.xp>=card.next_level_xp) sectionBase.append(chatAction("选择升级选项","请按《玩家手册》带"+querySubject(card)+"完成升级，列出本级可选能力。"));
-  sectionBase.append(actionButton("查看"+card.race+"的种族特质",()=>{characterTab="race";renderSheet();}));
   const group=section(root,"专长");
   if(!card.feats?.length)group.append(element("p","empty-note","角色卡上没有专长。"));
   else for(const name of new Set(card.feats)) {

@@ -572,7 +572,10 @@ function renderSheet() {
   body.replaceChildren();
   if (!game) { body.append(element("p","empty-note","正在等待战役存档。")); return; }
   if (activePanel === "party" || activePanel === "inventory") drawCharacterSheet(body);
-  else if (activePanel === "spells") drawSpellCatalog(body);
+  else if (activePanel === "spells") {
+    if (!spellReturn && game?.party?.hero?.name) { characterTab = "spell"; drawCharacterSheet(body); }
+    else drawSpellCatalog(body);
+  }
   else if (activePanel === "journal") drawJournal(body);
   else if (activePanel === "rolls") {
     (game.messages || []).filter((msg) => msg.rolls?.length).slice().reverse().forEach((msg) => {
@@ -794,7 +797,7 @@ $("#input").addEventListener("keydown", (event) => {
   }
 });
 $("#input").addEventListener("input", () => { storageSet("draft",$("#input").value); controls(); });
-document.querySelectorAll("[data-panel]").forEach(button => button.addEventListener("click", () => selectPanel(button.dataset.panel)));
+document.querySelectorAll("[data-panel]").forEach(button => button.addEventListener("click", () => { spellReturn = null; selectPanel(button.dataset.panel); }));
 $("#place-notes").addEventListener("click", () => { journalTab="亲历"; journalPlace=game.location; journalQuery=""; selectPanel("journal"); });
 $("#close-sheet").addEventListener("click", () => $("#sheet").close());
 $("#sheet").addEventListener("close", () => { if (!$("#sheet").open) selectPanel("chat"); });
