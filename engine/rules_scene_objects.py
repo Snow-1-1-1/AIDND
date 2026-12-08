@@ -1,4 +1,6 @@
-"""Battlefield scene objects, geometric cover, object interaction and destruction (PHB pp. 190, 196; DMG pp. 246-247)."""
+"""Battlefield scene objects, location persistence, footprints, geometric cover, interaction and destruction (PHB pp. 190, 196; DMG pp. 246-247)."""
+import copy
+import math
 import re
 
 from books.catalog import ABILITIES
@@ -6,7 +8,7 @@ from engine import checks
 from engine import scene_coordinates as geo
 
 
-KINDS = ("cover", "door", "light", "hazard", "container", "mechanism", "terrain", "prop")
+KINDS = ("cover", "door", "light", "hazard", "container", "mechanism", "terrain", "loot", "prop")
 COVER_ALIASES = {
     "none": "none", "无": "none",
     "half": "half", "半身": "half", "半掩护": "half",
@@ -24,10 +26,11 @@ MATERIAL_AC = {
     "秘银": 21, "精金": 23,
 }
 DESTROYED_STATES = {"损毁", "毁坏", "烧毁", "破碎", "断裂"}
+NAMED_COVER_RE = re.compile(r"^(灌木|树丛|大树|古树|树|岩石|巨石|石柱|木箱|矮墙|石墙|木门|门)后的")
 
 SCHEMA = (
     "战斗场景物体互动用 scene_object(mode:register/interact/attack)："
-    "register 补录现场已有物体(name,coords,id?,kind?:cover/door/light/hazard/container/mechanism/terrain/prop,"
+    "register 补录现场已有物体(name,coords,id?,size?:[长,宽],kind?:cover/door/light/hazard/container/mechanism/terrain/prop,"
     "cover?:none/half/three_quarters/total,state?,difficult?,ac?,hp?,hazard?:{dice,damage_type,dc,save,radius,active},note?)，不耗动作；"
     "interact(actor,object,intent,action?:free/action/bonus/haste,state?,cover?,difficult?,to?/dx/dy/dz,take_cover?,hazard?,targets?,note?) "
     "在5尺内互动（首件免费物件互动，再互动耗动作，盗贼快手用bonus），可借掩体、开关门、翻桌作掩体、推箱、踢翻火盆并结算targets豁免；"
@@ -46,6 +49,34 @@ def max_cover(first, second):
     a = COVER_ALIASES.get(first, "none") if isinstance(first, str) else "none"
     b = COVER_ALIASES.get(second, "none") if isinstance(second, str) else "none"
     return a if COVER_RANK[a] >= COVER_RANK[b] else b
+
+
+def default_size(name, kind="prop"):
+    text = str(name or "")
+    if kind == "loot":
+        return [3, 3]
+    if re.search(r"货车|马车|牛车|木桥|石桥|绳桥|桥", text):
+        return [10, 5]
+    if re.search(r"大树|古树|松树|橡树|树冠", text):
+        return [9, 9]
+    if re.search(r"荆棘|树丛|灌木|树", text):
+        return [6, 6]
+    if kind == "door" or re.search(r"门|闸", text):
+        return [5, 2]
+    if re.search(r"长桌|柜台|吧台|栅栏|矮墙|石墙", text):
+        return [10, 3]
+    return [5, 5]
+
+
+def _normalize_size(raw, name, kind):
+    if raw is None:
+        return None
+    checks.require(isinstance(raw, (list, tuple)) and len(raw) == 2, "size 须为 [长, 宽] 两项尺数")
+    out = []
+    for val in raw:
+        checks.require(isinstance(val, (int, float)) and not isinstance(val, bool) and 1 <= val <= 60, "物体尺寸须在 1 至 60 尺之间")
+        out.append(round(float(val), 1))
+    return out
 
 
 def _normalize_hazard(raw):
@@ -84,13 +115,17 @@ def normalize_landmark(raw, used_ids=None, *, allow_hidden=False):
     else:
         oid = _next_id(used)
     used.add(oid)
-    entry = {"id": oid, "name": raw["name"].strip()[:80], "coords": geo.to_xyz(raw.get("coords"))}
+    name = raw["name"].strip()[:80]
+    kind = raw.get("kind")
+    entry = {"id": oid, "name": name, "coords": geo.to_xyz(raw.get("coords"))}
     if raw.get("hidden"):
         entry["hidden"] = True
-    kind = raw.get("kind")
     if kind is not None:
         checks.require(kind in KINDS, f"kind 须为 {'/'.join(KINDS)} 之一")
         entry["kind"] = kind
+    size = _normalize_size(raw.get("size"), name, kind or "prop")
+    if size is not None:
+        entry["size"] = size
     cover = raw.get("cover")
     if cover is not None:
         entry["cover"] = canonical_cover(cover)
@@ -126,11 +161,13 @@ def _view_item(raw, index):
     oid = raw.get("id") or f"obj-{index + 1}"
     cover = COVER_ALIASES.get(raw.get("cover"), "none") if raw.get("cover") else "none"
     kind = raw.get("kind") if raw.get("kind") in KINDS else "prop"
+    size = raw.get("size") if (isinstance(raw.get("size"), (list, tuple)) and len(raw["size"]) == 2) else default_size(raw["name"], kind)
     return {
         "id": oid,
         "name": raw["name"],
         "coords": coords,
         "kind": kind,
+        "size": [round(float(size[0]), 1), round(float(size[1]), 1)],
         "cover": cover,
         "state": raw.get("state", ""),
         "difficult": bool(raw.get("difficult", False)),
@@ -140,7 +177,189 @@ def _view_item(raw, index):
         "hazard": raw.get("hazard"),
         "note": raw.get("note", ""),
         "hidden": bool(raw.get("hidden", False)),
+        "auto": bool(raw.get("auto", False)),
+        "ephemeral": bool(raw.get("ephemeral", False)),
     }
+
+
+def _auto_wagon(state, existing_names, existing_ids):
+    if "auto-wagon" in existing_ids or any("车" in n for n in existing_names):
+        return None
+    here = state.get("scene_location", "")
+    sites = state.get("adventure_sites") or {}
+    cons = sites.get("barthen-consignment") if isinstance(sites, dict) else None
+    road = state.get("road_journey") if isinstance(state.get("road_journey"), dict) else {}
+    has_wagon = False
+    if isinstance(cons, dict) and cons.get("custody") == "escorting" and cons.get("cargo") != "absent":
+        if cons.get("location") == here or (road.get("wagon") and any(t in here for t in ("货车", "牛车", "弯道", "大路", "商路", "小径", "营地"))):
+            has_wagon = True
+    elif road.get("wagon") and any(t in here for t in ("货车", "牛车", "弯道")):
+        has_wagon = True
+    if not has_wagon:
+        return None
+    pos = (state.get("combat") or {}).get("positions", {})
+    # Anchor parked wagon to the combat's starting origin so it never slides with hero during movement.
+    anchor = (state.get("combat") or {}).get("wagon_origin")
+    if anchor is None:
+        hx, hy, hz = (0.0, 0.0, 0.0) if "hero" in pos and not (state.get("combat") or {}).get("landmarks") else geo.to_xyz(pos.get("hero", 0))
+    else:
+        hx, hy, hz = geo.to_xyz(anchor)
+    vehicle = (cons or {}).get("vehicle", "两头牛拉的四轮货车")
+    cargo = (cons or {}).get("consignment", "补给物资")
+    return {
+        "id": "auto-wagon",
+        "name": "刚铎的货车",
+        "coords": [round(hx - 7.5, 1), round(hy, 1), round(hz, 1)],
+        "kind": "cover",
+        "size": [10, 5],
+        "cover": "three_quarters",
+        "state": "完好",
+        "ac": 15,
+        "hp": 27,
+        "max_hp": 27,
+        "note": f"{vehicle}，载有{cargo}",
+        "auto": True,
+    }
+
+
+def _auto_adventure_terrain(state, existing_names, existing_ids):
+    rows = []
+    combat = state.get("combat") or {}
+    if combat.get("lookout") and "auto-lookout-brush" not in existing_ids and not any(re.search(r"荆棘|灌木", n) for n in existing_names):
+        near = combat["lookout"].get("near", 15)
+        far = combat["lookout"].get("far", 25)
+        rows.append({
+            "id": "auto-lookout-brush",
+            "name": "荆棘灌木丛",
+            "coords": [round((near + far) / 2, 1), 0.0, 0.0],
+            "kind": "cover",
+            "size": [max(5, far - near), 10],
+            "cover": "half",
+            "difficult": True,
+            "state": "茂密",
+            "note": "洞口溪岸荆棘丛，提供掩护且为困难地形",
+            "auto": True,
+        })
+    here = state.get("scene_location", "")
+    if here == "克拉摩窝点 · 东侧小室" and "auto-kennel-pillar" not in existing_ids and not any("石笋" in n for n in existing_names):
+        rows.append({
+            "id": "auto-kennel-pillar",
+            "name": "石笋与铁杆",
+            "coords": [10.0, 5.0, 0.0],
+            "kind": "mechanism",
+            "size": [5, 5],
+            "cover": "half",
+            "state": "拴着铁链",
+            "ac": 17,
+            "hp": 25,
+            "max_hp": 25,
+            "note": "拴狼铁链锚固在石笋根部的铁杆上",
+            "auto": True,
+        })
+    return rows
+
+
+def _auto_ground_loot(state, existing_ids):
+    here = state.get("scene_location", "")
+    rows = []
+    for idx, item in enumerate(state.get("ground_items", [])):
+        if not isinstance(item, dict) or item.get("location") != here or item.get("quantity", 0) <= 0:
+            continue
+        if any(item.get(k) for k in ("hidden", "concealed", "covered")) or item.get("position") is None:
+            continue
+        oid = f"ground-{idx + 1}"
+        if oid in existing_ids:
+            continue
+        qty = item["quantity"]
+        rows.append({
+            "id": oid,
+            "name": str(item["item"])[:80],
+            "coords": geo.to_xyz(item["position"]),
+            "kind": "loot",
+            "size": [3, 3],
+            "cover": "none",
+            "state": f"地面散落 ×{qty}" if qty > 1 else "地面散落",
+            "note": "靠近 5 尺内可拾取",
+            "auto": True,
+            "ephemeral": True,
+        })
+    return rows
+
+
+def _auto_named_enemy_cover(state, explicit_landmarks):
+    """For legacy combats started with zero explicit landmarks, surface cover explicitly named in visible enemies' titles."""
+    if explicit_landmarks:
+        return []
+    combat = state.get("combat") or {}
+    positions = combat.get("positions", {})
+    if "hero" not in positions:
+        return []
+    from engine import rules_conditions
+    from engine import rules_hiding
+    rows = []
+    side = 1
+    for key in combat.get("order", []):
+        if key not in state.get("enemies", {}) or key not in positions:
+            continue
+        enemy = state["enemies"][key]
+        if enemy.get("status") in {"dead", "escaped"} or enemy.get("allied_mount"):
+            continue
+        ep = geo.to_xyz(positions[key])
+        dist = geo.distance(positions["hero"], ep)
+        if rules_hiding.hidden_from(state, key, "hero") or not rules_conditions.sees_unit(state, "hero", key, dist):
+            continue
+        match = NAMED_COVER_RE.match(str(enemy.get("name", "")))
+        if not match:
+            continue
+        noun = match.group(1)
+        is_tree = noun in {"大树", "古树", "树"}
+        y_off = (6.5 if is_tree else 5.5) * side
+        side *= -1
+        if noun in {"灌木", "树丛"}:
+            spec = {"name": "路边灌木丛", "cover": "half", "difficult": True, "size": [6, 6], "state": "茂密", "note": "灌木丛可作掩体或藏身"}
+        elif noun in {"大树", "古树", "树"}:
+            spec = {"name": "路边大树", "cover": "three_quarters", "size": [9, 9], "ac": 15, "hp": 30, "max_hp": 30, "state": "完好", "note": "粗壮树干提供四分之三掩护"}
+        elif noun in {"岩石", "巨石", "石柱", "矮墙", "石墙"}:
+            spec = {"name": f"现场{noun}", "cover": "three_quarters", "size": [6, 6], "ac": 17, "hp": 30, "max_hp": 30, "state": "完好"}
+        elif noun in {"木门", "门"}:
+            spec = {"name": f"现场{noun}", "kind": "door", "cover": "total", "size": [5, 2], "ac": 15, "hp": 18, "max_hp": 18, "state": "关闭"}
+        else:
+            spec = {"name": f"现场{noun}", "kind": "container", "cover": "half", "size": [5, 5], "ac": 15, "hp": 15, "max_hp": 15, "state": "完好"}
+        rows.append({
+            "id": f"auto-cover-{key}",
+            "kind": spec.pop("kind", "cover"),
+            "coords": [round(ep[0], 1), round(ep[1] + y_off, 1), round(ep[2], 1)],
+            **spec,
+            "auto": True,
+        })
+    return rows
+
+
+def auto_entities(state):
+    """Pure read-only discovery of confirmed physical entities (wagon, adventure terrain, ground loot, legacy named cover)."""
+    combat = state.get("combat") or {}
+    if not combat.get("active"):
+        return []
+    explicit = [m for m in combat.get("landmarks", []) if isinstance(m, dict) and m.get("name")]
+    existing_names = [m["name"] for m in explicit]
+    existing_ids = {m["id"] for m in explicit if m.get("id")}
+    rows = []
+    if wagon := _auto_wagon(state, existing_names, existing_ids):
+        rows.append(wagon)
+        existing_names.append(wagon["name"])
+        existing_ids.add(wagon["id"])
+    for item in _auto_adventure_terrain(state, existing_names, existing_ids):
+        rows.append(item)
+        existing_names.append(item["name"])
+        existing_ids.add(item["id"])
+    for item in _auto_ground_loot(state, existing_ids):
+        rows.append(item)
+        existing_ids.add(item["id"])
+    for item in _auto_named_enemy_cover(state, explicit):
+        if item["id"] not in existing_ids:
+            rows.append(item)
+            existing_ids.add(item["id"])
+    return rows
 
 
 def objects(state, *, include_hidden=False):
@@ -148,19 +367,92 @@ def objects(state, *, include_hidden=False):
     if not combat.get("active"):
         return []
     rows = []
+    seen_ids = set()
     for index, raw in enumerate(combat.get("landmarks", [])):
         if not isinstance(raw, dict) or not raw.get("name"):
             continue
         item = _view_item(raw, index)
+        seen_ids.add(item["id"])
+        if include_hidden or not item["hidden"]:
+            rows.append(item)
+    offset = len(rows)
+    for idx, raw in enumerate(auto_entities(state)):
+        if raw["id"] in seen_ids:
+            continue
+        item = _view_item(raw, offset + idx)
         if include_hidden or not item["hidden"]:
             rows.append(item)
     return rows
+
+
+def hydrate_combat(state):
+    """Merge persisted location objects and confirmed campaign entities into active combat.landmarks."""
+    combat = state.get("combat") or {}
+    if not combat.get("active"):
+        return
+    here = state.get("scene_location", "")
+    persisted = copy.deepcopy((state.get("scene_objects") or {}).get(here, []))
+    marks = combat.setdefault("landmarks", [])
+    seen_ids = {m.get("id") for m in marks if isinstance(m, dict) and m.get("id")}
+    seen_names = {m.get("name") for m in marks if isinstance(m, dict) and m.get("name")}
+    for item in persisted:
+        if not isinstance(item, dict) or not item.get("name"):
+            continue
+        if item.get("id") in seen_ids or item.get("name") in seen_names:
+            continue
+        marks.append(item)
+        if item.get("id"):
+            seen_ids.add(item["id"])
+        seen_names.add(item["name"])
+    for item in auto_entities(state):
+        if item.get("ephemeral"):
+            continue
+        if item["id"] in seen_ids or item["name"] in seen_names:
+            continue
+        clean = {k: v for k, v in item.items() if k not in {"auto", "ephemeral"}}
+        marks.append(clean)
+        seen_ids.add(clean["id"])
+        seen_names.add(clean["name"])
+    if not marks:
+        combat.pop("landmarks", None)
+
+
+def persist_combat(state):
+    """Save non-ephemeral battlefield objects back to state['scene_objects'][location] when combat ends."""
+    here = state.get("scene_location", "")
+    combat = state.get("combat") or {}
+    marks = [
+        copy.deepcopy({k: v for k, v in m.items() if k not in {"auto", "ephemeral"}})
+        for m in combat.get("landmarks", [])
+        if isinstance(m, dict) and m.get("name") and not m.get("ephemeral") and m.get("kind") != "loot"
+    ]
+    if here and marks:
+        state.setdefault("scene_objects", {})[here] = marks
 
 
 def _is_destroyed(obj):
     if obj.get("state") in DESTROYED_STATES:
         return True
     return obj.get("hp") is not None and obj["hp"] <= 0
+
+
+def _half_extents(obj):
+    size = obj.get("size")
+    if not (isinstance(size, (list, tuple)) and len(size) == 2):
+        size = default_size(obj.get("name", ""), obj.get("kind", "prop"))
+    return max(2.5, float(size[0]) / 2.0), max(2.5, float(size[1]) / 2.0)
+
+
+def _edge_distance(point, obj):
+    """Distance from point to the object's physical 2D footprint box (plus Z delta)."""
+    px, py, pz = geo.to_xyz(point)
+    ox, oy, oz = geo.to_xyz(obj["coords"])
+    hx, hy = _half_extents(obj)
+    # Subtract standard 2.5ft single-tile center allowance so 5x5 objects match exact center distance.
+    dx = max(0.0, abs(px - ox) - max(0.0, hx - 2.5))
+    dy = max(0.0, abs(py - oy) - max(0.0, hy - 2.5))
+    dz = pz - oz
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
 
 
 def _ensure_mutable_ids(combat):
@@ -182,6 +474,14 @@ def _find_mut(state, ref):
             continue
         if row.get("id") == target or row.get("name") == target:
             return row
+    # Materialize a confirmed auto-entity into combat.landmarks on first interaction/attack!
+    for item in auto_entities(state):
+        if item.get("ephemeral"):
+            continue
+        if item["id"] == target or item["name"] == target:
+            clean = {k: v for k, v in item.items() if k not in {"auto", "ephemeral"}}
+            marks.append(clean)
+            return clean
     checks.require(False, f"战场上找不到名为“{target}”的公开场景物体，请先登记或核对名称。")
 
 
@@ -197,13 +497,14 @@ def _segment_projection(point, start, end):
     return t, geo.distance(proj, p)
 
 
-def _facing_cover(defender_pos, obj_pos, attacker_pos, cover_tier):
-    d_obj = geo.distance(defender_pos, obj_pos)
-    if d_obj > 5 + 1e-7:
+def _facing_cover(defender_pos, obj, attacker_pos, cover_tier):
+    d_edge = _edge_distance(defender_pos, obj)
+    if d_edge > 5 + 1e-7:
         return False
-    if d_obj <= 1e-7:
+    o_pos = obj["coords"]
+    if geo.distance(defender_pos, o_pos) <= 1e-7:
         return cover_tier == "total" or geo.distance(attacker_pos, defender_pos) > 5 + 1e-7
-    return geo.dot(geo.delta(defender_pos, obj_pos), geo.delta(defender_pos, attacker_pos)) >= -1e-7
+    return geo.dot(geo.delta(defender_pos, o_pos), geo.delta(defender_pos, attacker_pos)) >= -1e-7
 
 
 def cover_between(state, attacker, defender):
@@ -221,14 +522,16 @@ def cover_between(state, attacker, defender):
         if tier == "none" or _is_destroyed(obj):
             continue
         o_pos = obj["coords"]
-        if taken == obj["id"] and _facing_cover(d_pos, o_pos, a_pos, tier):
+        if taken == obj["id"] and _facing_cover(d_pos, obj, a_pos, tier):
             best = max_cover(best, tier)
             continue
+        hx, hy = _half_extents(obj)
+        block_r = min(5.0, max(2.5, min(hx, hy)))
         t, perp = _segment_projection(o_pos, a_pos, d_pos)
-        if 1e-6 < t < 1 - 1e-6 and perp <= 2.5 + 1e-7:
-            a_obj = geo.distance(a_pos, o_pos)
-            d_obj = geo.distance(d_pos, o_pos)
-            if tier == "total" or a_obj > 5 + 1e-7 or d_obj <= 5 + 1e-7:
+        if 1e-6 < t < 1 - 1e-6 and perp <= block_r + 1e-7:
+            a_edge = _edge_distance(a_pos, obj)
+            d_edge = _edge_distance(d_pos, obj)
+            if tier == "total" or a_edge > 5 + 1e-7 or d_edge <= 5 + 1e-7:
                 best = max_cover(best, tier)
     return best
 
@@ -241,7 +544,7 @@ def clear_stale_cover(state, actor_key):
     pos = combat.get("positions", {}).get(actor_key)
     oid = taken[actor_key]
     obj = next((o for o in objects(state) if o["id"] == oid and not _is_destroyed(o) and o["cover"] != "none"), None)
-    if obj is None or pos is None or geo.distance(pos, obj["coords"]) > 5 + 1e-7:
+    if obj is None or pos is None or _edge_distance(pos, obj) > 5 + 1e-7:
         taken.pop(actor_key, None)
 
 
@@ -257,7 +560,7 @@ def hiding_object(state, actor_key, ref=None):
     for obj in objects(state):
         if _is_destroyed(obj) or obj["cover"] == "none":
             continue
-        if geo.distance(pos, obj["coords"]) > 5 + 1e-7:
+        if _edge_distance(pos, obj) > 5 + 1e-7:
             continue
         if ref is not None:
             if obj["id"] == ref or obj["name"] == ref:
@@ -285,14 +588,19 @@ def hiding_object_valid(state, hider, observer, ground):
     if obj is None:
         return False
     h_pos, obs_pos = geo.to_xyz(pos[hider]), geo.to_xyz(pos[observer])
-    if geo.distance(h_pos, obj["coords"]) > 5 + 1e-7:
+    if _edge_distance(h_pos, obj) > 5 + 1e-7:
         return False
-    return _facing_cover(h_pos, obj["coords"], obs_pos, obj["cover"])
+    return _facing_cover(h_pos, obj, obs_pos, obj["cover"])
 
 
 def difficult_terrain_at(state, point):
+    px, py, pz = geo.to_xyz(point)
     for obj in objects(state):
-        if obj["difficult"] and geo.distance(point, obj["coords"]) <= 2.5 + 1e-7:
+        if not obj["difficult"]:
+            continue
+        ox, oy, oz = obj["coords"]
+        hx, hy = _half_extents(obj)
+        if abs(px - ox) <= hx + 1e-7 and abs(py - oy) <= hy + 1e-7 and abs(pz - oz) <= 5 + 1e-7:
             return True
     return False
 
@@ -308,9 +616,11 @@ def difficult_parameters(state, start, end):
         if not obj["difficult"]:
             continue
         ox, oy, oz = obj["coords"]
+        hx, hy = _half_extents(obj)
+        rad = max(hx, hy)
         fx, fy, fz = a[0] - ox, a[1] - oy, a[2] - oz
         qb = 2 * (fx * dx + fy * dy + fz * dz)
-        qc = fx * fx + fy * fy + fz * fz - 2.5 * 2.5
+        qc = fx * fx + fy * fy + fz * fz - rad * rad
         disc = qb * qb - 4 * qa * qc
         if disc <= 0:
             continue
@@ -328,9 +638,10 @@ def difficult_segments(state, start, end):
         if not obj["difficult"]:
             continue
         ox, oy, oz = obj["coords"]
-        if abs(oy) > 2.5 or abs(oz) > 2.5:
+        hx, hy = _half_extents(obj)
+        if abs(oy) > hy or abs(oz) > 2.5:
             continue
-        a, b = max(low, ox - 2.5), min(high, ox + 2.5)
+        a, b = max(low, ox - hx), min(high, ox + hx)
         if b > a:
             segments.append((a, b))
     return segments
@@ -466,7 +777,7 @@ def _interact(state, op, out):
     obj = _find_mut(state, op.get("object"))
     actor_pos = combat["positions"].get(key)
     checks.require(actor_pos is not None, "角色缺少战场位置")
-    dist = geo.distance(actor_pos, obj["coords"])
+    dist = _edge_distance(actor_pos, obj)
     checks.require(dist <= 5 + 1e-7, f"{card['name']}距{obj['name']} {dist:g} 尺，需要靠近到 5 尺内才能直接互动。")
     intent = checks.string(op.get("intent", "与场景物体互动"), "互动说明", 120)
     spent_label = _spend_interact_action(state, key, op.get("action", "free"))
@@ -553,7 +864,7 @@ def _attack_object(state, op, out):
         tag = re.search(r"射程\s*(\d+)\s*/\s*(\d+)", traits)
         if tag:
             reach, long_range = int(tag[1]), int(tag[2])
-    dist = geo.distance(combat["positions"][key], obj["coords"])
+    dist = _edge_distance(combat["positions"][key], obj)
     checks.require(dist <= long_range + 1e-7, f"{obj['name']}在 {dist:g} 尺外，超过{weapon}范围。")
 
     attacks.spend_attack(state, key, op)
@@ -654,7 +965,7 @@ def public_unit_cover(state, key):
         return None
     pos = combat.get("positions", {}).get(key)
     obj = next((o for o in objects(state) if o["id"] == oid and not _is_destroyed(o) and o["cover"] != "none"), None)
-    if obj is None or pos is None or geo.distance(pos, obj["coords"]) > 5 + 1e-7:
+    if obj is None or pos is None or _edge_distance(pos, obj) > 5 + 1e-7:
         return None
     return {"cover": obj["cover"], "label": COVER_LABELS[obj["cover"]], "source": obj["name"], "object_id": obj["id"]}
 
@@ -667,18 +978,20 @@ def public_landmarks(state):
     rows = []
     for obj in objects(state):
         destroyed = _is_destroyed(obj)
-        dist = round(geo.distance(hero_pos, obj["coords"]), 1) if hero_pos is not None else None
+        dist = round(_edge_distance(hero_pos, obj), 1) if hero_pos is not None else None
         hazard = obj.get("hazard") or {}
         row = {
             "id": obj["id"],
             "name": obj["name"],
             "coords": obj["coords"],
             "kind": obj["kind"],
+            "size": obj["size"],
             "cover": "none" if destroyed else obj["cover"],
             "state": obj["state"],
             "difficult": obj["difficult"],
             "destructible": bool(obj.get("max_hp")),
             "destroyed": destroyed,
+            "loot": obj["kind"] == "loot",
             "hazard": bool(hazard.get("active")),
             "hazard_radius": hazard.get("radius", 0) if hazard.get("active") else 0,
             "hazard_type": hazard.get("damage_type", "") if hazard.get("active") else "",

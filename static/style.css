@@ -421,7 +421,7 @@ h1 {
   }
   .desk.in-combat #tactics:not(.battle-expanded) ol { gap: 4px; }
   .desk.in-combat #tactics:not(.battle-expanded) li { padding: 3px 6px; font-size: 10.5px; }
-  .desk.in-combat #tactics:not(.battle-expanded) li strong { font-size: 11.5px; }
+  .desk.in-combat #tactics:not(.battle-expanded) li strong { font-size: 12px; }
   .desk.in-combat .overview {
     grid-column: 3;
     grid-row: 1 / 3;
@@ -1150,7 +1150,7 @@ details ul, .ruled-list { padding-left: 20px; margin: 7px 0 2px; line-height: 1.
 }
 #tactics li:hover { border-color: #9e8a62; }
 #tactics li.foe { border-inline-start-color: var(--crimson); }
-#tactics li strong { display: flex; align-items: center; gap: 4px; font: 600 12px var(--sans); color: #1e3128; margin-bottom: 1px; line-height: 1.3; }
+#tactics li strong { display: flex; align-items: center; gap: 4px; font: 500 12px var(--sans); color: #1e3128; margin-bottom: 1px; line-height: 1.35; letter-spacing: 0.01em; }
 #tactics li[aria-current] {
   background: linear-gradient(180deg, #fff8e2 0%, #f6e7be 100%);
   border-color: #c59b49;

@@ -96,6 +96,7 @@ def process(state,op,out,sources,*,ki_movement=False):
             adventure_hooks.for_campaign(state).prepare_terrain(state)
 
             adventure_hooks.for_campaign(state).mark_combatants(state)
+            scene_objects.hydrate_combat(state)
         wild_shape.observe_combat(state,state["combat"]["actors"])
     elif kind=="turn": initiative.next_turn(state,out,op.get("legendary"))
     elif kind=="recover_ammo":

@@ -618,7 +618,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             request["资料摘录"]=[h for h in request["资料摘录"] if h["kind"]!="campaign"]+hooks[:1]
             request["场景边界"]="开局只演出眼前的委托和起点。人物仍在出发地；玩家没有决定沿哪条路旅行。提一句队伍准备好了，将下一个决定交还玩家。账本中的个人行囊与受托运送的整车货物是不同财产。"
             anchored_time=0
-    combat_actions={"monster_action","cast","attack","move","stand","pickup","turn","start_combat","end_combat","effect","use","resource","feature","ruling","end_concentration","death_save","stabilize","charges"}
+    combat_actions={"monster_action","cast","attack","move","stand","pickup","turn","start_combat","end_combat","effect","use","resource","feature","ruling","end_concentration","death_save","stabilize","charges","scene_object","tactic"}
     combat_actions.update({"light_object","dismiss_light","dancing_lights","read_magic","wake_sleep","berry","jump","step_wind"})
     if any(o.get("op") in {"cast","revive"} for o in ops):combat_actions.update({"equip","book_binding","book_progress","revive"})
     if plan.get("intrinsic_time_only") or ops and all(o.get("op") in combat_actions for o in ops) and not re.search(r"等待|等到|前往|赶路|旅行|行军|休息|分钟后|小时后|直到",ctx.get("输入","")):

@@ -225,7 +225,9 @@ function renderObjectPopover(obj) {
   const actions = document.createElement("div");
   actions.className = "target-pop-actions";
   const near = Number.isFinite(obj.distance) && obj.distance <= 5;
-  if (!obj.destroyed) {
+  if (obj.loot || obj.kind === "loot") {
+    actions.append(makeActionButton("拾取", () => draftToComposer((near ? "我" : `我移动到${obj.name}旁并`) + `拾取${obj.name}。`), "cover-act"));
+  } else if (!obj.destroyed) {
     if (COVER_META[obj.cover]) {
       const coverDraft = near ? `我蹲在${obj.name}后方作为掩护。` : `我移动到${obj.name}旁并借其作为掩护。`;
       actions.append(makeActionButton("借掩体", () => draftToComposer(coverDraft), "cover-act"));
@@ -271,18 +273,22 @@ function renderTargetPopover() {
   if (typeof game !== "undefined" && game) window.commandDock?.render(game);
 }
 
-function drawLandmarkIcon(g, obj, x, y, accent, cell) {
+function drawLandmarkIcon(g, obj, x, y, accent, scale) {
   const name = obj.name || "";
   const kind = obj.kind || "prop";
   const destroyed = !!obj.destroyed;
   const flipped = obj.state === "翻倒";
   const opened = /开/.test(obj.state || "");
+  const sz = Array.isArray(obj.size) && obj.size.length === 2 ? obj.size : [5, 5];
+  const pw = Math.max(18, Math.min(120, sz[0] * scale));
+  const ph = Math.max(14, Math.min(110, sz[1] * scale));
+  const rad = Math.max(10, Math.min(48, Math.max(pw, ph) * 0.46));
+
   if (obj.difficult) {
-    const s = Math.max(16, Math.min(30, cell || 22));
     svgNode("rect", {
-      x: x - s / 2, y: y - s / 2, width: s, height: s, rx: 3,
-      fill: "rgba(138, 108, 62, .16)", stroke: "rgba(128, 96, 52, .45)",
-      "stroke-width": 1, "stroke-dasharray": "3 2"
+      x: x - pw / 2, y: y - ph / 2, width: pw, height: ph, rx: 5,
+      fill: "rgba(126, 98, 52, .16)", stroke: "rgba(116, 88, 44, .48)",
+      "stroke-width": 1.1, "stroke-dasharray": "4 3"
     }, g);
   }
   const body = svgNode("g", destroyed ? { opacity: .48 } : {}, g);
@@ -293,56 +299,93 @@ function drawLandmarkIcon(g, obj, x, y, accent, cell) {
     svgNode("circle", { cx: x, cy: y, r: 2.5, fill: "#9c6d2c" }, body);
     return;
   }
+  if (kind === "loot" || obj.loot) {
+    svgNode("ellipse", { cx: x + 1, cy: y + 4.5, rx: 7, ry: 3.5, fill: "rgba(20, 24, 18, .22)" }, body);
+    svgNode("circle", { cx: x, cy: y, r: 6.5, fill: "#d9a944", stroke: "#694a12", "stroke-width": 1.3 }, body);
+    svgNode("polygon", { points: `${x},${y - 4} ${x + 1.4},${y - 1.2} ${x + 4},${y} ${x + 1.4},${y + 1.2} ${x},${y + 4} ${x - 1.4},${y + 1.2} ${x - 4},${y} ${x - 1.4},${y - 1.2}`, fill: "#fff7d6" }, body);
+    return;
+  }
   if (kind === "door" || /门|闸/.test(name)) {
+    const dw = Math.max(18, pw * 0.85), dh = Math.max(7, Math.min(12, ph));
     if (opened) {
-      svgNode("rect", { x: x - 9, y: y - 7, width: 18, height: 14, rx: 1.5, fill: "none", stroke: "#7a5b35", "stroke-width": 1.2, "stroke-dasharray": "3 2" }, body);
-      svgNode("line", { x1: x - 8, y1: y + 6, x2: x + 4, y2: y - 6, stroke: "#8a5f2f", "stroke-width": 2.4, "stroke-linecap": "round" }, body);
+      svgNode("rect", { x: x - dw / 2, y: y - 7, width: dw, height: 14, rx: 1.5, fill: "none", stroke: "#7a5b35", "stroke-width": 1.2, "stroke-dasharray": "3 2" }, body);
+      svgNode("line", { x1: x - dw / 2 + 1, y1: y + 6, x2: x + dw * 0.25, y2: y - 6, stroke: "#8a5f2f", "stroke-width": 2.6, "stroke-linecap": "round" }, body);
     } else {
-      svgNode("rect", { x: x - 10, y: y - 3.5, width: 20, height: 7, rx: 1.5, fill: "#8c5f30", stroke: "#4a3016", "stroke-width": 1.3 }, body);
-      svgNode("circle", { cx: x + 5, cy: y, r: 1.4, fill: "#ecc978" }, body);
+      svgNode("rect", { x: x - dw / 2, y: y - dh / 2, width: dw, height: dh, rx: 1.5, fill: "#8c5f30", stroke: "#4a3016", "stroke-width": 1.4 }, body);
+      svgNode("circle", { cx: x + dw * 0.25, cy: y, r: 1.6, fill: "#ecc978" }, body);
     }
   } else if (kind === "light" || kind === "hazard" || /火|盆|灯|油/.test(name)) {
-    svgNode("circle", { cx: x, cy: y, r: 7.5, fill: obj.hazard ? "#8f381b" : "#6f604e", stroke: "#3b2c1d", "stroke-width": 1.3 }, body);
+    const br = Math.max(8, Math.min(14, rad * 0.6));
+    svgNode("ellipse", { cx: x + 1.5, cy: y + br * 0.55, rx: br * 0.95, ry: br * 0.45, fill: "rgba(22, 18, 12, .24)" }, body);
+    svgNode("circle", { cx: x, cy: y, r: br, fill: obj.hazard ? "#8f381b" : "#6f604e", stroke: "#3b2c1d", "stroke-width": 1.4 }, body);
     if (obj.hazard || /燃|亮/.test(obj.state || "")) {
-      svgNode("path", { d: `M ${x} ${y - 6} C ${x + 4} ${y - 1} ${x + 3.5} ${y + 4} ${x} ${y + 4.5} C ${x - 3.5} ${y + 4} ${x - 4} ${y - 1} ${x} ${y - 6} Z`, fill: "#f2a438", stroke: "#d95620", "stroke-width": .9 }, body);
+      svgNode("path", { d: `M ${x} ${y - br * 0.8} C ${x + br * 0.55} ${y - 1} ${x + br * 0.45} ${y + br * 0.5} ${x} ${y + br * 0.6} C ${x - br * 0.45} ${y + br * 0.5} ${x - br * 0.55} ${y - 1} ${x} ${y - br * 0.8} Z`, fill: "#f2a438", stroke: "#d95620", "stroke-width": .9 }, body);
     }
   } else if (/车|马/.test(name)) {
+    // True 2-square (10×5 ft) hand-drawn wooden cargo wagon with wheels, crates, tarp & front shafts!
+    const w = Math.max(30, pw * 0.92), h = Math.max(16, ph * 0.86);
     const tf = flipped ? `rotate(-18 ${x} ${y})` : null;
     const wg = svgNode("g", tf ? { transform: tf } : {}, body);
-    svgNode("rect", { x: x - 10, y: y - 5.5, width: 20, height: 11, rx: 2, fill: "#b08b57", stroke: "#5c4222", "stroke-width": 1.3 }, wg);
-    svgNode("line", { x1: x - 6, y1: y - 5.5, x2: x - 6, y2: y + 5.5, stroke: "#6d4e29", "stroke-width": 1 }, wg);
-    svgNode("line", { x1: x + 6, y1: y - 5.5, x2: x + 6, y2: y + 5.5, stroke: "#6d4e29", "stroke-width": 1 }, wg);
+    // Ground shadow
+    svgNode("rect", { x: x - w / 2 + 2.5, y: y - h / 2 + 3.5, width: w, height: h, rx: 3.5, fill: "rgba(22, 20, 14, .24)" }, wg);
+    // Front pull shafts pointing right (+X toward road)
+    svgNode("line", { x1: x + w / 2 - 1, y1: y - h * 0.28, x2: x + w / 2 + 8, y2: y - h * 0.22, stroke: "#6d4e29", "stroke-width": 1.8, "stroke-linecap": "round" }, wg);
+    svgNode("line", { x1: x + w / 2 - 1, y1: y + h * 0.28, x2: x + w / 2 + 8, y2: y + h * 0.22, stroke: "#6d4e29", "stroke-width": 1.8, "stroke-linecap": "round" }, wg);
+    // 4 timber wheels peeking outside the frame
+    for (const [wx, wy] of [[-w * 0.3, -h / 2 - 1.5], [w * 0.28, -h / 2 - 1.5], [-w * 0.3, h / 2 - 0.5], [w * 0.28, h / 2 - 0.5]]) {
+      svgNode("rect", { x: x + wx - 4, y: y + wy, width: 8, height: 2.2, rx: 1, fill: "#4a3319" }, wg);
+    }
+    // Wagon timber body & wood planks
+    svgNode("rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 2.8, fill: "#b08852", stroke: "#543a1c", "stroke-width": 1.5 }, wg);
+    svgNode("rect", { x: x - w / 2 + 2.5, y: y - h / 2 + 2.5, width: w - 5, height: h - 5, rx: 1.5, fill: "#c6a36e", stroke: "#7a582e", "stroke-width": .9 }, wg);
+    // Canvas tarp & supply crates inside cargo bed
+    svgNode("rect", { x: x - w * 0.36, y: y - h * 0.3, width: w * 0.44, height: h * 0.6, rx: 2, fill: "#e6dbc0", stroke: "#8f7b56", "stroke-width": .9 }, wg);
+    svgNode("rect", { x: x + w * 0.14, y: y - h * 0.28, width: w * 0.22, height: h * 0.56, rx: 1.2, fill: "#9e703b", stroke: "#593b1a", "stroke-width": .9 }, wg);
   } else if (kind === "container" || /箱|桶|桌|柜/.test(name)) {
+    const w = Math.max(16, pw * 0.78), h = Math.max(13, ph * 0.76);
     const tf = flipped ? `rotate(-15 ${x} ${y})` : null;
     const cg = svgNode("g", tf ? { transform: tf } : {}, body);
-    svgNode("rect", { x: x - 7.5, y: y - 6, width: 15, height: 12, rx: 1.8, fill: "#b58b52", stroke: "#5c4020", "stroke-width": 1.3 }, cg);
-    svgNode("line", { x1: x - 7, y1: y, x2: x + 7, y2: y, stroke: "#715129", "stroke-width": 1 }, cg);
-  } else if (/树|灌木|草|林/.test(name)) {
-    svgNode("circle", { cx: x - 3.5, cy: y + 1, r: 5.5, fill: "#6e8a59", opacity: .82 }, body);
-    svgNode("circle", { cx: x + 3.5, cy: y, r: 5, fill: "#567446", opacity: .85 }, body);
-    svgNode("circle", { cx: x, cy: y - 3, r: 4.5, fill: "#7f9d68", opacity: .9, stroke: "#3e5534", "stroke-width": .9 }, body);
+    svgNode("rect", { x: x - w / 2 + 2, y: y - h / 2 + 2.5, width: w, height: h, rx: 2, fill: "rgba(22, 20, 14, .2)" }, cg);
+    svgNode("rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 2, fill: "#b58b52", stroke: "#5c4020", "stroke-width": 1.35 }, cg);
+    svgNode("line", { x1: x - w / 2 + 1, y1: y, x2: x + w / 2 - 1, y2: y, stroke: "#715129", "stroke-width": 1 }, cg);
+  } else if (/大树|古树|松树|橡树|树冠|树/.test(name) && !/树丛/.test(name)) {
+    // True footprint-scaled hand-painted layered tree canopy (slightly translucent so tokens on top pop!)
+    const tr = Math.max(15, Math.min(34, rad * 0.85));
+    svgNode("ellipse", { cx: x + tr * 0.22, cy: y + tr * 0.32, rx: tr * 1.05, ry: tr * 0.74, fill: "rgba(18, 30, 20, .2)" }, body);
+    const lobes = [[0, -0.32, 0.62, "#395a3d"], [0.36, 0.1, 0.58, "#476c48"], [-0.36, 0.14, 0.58, "#4d744d"], [0.05, 0.34, 0.54, "#5d8457"], [-0.14, -0.14, 0.52, "#739864"]];
+    for (const [dx, dy, rf, fill] of lobes) {
+      svgNode("circle", { cx: x + dx * tr, cy: y + dy * tr, r: tr * rf, fill, stroke: "rgba(26, 42, 26, .45)", "stroke-width": 1, opacity: 0.88 }, body);
+    }
+    svgNode("circle", { cx: x - tr * 0.16, cy: y - tr * 0.18, r: tr * 0.25, fill: "#9eb87e", opacity: 0.52 }, body);
+    svgNode("circle", { cx: x, cy: y, r: Math.max(3, tr * 0.16), fill: "#694d2c", opacity: 0.65 }, body);
+  } else if (/灌木|树丛|荆棘|草|林/.test(name)) {
+    // Footprint-scaled mossy bush / thorny brush cluster
+    const br = Math.max(11, Math.min(26, rad * 0.72));
+    svgNode("ellipse", { cx: x + 2, cy: y + br * 0.38, rx: br * 1.05, ry: br * 0.62, fill: "rgba(22, 32, 20, .18)" }, body);
+    svgNode("circle", { cx: x - br * 0.42, cy: y + br * 0.12, r: br * 0.62, fill: "#5a7a48", stroke: "#3a522e", "stroke-width": 1, opacity: .88 }, body);
+    svgNode("circle", { cx: x + br * 0.42, cy: y + br * 0.06, r: br * 0.58, fill: "#4d6d3f", stroke: "#344a2a", "stroke-width": 1, opacity: .88 }, body);
+    svgNode("circle", { cx: x, cy: y - br * 0.22, r: br * 0.62, fill: "#75965c", stroke: "#3f5832", "stroke-width": 1, opacity: .9 }, body);
+    svgNode("circle", { cx: x - br * 0.12, cy: y - br * 0.28, r: br * 0.24, fill: "#9db87c", opacity: .55 }, body);
   } else if (/桥/.test(name)) {
-    svgNode("rect", { x: x - 10, y: y - 5, width: 20, height: 10, rx: 1.5, fill: "#b8a789", stroke: "#655844", "stroke-width": 1.2 }, body);
-    for (const dx of [-5, 0, 5]) svgNode("line", { x1: x + dx, y1: y - 5, x2: x + dx, y2: y + 5, stroke: "#756750", "stroke-width": .9 }, body);
+    const w = Math.max(24, pw * 0.9), h = Math.max(14, ph * 0.85);
+    svgNode("rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 1.5, fill: "#b8a789", stroke: "#655844", "stroke-width": 1.3 }, body);
+    for (const f of [-0.3, 0, 0.3]) svgNode("line", { x1: x + w * f, y1: y - h / 2, x2: x + w * f, y2: y + h / 2, stroke: "#756750", "stroke-width": 1 }, body);
   } else if (/石|岩|柱|墙/.test(name)) {
-    svgNode("polygon", { points: `${x - 7},${y + 4} ${x - 5},${y - 5} ${x + 2},${y - 7} ${x + 8},${y - 1} ${x + 5},${y + 6}`, fill: "#a9a192", stroke: "#5c5549", "stroke-width": 1.3 }, body);
+    const r = Math.max(9, Math.min(20, rad * 0.68));
+    svgNode("ellipse", { cx: x + 2, cy: y + r * 0.45, rx: r * 0.95, ry: r * 0.5, fill: "rgba(24, 30, 24, .2)" }, body);
+    svgNode("polygon", { points: `${x - r * 0.9},${y + r * 0.5} ${x - r * 0.7},${y - r * 0.65} ${x + r * 0.25},${y - r * 0.95} ${x + r},${y - r * 0.15} ${x + r * 0.65},${y + r * 0.8}`, fill: "#a69e8e", stroke: "#585144", "stroke-width": 1.3 }, body);
   } else if (/水|溪|河|池/.test(name)) {
-    svgNode("path", { d: `M ${x - 8} ${y - 2} Q ${x - 4} ${y - 5} ${x} ${y - 2} T ${x + 8} ${y - 2}`, fill: "none", stroke: "#487e99", "stroke-width": 1.5 }, body);
-    svgNode("path", { d: `M ${x - 7} ${y + 3} Q ${x - 3} ${y} ${x + 1} ${y + 3} T ${x + 7} ${y + 3}`, fill: "none", stroke: "#487e99", "stroke-width": 1.3 }, body);
+    svgNode("path", { d: `M ${x - 10} ${y - 2} Q ${x - 5} ${y - 5} ${x} ${y - 2} T ${x + 10} ${y - 2}`, fill: "none", stroke: "#487e99", "stroke-width": 1.5 }, body);
+    svgNode("path", { d: `M ${x - 9} ${y + 3} Q ${x - 4} ${y} ${x + 1} ${y + 3} T ${x + 9} ${y + 3}`, fill: "none", stroke: "#487e99", "stroke-width": 1.3 }, body);
   } else if (kind === "mechanism" || /绳|杆|钟|机关/.test(name)) {
-    svgNode("circle", { cx: x, cy: y, r: 6.5, fill: "#c6a664", stroke: "#5e4921", "stroke-width": 1.3 }, body);
-    svgNode("line", { x1: x, y1: y, x2: x + 6, y2: y - 6, stroke: "#4a3818", "stroke-width": 2, "stroke-linecap": "round" }, body);
+    svgNode("circle", { cx: x, cy: y, r: 7.5, fill: "#c6a664", stroke: "#5e4921", "stroke-width": 1.3 }, body);
+    svgNode("line", { x1: x, y1: y, x2: x + 7, y2: y - 7, stroke: "#4a3818", "stroke-width": 2, "stroke-linecap": "round" }, body);
   } else {
-    svgNode("polygon", { points: `${x},${y - 7} ${x + 7},${y} ${x},${y + 7} ${x - 7},${y}`, fill: "#c9b896", stroke: accent, "stroke-width": 1.3 }, body);
+    svgNode("polygon", { points: `${x},${y - 8} ${x + 8},${y} ${x},${y + 8} ${x - 8},${y}`, fill: "#c9b896", stroke: accent, "stroke-width": 1.3 }, body);
   }
   if (destroyed) {
-    svgNode("line", { x1: x - 6, y1: y - 6, x2: x + 6, y2: y + 6, stroke: "#6c2a21", "stroke-width": 1.6 }, g);
-    svgNode("line", { x1: x + 6, y1: y - 6, x2: x - 6, y2: y + 6, stroke: "#6c2a21", "stroke-width": 1.6 }, g);
-  } else if (COVER_META[obj.cover]) {
-    const tag = COVER_META[obj.cover].short;
-    const tw = 22;
-    svgNode("rect", { x: x + 5, y: y - 13, width: tw, height: 13, rx: 6.5, fill: "#1d3d31", stroke: "#e4c47a", "stroke-width": .95 }, g);
-    svgNode("text", { x: x + 5 + tw / 2, y: y - 3.5, "text-anchor": "middle", class: "cover-badge-text", fill: "#faf0d4" }, g, tag);
+    svgNode("line", { x1: x - 7, y1: y - 7, x2: x + 7, y2: y + 7, stroke: "#6c2a21", "stroke-width": 1.7 }, g);
+    svgNode("line", { x1: x + 7, y1: y - 7, x2: x - 7, y2: y + 7, stroke: "#6c2a21", "stroke-width": 1.7 }, g);
   }
 }
 
@@ -367,8 +410,15 @@ function drawBattleMap() {
   ];
   const allMarks = [...terrainMarks, ...unitMarks];
 
-  // Pure 2D Top-Down projection: +X right (forward), +Y up (screen -y)
-  const pts = allMarks.map(m => { const [x, y] = xyz(m); return [x, -y]; });
+  // Pure 2D Top-Down projection: +X right (forward), +Y up (screen -y), including full object footprints!
+  const pts = [];
+  for (const m of allMarks) {
+    const [x, y] = xyz(m);
+    pts.push([x, -y]);
+    if (m.isObject && Array.isArray(m.size) && m.size.length === 2) {
+      pts.push([x - m.size[0] / 2, -y - m.size[1] / 2], [x + m.size[0] / 2, -y + m.size[1] / 2]);
+    }
+  }
   if (!pts.length) pts.push([0, 0]);
   const padFeet = 9;
   const minX = Math.min(...pts.map(p => p[0])) - padFeet;
@@ -474,6 +524,8 @@ function drawBattleMap() {
 
   // AoE template overlay layer
   const overlay = svgNode("g", { "pointer-events": "none" }, svg);
+  // Real interactive scene props sit BELOW unit tokens so combatants are never hidden under tree canopies!
+  const propLayer = svgNode("g", { class: "prop-layer" }, svg);
   // Measurement guide layer (hover / locked target)
   const guide = svgNode("g", { "pointer-events": "none" }, svg);
   const tokenLayer = svgNode("g", {}, svg);
@@ -524,23 +576,24 @@ function drawBattleMap() {
     if (locked) drawMeasurement(locked); else guide.replaceChildren();
   }
 
-  // Interactive scene props, landmarks & heard sounds
+  // Interactive scene props, landmarks & heard sounds (rendered at real grid footprint under tokens)
   for (const m of terrainMarks) {
     const [x, y] = project(xyz(m));
     const isSel = m.isObject && selectedObjectId === m.oid;
+    const hitR = m.isObject ? Math.max(15, Math.min(34, ((Math.max(...(m.size || [5, 5]))) * scale) * 0.45)) : 12;
     const g = svgNode("g", {
       class: "map-landmark" + (m.isObject ? " is-interactive" : "") + (isSel ? " is-selected" : ""),
       tabindex: m.isObject ? 0 : null,
       role: m.isObject ? "button" : null,
       "aria-label": m.isObject ? m.name + (m.state ? " " + m.state : "") + (COVER_META[m.cover] ? " " + COVER_META[m.cover].label : "") : null
-    }, tokenLayer);
+    }, propLayer);
     if (m.isObject) {
-      svgNode("circle", { cx: x, cy: y, r: 15, fill: "transparent" }, g);
+      svgNode("circle", { cx: x, cy: y, r: hitR, fill: "transparent" }, g);
     }
     if (isSel) {
-      svgNode("circle", { cx: x, cy: y, r: 16, fill: "rgba(217, 169, 76, .14)", stroke: "#c99230", "stroke-width": 2, "stroke-dasharray": "4 3" }, g);
+      svgNode("circle", { cx: x, cy: y, r: hitR + 3, fill: "rgba(217, 169, 76, .14)", stroke: "#c99230", "stroke-width": 2, "stroke-dasharray": "4 3" }, g);
     }
-    drawLandmarkIcon(g, m, x, y, biome.accent, cell);
+    drawLandmarkIcon(g, m, x, y, biome.accent, scale);
     if (m.isObject) {
       g.addEventListener("pointerenter", () => drawMeasurement(m));
       g.addEventListener("focus", () => drawMeasurement(m));
@@ -684,38 +737,47 @@ function drawBattleMap() {
     // Minimalist VTT default: enemies wear bold numbers (1/2/3) inside their sculpted coin; full names show in initiative pips, hover callout & popover!
     if (!showFullLabels && !isTerrain && !m.ally) continue;
     const title = !isTerrain && m.foeIndex ? `${m.foeIndex}. ${m.name}` : m.name;
-    const bw = estimateLabelWidth(title);
-    const bh = isTerrain ? 16 : labelHeight;
-    const r = isTerrain ? 10 : tokenR;
+    const coverTag = isTerrain && m.isObject && !m.destroyed && COVER_META[m.cover] ? COVER_META[m.cover].short : "";
+    const titleW = estimateLabelWidth(title);
+    const tagW = coverTag ? 23 : 0;
+    const bw = titleW + (coverTag ? tagW + 2 : 0);
+    const bh = isTerrain ? 17 : labelHeight;
+    const rx = isTerrain && Array.isArray(m.size) && m.size.length === 2
+      ? Math.max(12, Math.min(38, m.size[0] * scale * 0.48))
+      : (isTerrain ? 11 : tokenR);
+    const ry = isTerrain && Array.isArray(m.size) && m.size.length === 2
+      ? Math.max(11, Math.min(32, m.size[1] * scale * 0.48))
+      : (isTerrain ? 11 : tokenR);
+    const r = Math.max(rx, ry);
 
     const candidates = [
-      [tx - bw / 2, ty - r - bh - 5],             // top
-      [tx - bw / 2, ty + r + 6],                  // bottom
-      [tx + r + 8, ty - bh / 2],                  // right
-      [tx - r - bw - 8, ty - bh / 2],             // left
-      [tx + r + 6, ty - r - bh - 4],              // top-right
-      [tx + r + 6, ty + r + 5],                   // bottom-right
-      [tx - r - bw - 6, ty - r - bh - 4],         // top-left
-      [tx - r - bw - 6, ty + r + 5],              // bottom-left
-      [tx - bw / 2, ty - r - bh - 26],            // far top
-      [tx - bw / 2, ty + r + 27],                 // far bottom
-      [tx + r + 24, ty - r - bh - 8],             // wide top-right
-      [tx + r + 24, ty + r + 8],                  // wide bottom-right
-      [tx + r + 28, ty - bh / 2],                 // far right
-      [tx - r - bw - 24, ty - r - bh - 8],        // wide top-left
-      [tx - r - bw - 24, ty + r + 8],             // wide bottom-left
-      [tx - r - bw - 28, ty - bh / 2],            // far left
-      [tx + r + 42, ty - bh / 2],                 // extra right
-      [tx - r - bw - 42, ty - bh / 2],            // extra left
+      [tx - bw / 2, ty - ry - bh - 5],            // top
+      [tx - bw / 2, ty + ry + 6],                 // bottom
+      [tx + rx + 8, ty - bh / 2],                 // right
+      [tx - rx - bw - 8, ty - bh / 2],            // left
+      [tx + rx + 6, ty - ry - bh - 4],            // top-right
+      [tx + rx + 6, ty + ry + 5],                 // bottom-right
+      [tx - rx - bw - 6, ty - ry - bh - 4],       // top-left
+      [tx - rx - bw - 6, ty + ry + 5],            // bottom-left
+      [tx - bw / 2, ty - ry - bh - 24],           // far top
+      [tx - bw / 2, ty + ry + 25],                // far bottom
+      [tx + rx + 24, ty - ry - bh - 8],           // wide top-right
+      [tx + rx + 24, ty + ry + 8],                // wide bottom-right
+      [tx + rx + 28, ty - bh / 2],                // far right
+      [tx - rx - bw - 24, ty - ry - bh - 8],      // wide top-left
+      [tx - rx - bw - 24, ty + ry + 8],           // wide bottom-left
+      [tx - rx - bw - 28, ty - bh / 2],           // far left
+      [tx + rx + 42, ty - bh / 2],                // extra right
+      [tx - rx - bw - 42, ty - bh / 2],           // extra left
     ];
 
     let chosen = candidates.find(([cx, cy]) => !collides(cx, cy, bw, bh));
     if (!chosen) {
       // Spiral fallback that STILL avoids token circles!
-      let fx = Math.max(6, Math.min(width - bw - 6, tx + r + 14));
+      let fx = Math.max(6, Math.min(width - bw - 6, tx + rx + 14));
       let fy = Math.max(38, Math.min(height - bh - 10, ty - bh / 2));
       for (let step = 0; step < 12; step++) {
-        const tryY = Math.max(38, Math.min(height - bh - 10, ty + (step % 2 ? 1 : -1) * (r + 10 + Math.floor(step / 2) * (bh + 4))));
+        const tryY = Math.max(38, Math.min(height - bh - 10, ty + (step % 2 ? 1 : -1) * (ry + 10 + Math.floor(step / 2) * (bh + 4))));
         if (!collides(fx, tryY, bw, bh)) { fy = tryY; break; }
       }
       chosen = [fx, fy];
@@ -734,11 +796,17 @@ function drawBattleMap() {
       }, labelLayer);
     }
 
-    const bgFill = isTerrain ? "rgba(246, 240, 224, .88)" : m.ally ? "rgba(250, 247, 238, .94)" : "rgba(253, 246, 238, .94)";
-    const bdStroke = isTerrain ? "rgba(142, 128, 98, .55)" : m.ally ? "rgba(38, 92, 68, .55)" : "rgba(154, 58, 46, .55)";
-    const txtColor = isTerrain ? "#5c5342" : m.ally ? "#1b4433" : "#7e2a20";
+    const bgFill = isTerrain ? "rgba(248, 243, 229, .92)" : m.ally ? "rgba(250, 247, 238, .94)" : "rgba(253, 246, 238, .94)";
+    const bdStroke = isTerrain ? "rgba(142, 128, 98, .6)" : m.ally ? "rgba(38, 92, 68, .55)" : "rgba(154, 58, 46, .55)";
+    const txtColor = isTerrain ? "#4d4536" : m.ally ? "#1b4433" : "#7e2a20";
     svgNode("rect", { x: lx, y: ly, width: bw, height: bh, rx: bh / 2, fill: bgFill, stroke: bdStroke, "stroke-width": 1 }, labelLayer);
-    svgNode("text", { x: lx + bw / 2, y: ly + bh * 0.72, "text-anchor": "middle", class: "vtt-label-text", fill: txtColor }, labelLayer, title);
+    svgNode("text", { x: lx + titleW / 2, y: ly + bh * 0.72, "text-anchor": "middle", class: "vtt-label-text", fill: txtColor }, labelLayer, title);
+    if (coverTag) {
+      const txBox = lx + titleW - 1;
+      const twBox = tagW + 1.5;
+      svgNode("rect", { x: txBox, y: ly + 1.5, width: twBox, height: bh - 3, rx: (bh - 3) / 2, fill: "#1d3d31", stroke: "#d9b76a", "stroke-width": 0.75 }, labelLayer);
+      svgNode("text", { x: txBox + twBox / 2, y: ly + bh * 0.72, "text-anchor": "middle", class: "cover-badge-text", fill: "#faf0d4" }, labelLayer, coverTag);
+    }
   }
 
   // Expose clean hover hook for initiative strip chips
@@ -751,8 +819,8 @@ function drawBattleMap() {
   // Re-render locked target or scene object measurement if one is selected
   restoreLockedMeasurement();
 
-  // Append overlays cleanly in z-order (FX layer floats crisp above tokens & callouts)
-  svg.append(overlay, tokenLayer, guide, labelLayer, fxLayer);
+  // Append overlays cleanly in z-order (real scene props sit below unit tokens so tokens are never hidden!)
+  svg.append(overlay, propLayer, tokenLayer, guide, labelLayer, fxLayer);
 
   // Tasteful Cartographer HUD overlays: Top-left biome pill (when width allows clear spacing from top-right tools) + bottom-left compass & scale bar
   const hudLayer = svgNode("g", { "pointer-events": "none" }, svg);

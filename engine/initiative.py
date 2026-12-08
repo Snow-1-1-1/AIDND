@@ -147,6 +147,7 @@ def end_combat(state,out):
     location=state.get("scene_location","")
     if location or location in state.get("scene_positions",{}):
         state.setdefault("scene_positions",{}).setdefault(location,{}).update(state["combat"]["positions"])
+    scene_objects.persist_combat(state)
     encounter_difficulty.restore(state)
     state["combat"]["active"]=False
     rage.leave_combat(state)
@@ -328,6 +329,7 @@ def start_combat(state,op,out):
     normalized=scene_objects.normalize_landmarks(landmarks)
     if normalized:
         state["combat"]["landmarks"]=normalized
+    scene_objects.hydrate_combat(state)
     beasts.attach(state,pos)
     for key,pet in beasts.units(state).items():
         if key in state["combat"]["actors"] and pet["owner"] in initiatives:

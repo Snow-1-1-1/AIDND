@@ -215,6 +215,70 @@ class SceneObjectTests(unittest.TestCase):
         state["combat"]["positions"]["g"] = [-5, 0, 0]
         self.assertFalse(rules_scene_objects.hiding_object_valid(state, "hero", "g", state["hiding"]["hero"]["ground"]))
 
+    def test_location_persistence_across_combats_and_footprint_reach(self):
+        state = self.battle(
+            hero=(0, 0, 0),
+            enemy=(20, 0, 0),
+            landmarks=[{"id": "cart", "name": "货车", "coords": [-6, 0, 0], "kind": "cover", "size": [10, 5], "cover": "three_quarters", "state": "完好"}],
+        )
+        # Center is 6 ft away, but 10x5 footprint edge is within 5 ft reach!
+        rules.apply(state, [{"op": "scene_object", "mode": "interact", "object": "cart", "intent": "翻倒货车阻路", "state": "翻倒", "difficult": True}])
+        rules.apply(state, [{"op": "end_combat"}])
+        self.assertEqual(state["scene_objects"]["林间商路"][0]["state"], "翻倒")
+
+        # Starting a second combat at the same location inherits the overturned cart automatically!
+        rules.apply(state, [
+            {"op": "spawn", "id": "g2", "monster": "地精"},
+            {"op": "start_combat", "actors": ["hero", "g2"], "positions": {"hero": [0, 0, 0], "g2": [15, 0, 0]}},
+        ])
+        view = projection.tactical_view(state)
+        cart = next(m for m in view["landmarks"] if m["name"] == "货车")
+        self.assertEqual(cart["state"], "翻倒")
+        self.assertEqual(cart["size"], [10.0, 5.0])
+        self.assertTrue(cart["difficult"])
+
+    def test_auto_entities_wagon_ground_loot_and_legacy_named_cover(self):
+        state = rules.initial()
+        state["scene_location"] = "三猪小径 · 货车旁"
+        make(state)
+        state["road_journey"] = {"wagon": True, "miles": 24.0}
+        state["adventure_sites"] = {
+            "barthen-consignment": {
+                "owner": "刚铎·寻岩者", "custody": "escorting", "cargo": "intact",
+                "location": "无冬城 · 货车旁 · 往凡达林 24里处", "vehicle": "两头牛拉的四轮货车", "consignment": "采矿补给和食物",
+            }
+        }
+        state["ground_items"] = [{"item": "火把", "quantity": 1, "location": "三猪小径 · 货车旁", "position": [5, -5, 0]}]
+        # Simulate a legacy active combat saved with zero explicit landmarks
+        rules.apply(state, [
+            {"op": "spawn", "id": "g1", "monster": "地精", "name": "灌木后的地精"},
+            {"op": "spawn", "id": "g2", "monster": "地精", "name": "树后的地精"},
+            {"op": "start_combat", "actors": ["hero", "g1", "g2"], "positions": {"hero": 0, "g1": 20, "g2": 25}},
+        ])
+        state["combat"].pop("landmarks", None)
+        state["combat"]["index"] = state["combat"]["order"].index("hero")
+
+        before = copy.deepcopy(state)
+        view = projection.tactical_view(state)
+        self.assertEqual(before, state)  # strict read-only immutability!
+        names = {m["name"]: m for m in view["landmarks"]}
+        self.assertIn("刚铎的货车", names)
+        self.assertEqual(names["刚铎的货车"]["size"], [10.0, 5.0])
+        self.assertEqual(names["刚铎的货车"]["cover"], "three_quarters")
+        self.assertIn("路边灌木丛", names)
+        self.assertIn("路边大树", names)
+        self.assertIn("火把", names)
+        self.assertTrue(names["火把"]["loot"])
+
+        # Standing in front of the wagon leaves hero exposed; stepping behind the wagon grants real 3/4 cover (+5 AC)!
+        self.assertEqual(rules_scene_objects.cover_between(state, "g1", "hero"), "none")
+        rules.apply(state, [
+            {"op": "move", "to": [-10, 0, 0]},
+            {"op": "scene_object", "mode": "interact", "object": "刚铎的货车", "intent": "绕到货车后方躲箭", "take_cover": True},
+        ])
+        self.assertTrue(any(m["name"] == "刚铎的货车" for m in state["combat"]["landmarks"]))
+        self.assertEqual(rules_scene_objects.cover_between(state, "g1", "hero"), "three_quarters")
+
 
 if __name__ == "__main__":
     unittest.main()
