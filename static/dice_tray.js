@@ -177,11 +177,11 @@
     header.className = "dice-tray-head";
     const title = document.createElement("strong");
     const hasAmbush = items.some(i => i.tone === "init");
-    title.textContent = hasAmbush ? "⚔ 先攻与掷骰结算" : "🎲 本轮掷骰结果";
+    title.textContent = hasAmbush ? "先攻与掷骰结算" : "本轮掷骰结算";
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "dice-tray-close";
-    closeBtn.textContent = "✕ 收起";
+    closeBtn.textContent = "收起";
     closeBtn.onclick = hide;
     header.append(title, closeBtn);
 

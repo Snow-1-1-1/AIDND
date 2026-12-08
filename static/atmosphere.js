@@ -122,7 +122,7 @@
     const btn = document.querySelector("#fx-toggle");
     if (!btn) return;
     btn.setAttribute("aria-pressed", String(!muted));
-    btn.textContent = muted ? "🔇 静音" : "🔊 音效";
+    btn.textContent = muted ? "音效 · 静" : "音效 · 开";
     btn.title = muted ? "开启桌面掷骰与翻页音效" : "静音桌面音效";
   }
 

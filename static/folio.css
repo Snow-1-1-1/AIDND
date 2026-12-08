@@ -39,8 +39,9 @@ body.folio-edition {
   justify-content: space-between;
   gap: 16px;
   padding: 9px 24px 0;
-  border-bottom: 1.5px solid #c6b692;
-  background: linear-gradient(180deg, #f3ecda 0%, #ede3cc 100%);
+  border-bottom: 1.5px solid #c4b38d;
+  box-shadow: 0 1px 0 rgba(255, 252, 244, .75), 0 3px 0 rgba(196, 179, 141, .35);
+  background: linear-gradient(180deg, #f4eddc 0%, #ece2ca 100%);
 }
 
 .folio-brand {
@@ -210,54 +211,61 @@ body.folio-edition #combat-difficulty:hover {
 }
 
 body.folio-edition #switch-table,
+body.folio-edition .top-fx-btn {
+  border: 0;
+  border-bottom: 1px solid #c4b38d;
+  border-radius: 0;
+  background: transparent;
+  color: #36453c;
+  font: 600 11.5px var(--sans);
+  padding: 2px 4px;
+  cursor: pointer;
+  box-shadow: none;
+  transition: color .15s, border-color .15s, background .15s;
+}
+body.folio-edition #switch-table:not(:disabled):hover,
+body.folio-edition .top-fx-btn:hover {
+  background: rgba(25, 53, 41, .07);
+  border-bottom-color: var(--folio-ink-forest);
+  color: var(--folio-ink-forest);
+}
+body.folio-edition .top-fx-btn[aria-pressed="false"] {
+  opacity: .62;
+  border-bottom-style: dashed;
+}
+
 body.folio-edition #place-notes,
 .colophon-link {
-  border: 1px solid #c7b793;
+  border: 1px solid #c4b38d;
   border-radius: 2px;
-  background: rgba(255, 252, 244, .78);
+  background: rgba(25, 53, 41, .07);
   color: var(--folio-ink-forest);
   font: 600 11.5px var(--sans);
-  padding: 2px 9px;
+  padding: 2px 8px;
   cursor: pointer;
   box-shadow: none;
   transition: background .15s, border-color .15s, color .15s;
 }
-body.folio-edition #switch-table:not(:disabled):hover,
 body.folio-edition #place-notes:hover,
 .colophon-link:hover {
   background: var(--folio-ink-forest);
   border-color: var(--folio-ink-forest);
   color: #f8edd2;
 }
-body.folio-edition #place-notes {
-  border-color: rgba(25, 53, 41, .35);
-  background: rgba(25, 53, 41, .08);
-}
-
-body.folio-edition .top-fx-btn {
-  border: 1px solid #c9ba98;
-  border-radius: 3px;
-  background: rgba(255, 252, 244, .7);
-  color: #3f483f;
-  padding: 2px 8px;
-  font-size: 11.5px;
-  font-weight: 600;
-}
-body.folio-edition .top-fx-btn:hover { background: var(--folio-ink-forest); color: #f8edd2; border-color: var(--folio-ink-forest); }
-body.folio-edition .top-fx-btn[aria-pressed="false"] { opacity: .58; }
 
 body.folio-edition .save-status {
-  margin-left: 0;
-  padding: 2px 8px;
-  border-radius: 3px;
-  background: rgba(30, 61, 48, .08);
-  border: 1px solid rgba(30, 61, 48, .22);
-  color: var(--folio-ink-forest);
+  margin-left: 2px;
+  padding: 1px 0 1px 8px;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid #cbbd9c;
+  color: #5b5343;
   font-size: 11.5px;
 }
-body.folio-edition .save-status i { background: #2c7a56; box-shadow: none; }
+body.folio-edition .save-status i { background: #2c7a56; box-shadow: none; width: 6px; height: 6px; }
 body.folio-edition .save-status.busy i { background: #c48426; }
-body.folio-edition .save-status.error { background: rgba(143, 52, 40, .1); border-color: rgba(143, 52, 40, .3); color: var(--folio-crimson); }
+body.folio-edition .save-status.error { color: var(--folio-crimson); }
 body.folio-edition .save-status.error i { background: var(--folio-crimson); }
 
 /* ---------- Open-Book Two-Page Spread ---------- */
@@ -292,8 +300,9 @@ body.folio-edition .folio-left {
   display: flex;
   flex-direction: column;
   padding: 0 28px 14px 30px;
-  background: linear-gradient(90deg, #f6f0e2 0%, #f4eddd 95%, #e6dbc2 100%);
-  border-right: 1px solid #c9ba98;
+  background: linear-gradient(90deg, #f6f0e2 0%, #f5eedf 93%, #e5dac0 100%);
+  border-right: 1px solid #c5b48e;
+  box-shadow: inset -6px 0 14px -8px rgba(48, 36, 18, .22);
 }
 
 body.folio-edition .desk.in-combat .folio-left {
@@ -417,6 +426,7 @@ body.folio-edition .chat-dice {
   background: rgba(235, 224, 198, .28);
   box-shadow: none;
   font: 500 12.5px/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
   color: #3f382b;
 }
 
@@ -520,7 +530,7 @@ body.folio-edition #send:hover:not(:disabled) {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--folio-page-right);
+  background: linear-gradient(90deg, #efe6d1 0%, #f8f3e6 3%, #f8f3e6 100%);
   overflow: hidden;
 }
 
@@ -687,10 +697,10 @@ body.folio-edition .desk.in-combat .hud-hp-meta {
   font-size: 11px;
   white-space: nowrap;
 }
-body.folio-edition .desk.in-combat .hud-hp-val { font-size: 12px; }
+body.folio-edition .desk.in-combat .hud-hp-val { font-size: 12px; font-variant-numeric: tabular-nums; }
 body.folio-edition .desk.in-combat .hp-track { height: 3px; }
 
-/* Inline AC / Speed / Initiative Stamps */
+/* Inline AC / Speed / Initiative Stamps (unified engraved brass-topped ledger!) */
 body.folio-edition .desk.in-combat .hud-stats {
   display: inline-flex;
   flex: 0 0 auto;
@@ -708,7 +718,17 @@ body.folio-edition .desk.in-combat .hud-stat {
   padding: 3px 8px;
   text-align: left;
   white-space: nowrap;
+  background: #fcf8ee;
+  border: 1px solid #cfc1a0;
 }
+body.folio-edition .desk.in-combat .hud-stat.accent {
+  background: #f3ead5;
+  border-color: #bfa675;
+  border-top: 2px solid var(--folio-ink-forest);
+  color: var(--folio-ink-forest);
+}
+body.folio-edition .desk.in-combat .hud-stat.accent small { color: #5b5240; }
+body.folio-edition .desk.in-combat .hud-stat.accent strong { color: var(--folio-ink-forest); }
 body.folio-edition .desk.in-combat .hud-stat small {
   font-size: 10.5px;
   margin: 0;
@@ -716,6 +736,7 @@ body.folio-edition .desk.in-combat .hud-stat small {
 body.folio-edition .desk.in-combat .hud-stat strong {
   font-size: 12.5px;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Inline Spell Slot Orbs inside Ribbon */
@@ -790,6 +811,7 @@ body.folio-edition .turn-budget {
   padding: 0;
   color: #5b5444;
   font: 500 12px var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 
 body.folio-edition .tactical-body {
@@ -944,21 +966,6 @@ body.folio-edition #tactics.battle-expanded {
   border-radius: 3px;
   padding: 12px 16px;
   box-shadow: 0 24px 70px rgba(24, 20, 12, .45);
-}
-
-/* Harmonized Editorial Dialogs (#sheet, #atlas, #reference-panel, #lobby) */
-body.folio-edition dialog {
-  border-radius: 3px;
-  border: 1.5px solid #bfa97e;
-  background: #f8f3e6;
-}
-body.folio-edition .dialog-head {
-  background: #efe7d4;
-  border-bottom: 1.5px solid #c6b692;
-}
-body.folio-edition .dialog-head h2 {
-  color: var(--folio-ink-forest);
-  font-family: var(--serif);
 }
 
 /* ---------- Responsive Mobile & Narrow Tablet ---------- */

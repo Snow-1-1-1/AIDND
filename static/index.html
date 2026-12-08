@@ -6,24 +6,25 @@
   <meta name="theme-color" content="#efe7d4">
   <title>旅人手记 · AI 地下城主</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/style.css?v=23">
-  <link rel="stylesheet" href="/static/sheet.css?v=23">
-  <link rel="stylesheet" href="/static/journal.css?v=23">
-  <link rel="stylesheet" href="/static/maps.css?v=23">
-  <link rel="stylesheet" href="/static/folio.css?v=23">
-  <script defer src="/static/atmosphere.js?v=23"></script>
-  <script defer src="/static/dice_tray.js?v=23"></script>
-  <script defer src="/static/battle_terrain.js?v=23"></script>
-  <script defer src="/static/battle_props.js?v=23"></script>
-  <script defer src="/static/combat_fx.js?v=23"></script>
-  <script defer src="/static/maps.js?v=23"></script>
-  <script defer src="/static/background.js"></script>
-  <script defer src="/static/sheet.js?v=23"></script>
-  <script defer src="/static/spells.js"></script>
-  <script defer src="/static/journal.js?v=23"></script>
-  <script defer src="/static/tactical.js?v=23"></script>
-  <script defer src="/static/app.js?v=23"></script>
-  <script defer src="/static/lobby.js"></script>
+  <link rel="stylesheet" href="/static/style.css?v=25">
+  <link rel="stylesheet" href="/static/sheet.css?v=25">
+  <link rel="stylesheet" href="/static/journal.css?v=25">
+  <link rel="stylesheet" href="/static/maps.css?v=25">
+  <link rel="stylesheet" href="/static/folio.css?v=25">
+  <link rel="stylesheet" href="/static/folio_modals.css?v=25">
+  <script defer src="/static/atmosphere.js?v=25"></script>
+  <script defer src="/static/dice_tray.js?v=25"></script>
+  <script defer src="/static/battle_terrain.js?v=25"></script>
+  <script defer src="/static/battle_props.js?v=25"></script>
+  <script defer src="/static/combat_fx.js?v=25"></script>
+  <script defer src="/static/maps.js?v=25"></script>
+  <script defer src="/static/background.js?v=25"></script>
+  <script defer src="/static/sheet.js?v=25"></script>
+  <script defer src="/static/spells.js?v=25"></script>
+  <script defer src="/static/journal.js?v=25"></script>
+  <script defer src="/static/tactical.js?v=25"></script>
+  <script defer src="/static/app.js?v=25"></script>
+  <script defer src="/static/lobby.js?v=25"></script>
 </head>
 <body class="folio-edition">
 <dialog id="lobby" aria-labelledby="lobby-title"><h1 id="lobby-title">战役大厅</h1><div id="lobby-content"></div><p id="lobby-error" role="status"></p></dialog>
@@ -56,7 +57,8 @@
       <label class="colophon-select">难度 <select id="combat-difficulty"></select></label>
       <span class="colophon-dot" aria-hidden="true">·</span>
       <button type="button" id="switch-table" class="colophon-link">切换战役</button>
-      <button type="button" id="fx-toggle" class="top-fx-btn" aria-pressed="true" title="静音桌面音效">🔊 音效</button>
+      <span class="colophon-dot" aria-hidden="true">·</span>
+      <button type="button" id="fx-toggle" class="top-fx-btn" aria-pressed="true" title="静音桌面音效">音效 · 开</button>
       <span class="save-status" role="status"><i></i><span id="status-label">正在读取</span></span>
     </div>
   </div>
@@ -79,7 +81,7 @@
         <textarea id="input" rows="2" maxlength="6000" placeholder="在此落笔写下你的行动，或与地下城主交谈……" disabled></textarea>
         <div class="composer-footer">
           <span class="shortcut">Enter 落笔发送 · Shift + Enter 换行 · D&amp;D 5e (2014)</span>
-          <button id="send" type="submit" disabled>落笔发送<i data-icon="arrow"></i></button>
+          <button id="send" type="submit" disabled>落笔发送</button>
         </div>
       </form>
     </section>
@@ -105,10 +107,10 @@
                 <button type="button" data-map="in" aria-label="放大战棋">＋</button>
                 <button type="button" data-map="out" aria-label="缩小战棋">−</button>
                 <button type="button" data-map="reset" title="居中适配全部单位">居中</button>
-                <button type="button" data-map="labels" aria-pressed="false" title="切换敌方编号简标/全名">🏷 简标</button>
-                <button type="button" data-map="replay" title="重放上一轮掷骰与战斗演出">▶ 重放</button>
+                <button type="button" data-map="labels" aria-pressed="false" title="切换敌方编号简标/全名">简标</button>
+                <button type="button" data-map="replay" title="重放上一轮掷骰与战斗演出">重放</button>
                 <label class="template-pick">范围尺 <select id="map-template"><option value="">关闭</option><option value="cone">15尺锥形</option><option value="sphere">20尺球形</option><option value="range">30尺射程</option></select></label>
-                <button type="button" data-map="expand" aria-pressed="false">⛶ 放大战场</button>
+                <button type="button" data-map="expand" aria-pressed="false">全屏战图</button>
               </div>
               <div class="battle-map" tabindex="0" aria-label="2D 俯视战棋桌，每格五尺"></div>
               <div class="target-popover" hidden role="region" aria-label="已选目标"></div>

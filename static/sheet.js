@@ -699,7 +699,7 @@ function drawGear(root,card) {
     const q = gearSearch.trim().toLowerCase();
     const match = (it) => !q || (it.name||"").toLowerCase().includes(q) || (it.detail||"").toLowerCase().includes(q);
     const groupsToShow = gearFilter === "all" ? ["combat","arcane","supply"] : [gearFilter];
-    const groupTitles = {combat:"⚔ 武器与防具", arcane:"✦ 施法器、消耗品与关键物品", supply:"🎒 冒险杂物与补给"};
+    const groupTitles = {combat:"武器与防具", arcane:"施法器与关键物品", supply:"冒险杂物与补给"};
     let shown = 0;
 
     for (const key of groupsToShow) {

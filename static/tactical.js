@@ -84,7 +84,7 @@ function setExpanded(next) {
   document.body.classList.toggle("battle-modal-open", battleExpanded);
   if (expandBtn) {
     expandBtn.setAttribute("aria-pressed", String(battleExpanded));
-    expandBtn.textContent = battleExpanded ? "✕ 收起战场" : "⛶ 放大战场";
+    expandBtn.textContent = battleExpanded ? "收起战图" : "全屏战图";
   }
   if (battleExpanded && !tacticalDetails.open) tacticalDetails.open = true;
   syncLayoutState();
@@ -332,14 +332,16 @@ function drawBattleMap() {
   svgNode("stop", { offset: "65%", "stop-color": "#000", "stop-opacity": "0" }, vigGrad);
   svgNode("stop", { offset: "100%", "stop-color": biome.vignette, "stop-opacity": "1" }, vigGrad);
 
-  // Token gradients (Emerald Ally / Oxblood Foe)
-  const allyGrad = svgNode("radialGradient", { id: "tok-ally", cx: "35%", cy: "30%", r: "70%" }, defs);
-  svgNode("stop", { offset: "0%", "stop-color": "#37775c" }, allyGrad);
-  svgNode("stop", { offset: "100%", "stop-color": "#1a3e30" }, allyGrad);
+  // Collector's Enamel & Wax Seal Token Gradients (Forest Emerald Ally / Cinnabar Lacquer Foe)
+  const allyGrad = svgNode("radialGradient", { id: "tok-ally", cx: "32%", cy: "26%", r: "74%" }, defs);
+  svgNode("stop", { offset: "0%", "stop-color": "#45896b" }, allyGrad);
+  svgNode("stop", { offset: "52%", "stop-color": "#235440" }, allyGrad);
+  svgNode("stop", { offset: "100%", "stop-color": "#143125" }, allyGrad);
 
-  const foeGrad = svgNode("radialGradient", { id: "tok-foe", cx: "35%", cy: "30%", r: "70%" }, defs);
-  svgNode("stop", { offset: "0%", "stop-color": "#b44738" }, foeGrad);
-  svgNode("stop", { offset: "100%", "stop-color": "#6b2219" }, foeGrad);
+  const foeGrad = svgNode("radialGradient", { id: "tok-foe", cx: "32%", cy: "26%", r: "74%" }, defs);
+  svgNode("stop", { offset: "0%", "stop-color": "#c95844" }, foeGrad);
+  svgNode("stop", { offset: "52%", "stop-color": "#943225" }, foeGrad);
+  svgNode("stop", { offset: "100%", "stop-color": "#5e1c14" }, foeGrad);
 
   // Crisp 2D 5ft minor + 25ft major square grid patterns
   const cell = 5 * scale;
@@ -433,13 +435,13 @@ function drawBattleMap() {
       const cw = estimateLabelWidth(callout) + 6;
       const cx = Math.max(8, Math.min(width - cw - 8, b[0] - cw / 2));
       const cy = Math.max(40, Math.min(height - 26, b[1] - ringR - 25));
-      svgNode("rect", { x: cx, y: cy, width: cw, height: 20, rx: 10, fill: "rgba(25, 44, 36, .92)", stroke: "#dfc080", "stroke-width": 1.2 }, guide);
-      svgNode("text", { x: cx + cw / 2, y: cy + 14, "text-anchor": "middle", class: "measure-pill-text", fill: "#fff5d8" }, guide, callout);
+      svgNode("rect", { x: cx, y: cy, width: cw, height: 20, rx: 2.5, fill: "rgba(23, 42, 34, .94)", stroke: "#d4b36a", "stroke-width": 1.1 }, guide);
+      svgNode("text", { x: cx + cw / 2, y: cy + 14, "text-anchor": "middle", class: "measure-pill-text", fill: "#faf0d4" }, guide, callout);
     } else if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= 46 && mx >= 0 && mx <= width && my >= 0 && my <= height) {
       const bw = estimateLabelWidth(distTxt);
       const pillY = Math.max(40, Math.min(height - 24, my - 24));
-      svgNode("rect", { x: mx - bw / 2, y: pillY, width: bw, height: 19, rx: 9.5, fill: "#1e372d", stroke: "#dfc080", "stroke-width": 1.2 }, guide);
-      svgNode("text", { x: mx, y: pillY + 13.5, "text-anchor": "middle", class: "measure-pill-text", fill: "#fff5d8" }, guide, distTxt);
+      svgNode("rect", { x: mx - bw / 2, y: pillY, width: bw, height: 19, rx: 2.5, fill: "#193328", stroke: "#d4b36a", "stroke-width": 1.1 }, guide);
+      svgNode("text", { x: mx, y: pillY + 13.5, "text-anchor": "middle", class: "measure-pill-text", fill: "#faf0d4" }, guide, distTxt);
     }
   }
 
@@ -541,14 +543,14 @@ function drawBattleMap() {
       svgNode("circle", { cx: x, cy: y, r: tokenR + 7.5, fill: "none", stroke: "#c44536", "stroke-width": 1.8, "stroke-dasharray": "4 3" }, g);
     }
 
-    // Token coin body
-    const rim = isActive ? "#f0cf82" : u.ally ? "#e4d2a4" : u.wound === "重伤" ? "#f29d7a" : "#f5e9cf";
+    // Token coin body (collector's brass-rimmed enamel & wax seal disc)
+    const rim = isActive ? "#efd083" : u.ally ? "#dfc896" : u.wound === "重伤" ? "#f0a082" : "#ebd8b5";
     const disc = svgNode("circle", {
       cx: x, cy: y, r: tokenR,
       fill: u.ally ? "url(#tok-ally)" : "url(#tok-foe)",
-      stroke: rim, "stroke-width": isActive ? 2.8 : 2.1
+      stroke: rim, "stroke-width": isActive ? 2.6 : 2.0
     }, g);
-    svgNode("circle", { cx: x, cy: y, r: tokenR - 3, fill: "none", stroke: "rgba(255, 248, 226, .28)", "stroke-width": 1 }, g);
+    svgNode("circle", { cx: x, cy: y, r: tokenR - 2.9, fill: "none", stroke: "rgba(246, 224, 168, .44)", "stroke-width": 0.9 }, g);
 
     // Centered crisp token glyph
     svgNode("text", { x, y: y + 4.5, "text-anchor": "middle", class: "token-glyph", fill: "#fff7e2" }, g, tokenGlyph(u, u.foeIndex));
@@ -675,15 +677,15 @@ function drawBattleMap() {
       }, labelLayer);
     }
 
-    const bgFill = isTerrain ? "rgba(248, 243, 229, .92)" : m.ally ? "rgba(250, 247, 238, .94)" : "rgba(253, 246, 238, .94)";
-    const bdStroke = isTerrain ? "rgba(142, 128, 98, .6)" : m.ally ? "rgba(38, 92, 68, .55)" : "rgba(154, 58, 46, .55)";
-    const txtColor = isTerrain ? "#4d4536" : m.ally ? "#1b4433" : "#7e2a20";
-    svgNode("rect", { x: lx, y: ly, width: bw, height: bh, rx: bh / 2, fill: bgFill, stroke: bdStroke, "stroke-width": 1 }, labelLayer);
+    const bgFill = isTerrain ? "rgba(250, 245, 232, .94)" : m.ally ? "rgba(252, 248, 238, .96)" : "rgba(253, 246, 238, .95)";
+    const bdStroke = isTerrain ? "rgba(154, 134, 96, .75)" : m.ally ? "rgba(25, 53, 41, .68)" : "rgba(143, 52, 40, .65)";
+    const txtColor = isTerrain ? "#3e3729" : m.ally ? "#193529" : "#7e2a20";
+    svgNode("rect", { x: lx, y: ly, width: bw, height: bh, rx: 2.2, fill: bgFill, stroke: bdStroke, "stroke-width": 1 }, labelLayer);
     svgNode("text", { x: lx + titleW / 2, y: ly + bh * 0.72, "text-anchor": "middle", class: "vtt-label-text", fill: txtColor }, labelLayer, title);
     if (coverTag) {
       const txBox = lx + titleW - 1;
       const twBox = tagW + 1.5;
-      svgNode("rect", { x: txBox, y: ly + 1.5, width: twBox, height: bh - 3, rx: (bh - 3) / 2, fill: "#1d3d31", stroke: "#d9b76a", "stroke-width": 0.75 }, labelLayer);
+      svgNode("rect", { x: txBox, y: ly + 1.5, width: twBox, height: bh - 3, rx: 1.5, fill: "#193529", stroke: "#c9a456", "stroke-width": 0.75 }, labelLayer);
       svgNode("text", { x: txBox + twBox / 2, y: ly + bh * 0.72, "text-anchor": "middle", class: "cover-badge-text", fill: "#faf0d4" }, labelLayer, coverTag);
     }
   }
@@ -701,28 +703,44 @@ function drawBattleMap() {
   // Append overlays cleanly in z-order (real scene props sit below unit tokens so tokens are never hidden!)
   svg.append(overlay, propLayer, tokenLayer, guide, labelLayer, fxLayer);
 
-  // Tasteful Cartographer HUD overlays: Top-left biome pill (when width allows clear spacing from top-right tools) + bottom-left compass & scale bar
+  // Tasteful Cartographer HUD overlays: Engraved top-left biome plate + bottom-left 8-point compass rose & alternating surveyor scale bar
   const hudLayer = svgNode("g", { "pointer-events": "none" }, svg);
   if (width >= 475) {
     const badgeText = biome.label + " · 5 尺/格";
-    const badgeW = estimateLabelWidth(badgeText) + 4;
-    svgNode("rect", { x: 10, y: 8, width: badgeW, height: 21, rx: 10.5, fill: "rgba(25, 42, 36, .76)", stroke: "rgba(220, 190, 128, .45)", "stroke-width": 1 }, hudLayer);
-    svgNode("text", { x: 10 + badgeW / 2, y: 22, "text-anchor": "middle", class: "hud-svg-text", fill: "#f6e9c8" }, hudLayer, badgeText);
+    const badgeW = estimateLabelWidth(badgeText) + 6;
+    svgNode("rect", { x: 11, y: 10, width: badgeW, height: 22, rx: 2, fill: "rgba(25, 53, 41, .88)", stroke: "#c5a15a", "stroke-width": 1 }, hudLayer);
+    svgNode("rect", { x: 13, y: 12, width: badgeW - 4, height: 18, rx: 1, fill: "none", stroke: "rgba(232, 202, 138, .3)", "stroke-width": 0.6 }, hudLayer);
+    svgNode("text", { x: 11 + badgeW / 2, y: 24.5, "text-anchor": "middle", class: "hud-svg-text", fill: "#f8edd2" }, hudLayer, badgeText);
   }
 
-  // Crisp bottom-left scale bar + subtle mini compass rose right beside it (leaving top-right clean for map tools!)
-  const rulerY = height - 10;
+  // Bottom-left 8-point cartographer's compass rose + alternating dark/ivory surveyor's scale bar
+  const rulerY = height - 12;
   const rulerFeet = Math.max(5, Math.round(58 / scale / 5) * 5);
   const rulerPx = rulerFeet * scale;
-  const crx = 22, cry = rulerY - 3;
-  svgNode("circle", { cx: crx, cy: cry, r: 10.5, fill: "rgba(25, 42, 36, .74)", stroke: "rgba(220, 190, 128, .55)", "stroke-width": 1 }, hudLayer);
-  svgNode("polygon", { points: `${crx},${cry - 7} ${crx + 2.5},${cry} ${crx},${cry - 1.5} ${crx - 2.5},${cry}`, fill: "#e6c57f" }, hudLayer);
-  svgNode("polygon", { points: `${crx},${cry + 7} ${crx + 2},${cry} ${crx},${cry + 1.5} ${crx - 2},${cry}`, fill: "rgba(230, 197, 127, .38)" }, hudLayer);
-  svgNode("rect", { x: 38, y: rulerY - 12, width: rulerPx + 36, height: 18, rx: 9, fill: "rgba(250, 245, 232, .85)", stroke: "rgba(156, 140, 106, .5)", "stroke-width": 1 }, hudLayer);
-  line([46, rulerY - 3], [46 + rulerPx, rulerY - 3], { stroke: "#5c503a", "stroke-width": 1.6 }, hudLayer);
-  line([46, rulerY - 6], [46, rulerY], { stroke: "#5c503a", "stroke-width": 1.4 }, hudLayer);
-  line([46 + rulerPx, rulerY - 6], [46 + rulerPx, rulerY], { stroke: "#5c503a", "stroke-width": 1.4 }, hudLayer);
-  svgNode("text", { x: 50 + rulerPx, y: rulerY + 0.5, class: "scale-text", fill: "#463e2e" }, hudLayer, rulerFeet + "尺");
+  const crx = 24, cry = rulerY - 4;
+  svgNode("circle", { cx: crx, cy: cry, r: 12, fill: "rgba(25, 53, 41, .84)", stroke: "#c5a15a", "stroke-width": 1.1 }, hudLayer);
+  svgNode("circle", { cx: crx, cy: cry, r: 9.2, fill: "none", stroke: "rgba(232, 202, 138, .35)", "stroke-width": 0.6 }, hudLayer);
+  // Subtle NE/SE/SW/NW secondary star points
+  svgNode("polygon", { points: `${crx + 5},${cry - 5} ${crx + 1.5},${cry} ${crx + 5},${cry + 5} ${crx},${cry + 1.5} ${crx - 5},${cry + 5} ${crx - 1.5},${cry} ${crx - 5},${cry - 5} ${crx},${cry - 1.5}`, fill: "rgba(220, 192, 128, .34)" }, hudLayer);
+  // Cardinal E/W/S fine needles + N gilded crimson spearhead
+  svgNode("polygon", { points: `${crx},${cry + 8.5} ${crx + 2},${cry} ${crx - 2},${cry}`, fill: "rgba(234, 212, 158, .55)" }, hudLayer);
+  svgNode("polygon", { points: `${crx + 8.5},${cry} ${crx},${cry + 1.8} ${crx},${cry - 1.8}`, fill: "rgba(234, 212, 158, .55)" }, hudLayer);
+  svgNode("polygon", { points: `${crx - 8.5},${cry} ${crx},${cry + 1.8} ${crx},${cry - 1.8}`, fill: "rgba(234, 212, 158, .55)" }, hudLayer);
+  svgNode("polygon", { points: `${crx},${cry - 9} ${crx + 2.6},${cry} ${crx},${cry - 1.5} ${crx - 2.6},${cry}`, fill: "#ecc876" }, hudLayer);
+  svgNode("circle", { cx: crx, cy: cry, r: 1.5, fill: "#983226", stroke: "#f8edd2", "stroke-width": 0.6 }, hudLayer);
+
+  // Surveyor's alternating ink/ivory scale bar plate
+  svgNode("rect", { x: 42, y: rulerY - 13, width: rulerPx + 38, height: 18, rx: 2, fill: "rgba(250, 245, 232, .92)", stroke: "rgba(154, 134, 96, .75)", "stroke-width": 1 }, hudLayer);
+  const segs = 2;
+  const segW = rulerPx / segs;
+  for (let i = 0; i < segs; i++) {
+    svgNode("rect", {
+      x: 49 + i * segW, y: rulerY - 6, width: segW, height: 4,
+      fill: i % 2 === 0 ? "#193529" : "#fcf8ee",
+      stroke: "#193529", "stroke-width": 0.85
+    }, hudLayer);
+  }
+  svgNode("text", { x: 54 + rulerPx, y: rulerY - 0.5, class: "scale-text", fill: "#2c342e" }, hudLayer, rulerFeet + "尺");
 
   // AoE Spell Template interactive painter (exact 2D square grid + glowing geometry)
   paintPointer = (px, py) => {
@@ -796,7 +814,7 @@ tacticalPanel.querySelector(".map-tools").addEventListener("click", event => {
     case "labels": {
       showFullLabels = !showFullLabels;
       btn.setAttribute("aria-pressed", String(showFullLabels));
-      btn.textContent = showFullLabels ? "🏷 全名" : "🏷 简标";
+      btn.textContent = showFullLabels ? "全名" : "简标";
       drawBattleMap();
       return;
     }
