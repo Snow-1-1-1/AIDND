@@ -6,17 +6,17 @@
   <meta name="theme-color" content="#12211d">
   <title>旅人手记 · AI 地下城主</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/style.css?v=3">
-  <link rel="stylesheet" href="/static/sheet.css?v=3">
-  <link rel="stylesheet" href="/static/journal.css?v=3">
-  <link rel="stylesheet" href="/static/maps.css?v=3">
-  <script defer src="/static/maps.js"></script>
+  <link rel="stylesheet" href="/static/style.css?v=6">
+  <link rel="stylesheet" href="/static/sheet.css?v=6">
+  <link rel="stylesheet" href="/static/journal.css?v=6">
+  <link rel="stylesheet" href="/static/maps.css?v=6">
+  <script defer src="/static/maps.js?v=6"></script>
   <script defer src="/static/background.js"></script>
-  <script defer src="/static/sheet.js"></script>
+  <script defer src="/static/sheet.js?v=6"></script>
   <script defer src="/static/spells.js"></script>
   <script defer src="/static/journal.js"></script>
   <script defer src="/static/tactical.js"></script>
-  <script defer src="/static/app.js"></script>
+  <script defer src="/static/app.js?v=6"></script>
   <script defer src="/static/lobby.js"></script>
 </head>
 <body>
@@ -75,9 +75,8 @@
           </div>
         </form>
       </section>
-      <aside class="overview" aria-label="冒险概览">
-        <section><div class="section-head"><h2>冒险队伍</h2><button class="inline-button" data-panel="party" aria-label="查看角色卡"><i data-icon="chevron"></i></button></div><div id="summary-party"></div></section>
-        <section><div class="section-head"><h2>冒险日志</h2><button class="inline-button" data-panel="journal" aria-label="查看完整冒险日志"><i data-icon="chevron"></i></button></div><div id="summary-journal"></div></section>
+      <aside class="overview" aria-label="角色状态面板">
+        <section class="overview-party"><div class="section-head"><h2>冒险队伍</h2><button class="inline-button" data-panel="party" aria-label="查看角色卡"><i data-icon="chevron"></i></button></div><div id="summary-party"></div></section>
       </aside>
     </div>
   </main>

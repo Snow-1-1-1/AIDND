@@ -793,21 +793,176 @@ details ul, .ruled-list { padding-left: 20px; margin: 7px 0 2px; line-height: 1.
 }
 
 .hp-track {
-  height: 8px;
+  height: 10px;
   border-radius: 999px;
   background: #dad2bd;
-  margin: 7px 0 5px;
+  margin: 6px 0 2px;
   width: 100%;
   overflow: hidden;
-  box-shadow: inset 0 1px 2px rgba(26, 36, 28, .22);
+  box-shadow: inset 0 1px 3px rgba(26, 36, 28, .22);
 }
 .hp-track span {
   height: 100%;
   display: block;
   border-radius: 999px;
-  background: linear-gradient(90deg, #2f704c 0%, #579d64 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32);
+  background: linear-gradient(90deg, #2d734c 0%, #57a165 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34);
   transition: width .35s var(--ease);
+}
+.hp-track span.warn { background: linear-gradient(90deg, #b97a22 0%, #dfa544 100%); }
+.hp-track span.low { background: linear-gradient(90deg, #9d2e22 0%, #d45545 100%); }
+
+/* Hero Command HUD (Right Sidebar) */
+.overview-party { border-bottom: 0; padding-bottom: 12px; }
+.member.hud-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 11px;
+  padding: 15px 14px 13px;
+  background: linear-gradient(180deg, #fdfbf4 0%, #f5efe0 100%);
+  border: 1px solid #d1c3a1;
+  border-top: 3px solid var(--emerald);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(24, 38, 30, .07);
+}
+.hud-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 2px;
+  margin: -2px;
+}
+.hud-head:hover h3 { color: var(--emerald); }
+.hud-ident { flex: 1; min-width: 0; }
+.hud-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.hud-title-row h3 { margin: 0; font: 700 17px/1.25 var(--serif); color: #193228; }
+.hud-lv {
+  font: 700 11px Georgia, var(--sans);
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #23493a;
+  color: #f6e1ad;
+  letter-spacing: .03em;
+}
+.hud-sub { margin-top: 2px; font-size: 12px; color: var(--muted); }
+
+.hud-hp { display: flex; flex-direction: column; }
+.hud-hp-meta { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: #546458; }
+.hud-hp-val { font: 700 14px Georgia, var(--sans); font-variant-numeric: tabular-nums; color: #1d593a; }
+.hud-hp-val.warn { color: #9c6013; }
+.hud-hp-val.low { color: #9d2a1f; }
+
+.hud-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.hud-stat {
+  border: 1px solid #d4c7a9;
+  border-radius: 8px;
+  background: #faf6eb;
+  padding: 7px 5px 6px;
+  text-align: center;
+}
+.hud-stat small { display: block; font-size: 10.5px; color: #647164; margin-bottom: 2px; }
+.hud-stat strong { display: block; font: 700 16px/1.15 Georgia, var(--serif); color: #1d352b; font-variant-numeric: tabular-nums; }
+.hud-stat.accent {
+  background: linear-gradient(155deg, #224638 0%, #163026 100%);
+  border-color: rgba(212, 179, 114, .55);
+  box-shadow: 0 2px 8px rgba(18, 40, 31, .2);
+}
+.hud-stat.accent small { color: #dec183; }
+.hud-stat.accent strong { color: #fff7e0; font-size: 18px; }
+
+.hud-block {
+  background: #f2ead8;
+  border: 1px solid #d7caa8;
+  border-radius: 9px;
+  padding: 9px 11px;
+  cursor: pointer;
+  transition: border-color .16s var(--ease), background-color .16s var(--ease);
+}
+.hud-block:hover { border-color: var(--gold); background: #efe5ce; }
+.hud-block-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #465a4c;
+  margin-bottom: 4px;
+}
+.hud-block-head small { font-weight: 400; color: #7a8375; font-size: 11px; }
+.hud-gold { font: 700 13px Georgia, var(--sans); color: #8c631c; font-variant-numeric: tabular-nums; }
+.hud-gear-line { font-size: 12px; line-height: 1.5; color: #2b3c33; margin: 0; }
+
+/* Arcane Spell Slot Orbs (Shared across HUD, Character Sheet & Spells) */
+.hud-slot-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+.hud-slot-rank { font-size: 11.5px; font-weight: 600; color: #27483a; min-width: 34px; }
+.slot-orbs { display: inline-flex; align-items: center; gap: 5px; flex: 1; flex-wrap: wrap; }
+.slot-orb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+.slot-orb.lit {
+  background: radial-gradient(circle at 35% 30%, #b7eeff 0%, #3a8cb8 52%, #1d4e72 100%);
+  border: 1px solid #1a4666;
+  box-shadow: 0 0 7px rgba(64, 158, 206, .58), inset 0 1px 2px rgba(255, 255, 255, .7);
+}
+.slot-orb.lit.pact {
+  background: radial-gradient(circle at 35% 30%, #ebbdff 0%, #8347ad 55%, #4b236c 100%);
+  border-color: #451e65;
+  box-shadow: 0 0 7px rgba(149, 85, 202, .55), inset 0 1px 2px rgba(255, 255, 255, .6);
+}
+.slot-orb.empty {
+  background: #d7cfbb;
+  border: 1px solid #b5aa91;
+  box-shadow: inset 0 1px 2px rgba(32, 28, 20, .24);
+}
+.hud-slot-num { font: 700 12px Georgia, serif; color: #224a3b; font-variant-numeric: tabular-nums; }
+.hud-slot-num.spent { color: #8c5a4d; }
+
+.hud-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.hud-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+.hud-chip.buff { background: #dff0ea; border-color: #a9d1c2; color: #1b5744; }
+.hud-chip.arcane { background: #e3eef7; border-color: #a8c7e0; color: #1e4d70; }
+.hud-chip.gold { background: #f8ebc8; border-color: #dbb96e; color: #7a5414; }
+.hud-chip.res { background: #ece5d2; border-color: #cfc2a1; color: #44574a; }
+.hud-chip.warn { background: #f8e2de; border-color: #dfa69c; color: #8e2c21; }
+
+.hud-actions { display: flex; gap: 6px; padding-top: 2px; }
+.hud-btn {
+  flex: 1;
+  border: 1px solid #c6ba9c;
+  border-radius: 7px;
+  background: #faf6eb;
+  color: #234939;
+  padding: 5px 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.hud-btn:hover {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #fff7e2;
+  transform: translateY(-1px);
 }
 
 .preview-entry {
@@ -971,6 +1126,7 @@ dialog::backdrop {
   gap: 12px;
   background: linear-gradient(180deg, #1b312b 0%, #142520 100%);
   color: #f8edd0;
+  box-shadow: 0 4px 14px rgba(10, 22, 17, .24);
   position: sticky;
   top: 0;
   z-index: 2;

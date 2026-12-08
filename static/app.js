@@ -301,40 +301,177 @@ function renderMessages(scrollToEnd, animateId = null) {
   refreshIcons(log);
   log.scrollTop = scrollToEnd ? log.scrollHeight : oldScroll + log.scrollHeight - oldHeight;
 }
+function initiativeText(card) {
+  const dex = card?.abilities?.dex;
+  if (dex == null) return "—";
+  let mod = Math.floor((dex - 10) / 2);
+  if ([...(card.feats || []), ...(card.features || [])].some(f => /警觉/.test(String(f)))) mod += 5;
+  if (card.jack_of_all_trades?.bonus) mod += card.jack_of_all_trades.bonus;
+  return mod >= 0 ? "+" + mod : String(mod);
+}
+function formatGold(cp) {
+  if (typeof cp !== "number" || Number.isNaN(cp)) return null;
+  return (cp / 100).toLocaleString("zh-CN", {maximumFractionDigits: 2}) + " 金币";
+}
+function buildSlotOrbs(card) {
+  const cap = card.slot_max || card.slots || [];
+  const cur = card.slots || cap;
+  const rows = [];
+  if (cap.length && !card.pact?.standalone) {
+    cap.forEach((max, i) => {
+      const rem = cur[i] ?? 0;
+      const total = Math.max(max || 0, rem || 0);
+      if (!total) return;
+      rows.push({rank: (i + 1) + " 环", rem, total, pact: false});
+    });
+  }
+  if (card.pact) {
+    rows.push({rank: "契约 " + card.pact.rank + " 环", rem: card.pact.remaining || 0, total: Math.max(card.pact.max || 0, card.pact.remaining || 0), pact: true});
+  }
+  return rows;
+}
 function renderOverview() {
   const members = $("#summary-party");
   members.replaceChildren();
   for (const {label,key,card} of cardEntries()) {
-    const row = element("div","member");
-    const mark = element("span","member-icon" + (card ? "" : " empty"));
-    mark.append(icon(key === "hero" ? "shield" : "party"));
-    const data = element("div");
-    if (card) {
-      data.append(element("h3","",card.name), element("p","",[label,card.class,"等级 " + card.level].filter(Boolean).join(" · ")));
-      const track = element("div","hp-track"), health = element("span");
-      health.style.width = Math.min(100,Math.max(0,100*(card.hp || 0)/(card.max_hp || 1))) + "%";
-      track.append(health);
-      data.append(track, element("p","","生命 " + card.hp + " / " + card.max_hp + (card.temp_hp>0 ? " · 临时 +" + card.temp_hp : "")));
-      if (card.mount) data.append(element("p","","坐骑 " + card.mount.name));
-    } else {
-      data.append(element("h3","",label),element("p","", key === "hero" ? "等待创建角色" : "尚未同行"));
+    const row = element("article","member" + (card ? " hud-card" : ""));
+    const openTab = (tab) => { selectedActor = key; characterTab = tab; selectPanel(tab === "gear" ? "inventory" : "party", true); };
+    if (!card) {
+      const head = element("div","hud-head");
+      const mark = element("span","member-icon empty");
+      mark.append(icon(key === "hero" ? "shield" : "party"));
+      const data = element("div");
+      data.append(element("h3","",label), element("p","", key === "hero" ? "等待创建角色" : "尚未同行"));
+      head.append(mark, data);
+      row.append(head);
+      row.tabIndex = 0;
+      row.setAttribute("role","button"); row.setAttribute("aria-label","查看" + label + "角色卡");
+      row.onclick = () => openTab("summary");
+      row.onkeydown = (event) => { if (["Enter"," "].includes(event.key)) { event.preventDefault(); row.click(); } };
+      members.append(row);
+      continue;
     }
-    row.append(mark,data);
-    row.tabIndex = 0;
-    row.setAttribute("role","button"); row.setAttribute("aria-label","查看" + label + "角色卡");
-    row.onclick = () => { selectedActor = key; selectPanel("party"); };
-    row.onkeydown = (event) => { if (["Enter"," "].includes(event.key)) { event.preventDefault(); row.click(); } };
+
+    const head = element("div","hud-head");
+    const mark = element("span","member-icon");
+    mark.append(icon(key === "hero" ? "shield" : "party"));
+    const ident = element("div","hud-ident");
+    const titleRow = element("div","hud-title-row");
+    titleRow.append(element("h3","",card.name), element("span","hud-lv","Lv." + card.level));
+    const subParts = [card.class, card.subclass, card.race].filter(Boolean);
+    ident.append(titleRow, element("p","hud-sub",subParts.join(" · ")));
+    head.append(mark, ident);
+    head.tabIndex = 0; head.setAttribute("role","button"); head.setAttribute("aria-label","打开" + card.name + "角色卡");
+    head.onclick = () => openTab("summary");
+    head.onkeydown = (e) => { if (["Enter"," "].includes(e.key)) { e.preventDefault(); openTab("summary"); } };
+    row.append(head);
+
+    // HP vitality bar with semantic color thresholds
+    const hpPct = Math.min(100, Math.max(0, 100 * (card.hp || 0) / (card.max_hp || 1)));
+    const hpTone = hpPct <= 30 ? "low" : hpPct <= 60 ? "warn" : "ok";
+    const hpBox = element("div","hud-hp");
+    const hpMeta = element("div","hud-hp-meta");
+    hpMeta.append(element("span","","生命值"), element("strong","hud-hp-val " + hpTone, (card.hp ?? 0) + " / " + (card.max_hp ?? 0) + (card.temp_hp > 0 ? " (+" + card.temp_hp + ")" : "")));
+    const track = element("div","hp-track"), health = element("span",hpTone);
+    health.style.width = hpPct + "%";
+    track.append(health);
+    hpBox.append(hpMeta, track);
+    row.append(hpBox);
+
+    // Core 3-column combat metrics: AC / Speed / Initiative
+    const initMod = initiativeText(card);
+    const spd = card.effective_speed ?? card.speed;
+    const statsGrid = element("div","hud-stats");
+    for (const [k, v, accent] of [["护甲 AC", card.ac ?? "—", true], ["速度", spd != null ? spd + " 尺" : "—", false], ["先攻", initMod, false]]) {
+      const tile = element("div","hud-stat" + (accent ? " accent" : ""));
+      tile.append(element("small","",k), element("strong","",v));
+      statsGrid.append(tile);
+    }
+    row.append(statsGrid);
+
+    // Spell slots / Arcane orbs (for spellcasters)
+    const slotRows = buildSlotOrbs(card);
+    if (slotRows.length) {
+      const slotsBox = element("div","hud-block hud-slots");
+      slotsBox.setAttribute("role","button"); slotsBox.tabIndex = 0;
+      slotsBox.setAttribute("aria-label","查看法术与法术位");
+      slotsBox.onclick = () => openTab("spell");
+      slotsBox.onkeydown = (e) => { if (["Enter"," "].includes(e.key)) { e.preventDefault(); openTab("spell"); } };
+      const sHead = element("div","hud-block-head");
+      sHead.append(element("span","","法术位"), element("small","","点按施法 ›"));
+      slotsBox.append(sHead);
+      for (const sr of slotRows) {
+        const line = element("div","hud-slot-row");
+        line.append(element("span","hud-slot-rank",sr.rank));
+        const orbs = element("span","slot-orbs");
+        for (let idx = 0; idx < sr.total; idx++) {
+          orbs.append(element("i","slot-orb" + (idx < sr.rem ? " lit" : " empty") + (sr.pact ? " pact" : "")));
+        }
+        line.append(orbs, element("b","hud-slot-num" + (sr.rem === 0 ? " spent" : ""), sr.rem + "/" + sr.total));
+        slotsBox.append(line);
+      }
+      row.append(slotsBox);
+    }
+
+    // Active status, concentration, class resources (concise scannable pills)
+    const chips = [];
+    if (card.inspiration) chips.push(["★ 激励", "gold"]);
+    if (card.concentration) chips.push(["专注 · " + card.concentration, "arcane"]);
+    for (const eff of card.active_effects || []) {
+      if (eff.name && eff.name !== card.concentration) chips.push(["✦ " + eff.name, "buff"]);
+    }
+    for (const [rName, rVal] of Object.entries(card.resources || {})) {
+      const txt = rVal.unlimited ? rName + " ∞" : rName + " " + rVal.remaining + "/" + rVal.max;
+      chips.push([txt, "res"]);
+    }
+    for (const cond of card.effective_conditions || []) chips.push([cond.name, "warn"]);
+    if (card.exhaustion) chips.push(["力竭 " + card.exhaustion + " 级", "warn"]);
+    if (card.mount) chips.push(["坐骑 · " + card.mount.name, "res"]);
+    if (chips.length) {
+      const chipWrap = element("div","hud-chips");
+      for (const [text, tone] of chips.slice(0, 6)) chipWrap.append(element("span","hud-chip " + tone, text));
+      row.append(chipWrap);
+    }
+
+    // Compact Equipped Gear + Coinage summary
+    const eqSlots = card.equipment_view?.slots || {};
+    const mainHand = eqSlots["主手"] || "";
+    const offHand = eqSlots["副手"] || "";
+    const bodyArmor = eqSlots["身体"] || "";
+    const goldText = formatGold(card.equipment_view?.wallet_cp);
+    const gearBar = element("div","hud-block hud-gear");
+    gearBar.setAttribute("role","button"); gearBar.tabIndex = 0;
+    gearBar.setAttribute("aria-label","打开装备与行囊");
+    gearBar.onclick = () => openTab("gear");
+    gearBar.onkeydown = (e) => { if (["Enter"," "].includes(e.key)) { e.preventDefault(); openTab("gear"); } };
+    const gHead = element("div","hud-block-head");
+    gHead.append(element("span","","随身战备"), goldText ? element("strong","hud-gold",goldText) : element("small","","背包 ›"));
+    gearBar.append(gHead);
+    const handText = [mainHand, offHand].filter(Boolean).join(" · ") || "空手";
+    const gLine = element("p","hud-gear-line", "手持：" + handText + (bodyArmor ? "  |  护甲：" + bodyArmor : ""));
+    gearBar.append(gLine);
+    row.append(gearBar);
+
+    // Quick panel buttons
+    const quick = element("div","hud-actions");
+    const addQuick = (txt, tab) => {
+      const b = element("button","hud-btn",txt);
+      b.type = "button";
+      b.onclick = () => openTab(tab);
+      quick.append(b);
+    };
+    addQuick("角色卡","summary");
+    addQuick("背包","gear");
+    if (slotRows.length || card.spells?.length || card.spellbook?.length) addQuick("法术","spell");
+    row.append(quick);
+
     members.append(row);
   }
   refreshIcons(members);
-  const journal = $("#summary-journal");
-  journal.replaceChildren();
   const rows = journalEntries();
   const local = rows.filter(r => r.place && r.place === game.location);
-  $("#place-notes").hidden = !local.length;
-  const preview = [...local,...rows.filter(r => !r.place || r.place !== game.location)].slice(0,3);
-  preview.forEach(entry => journal.append(element("p","preview-entry",entry.text.replace(/^P\d+[：:.]?\s+/gm,""))));
-  if (!journal.childElementCount) journal.append(element("p","empty-note","你发现的线索和立下的约定将记在这里。"));
+  const placeBtn = $("#place-notes");
+  if (placeBtn) placeBtn.hidden = !local.length;
 }
 function value(container,label,value) {
   const field = element("div","value");
@@ -364,9 +501,9 @@ function renderSheet() {
     if (!body.childElementCount) body.append(element("p","empty-note","首次公开掷骰后，骰面、加值和结果会出现在这里。"));
   }
 }
-function selectPanel(panel) {
+function selectPanel(panel, keepTab = false) {
   if(activePanel==="spells"&&panel==="chat")spellReturn=null;
-  if (panel !== activePanel && (panel === "party" || panel === "inventory")) characterTab = panel === "inventory" ? "gear" : "summary";
+  if (!keepTab && (panel === "party" || panel === "inventory")) characterTab = panel === "inventory" ? "gear" : "summary";
   activePanel = panel;
   document.querySelectorAll("nav [data-panel]").forEach(button => {
     if (button.dataset.panel === panel) button.setAttribute("aria-current","page");
