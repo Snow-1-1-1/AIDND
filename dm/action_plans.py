@@ -271,7 +271,7 @@ def apply_plan(ctx, state, sources, *, world=None):
             reconcile_action_time(plan,ctx.get("输入",""),state.get("minutes",0))
             turn_ops={o.get("op") for o in plan["ops"]}
             if (state.get("combat",{}).get("active") and "turn" in turn_ops and own_turn_boundary(ctx.get("输入",""))
-                    and turn_ops<={"turn","attack","cast","move","stand","use","feature","resource","equip","advance","end_concentration","check"}):
+                    and turn_ops<={"turn","attack","cast","move","stand","use","feature","resource","equip","advance","end_concentration","check","scene_object"}):
                 if any(o.get("op")=="advance" for o in plan["ops"]):
                     raise ValueError("交还本回合后仅处理先攻顺序。轮次自带时钟，请删除重复的 advance。")
                 plan["intrinsic_time_only"]=True

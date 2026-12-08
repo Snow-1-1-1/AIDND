@@ -92,6 +92,7 @@ def cases():
 
     yield case("move attack check contest group_check group_join hiding pickup item trade equip use advance cast prepare end_concentration rest effect book_binding wager feature")
     yield case("spawn monster_action start_combat end_combat turn", ctx={"protocol_intents": ["combat"]})
+    yield case("scene_object", state={"combat": {"active": True}})
     yield case("create level roll_abilities assign_abilities", ctx={"protocol_intents": ["build"]})
     yield case("mount", ctx={"protocol_intents": ["mount"]})
     yield case("downtime", ctx={"protocol_intents": ["downtime"]})

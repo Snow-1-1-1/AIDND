@@ -7,6 +7,7 @@ from engine import rules_conditions
 from engine import rules_effects
 from engine import rules_feat_support
 from engine import rules_forms
+from engine import rules_scene_objects as scene_objects
 from engine import rules_silence
 from engine import rules_sleep
 import re
@@ -15,7 +16,7 @@ from books import library
 WOOD="phb:r24-178";FOOT="phb:r28-622";HIDE="phb:r177-427";ACTION="phb:r192-1824"
 VISION="phb:r183-1323";ATTACK="phb:r194-967";TIE="phb:r174-701"
 REFS=(WOOD,FOOT,HIDE,ACTION,VISION,ATTACK,TIE)
-SCHEMA="hiding: mode=hide/search/end，actor为实际角色位。hide 可指定 screen=体型较大的生物编号，cover=natural/heavy/invisible/creature。search.target 为当前已躲藏的人。角色的敏捷（隐匿）只掷一次，对每个观察者分别处理被动察觉。现场以已存见闻与位置判断，不要另用check/use/effect代替。玩家无法知道未发现自己的观察者名单。"
+SCHEMA="hiding: mode=hide/search/end，actor为角色位。hide可填screen=较大生物、object=掩体物体、cover=natural/heavy/invisible/creature/object。search.target为已躲藏者。隐匿只掷一次，逐一比对观察者被动察觉；依已存见闻与位置判断，勿用check/use/effect替代，不透露未察觉名单。"
 HIDE_WORD=r"躲藏|藏身|隐匿起来|藏起来|隐蔽起来|藏在|躲到.{0,14}身后|躲在.{0,14}身后|尝试隐藏"
 END=r"主动现身|主动露面|停止躲藏|结束躲藏|从藏身处(?:走出|出来|现身)|不再躲藏"
 NO=r"如果|假如|是否|能不能|可以吗|能否|有没有|规则|怎么|为什么|[?？]|我想象|还不打算|暂时不|不想|先不|不要躲|不躲|不藏|听说|假装"
@@ -132,6 +133,10 @@ def _grounds(s,h,op,context):
                 if (between or back) and blocked and re.search(r"紧挨|紧贴|身旁|身前|近在咫尺|触手可及|靠紧",line):
                     proofs[other["id"]]={"points":[_point(s,i) for i in (h,unit,k)],"action":entry["action"]};break
         return {"kind":"creature","screen":unit,"screen_id":units[unit]["id"],"geometry":proofs}
+    if mode=="object" or op.get("object") or (mode=="natural" and (s.get("combat") or {}).get("cover_by",{}).get(h)):
+        obj=scene_objects.hiding_object(s,h,op.get("object"))
+        checks.require(obj,"眼前 5 尺内没有可供隐藏的完好掩体物体。请先靠近掩体或登记战场物体。")
+        return {"kind":"object","object_id":obj["id"],"object_name":obj["name"]}
     env=_terrain((context or {}).get("hide_witnesses",[]),c["id"])
     checks.require(env,"还没有眼前枝叶、雨雪或雾气实际遮挡视线的见闻。请先观察身边的遮蔽物，也可以改用其他办法。")
     checks.require(env["kind"]=="heavy" or _race(c)=="木精灵","这里的自然现象只提供轻度遮蔽。野性面具让木精灵能据此尝试躲藏。")
@@ -154,6 +159,7 @@ def _eligible(s,h,k,ground):
         if not cover or cover["id"]!=ground["screen_id"] or cover["status"]=="dead":return None
         if rules_feat_support.size(cover)<=rules_feat_support.size(checks.actor(s,h)) or not _covering(s,h,ground["screen"],k,ground):return None
     if mode=="invisible" and not rules_conditions.all_names(checks.actor(s,h))&{"隐形","隐形术","高等隐形术"}:return None
+    if mode=="object" and not scene_objects.hiding_object_valid(s,h,k,ground):return None
     return _senses(s,h,k,mode)
 
 
@@ -179,6 +185,8 @@ def refresh(s,lines=None):
     for h,row in list(_ledger(s).items()):
         if (h not in all_units or _unit_id(s,h)!=row["id"] or _where(s,h)!=row["place"]
                 or _point(s,h)!=row["point"] or not rules_feat_support.awake(all_units[h])):
+            _ledger(s).pop(h,None);continue
+        if row["ground"]["kind"]=="object" and scene_objects.hiding_object(s,h,row["ground"].get("object_id")) is None:
             _ledger(s).pop(h,None);continue
         if lines and row["ground"]["kind"] in {"natural","heavy"}:
             applicable=[x for x in lines if row["id"] in x["viewers"]]
@@ -305,7 +313,7 @@ def apply(s,op,out,context=None):
     s.setdefault("hiding",{})[key]=row
     for k in observers:_notice(s,key,k,row,out)
     if not s["combat"].get("active"):initiative.clock(s,0.1)
-    out.append(c["name"]+"借着"+{"natural":"身边自然形成的轻度遮蔽","heavy":"眼前的重度遮蔽","creature":"较大生物挡住的视线","invisible":"当前的隐形"}[ground["kind"]]+f"收住动作，敏捷（隐匿）为 {total}。从藏身处还不能确定谁已留意到你。")
+    out.append(c["name"]+"借着"+{"natural":"身边自然形成的轻度遮蔽","heavy":"眼前的重度遮蔽","creature":"较大生物挡住的视线","invisible":"当前的隐形","object":"身边"+ground.get("object_name","掩体")+"挡住的视线"}[ground["kind"]]+f"收住动作，敏捷（隐匿）为 {total}。从藏身处还不能确定谁已留意到你。")
 
 
 def guard(ops,request="",s=None):

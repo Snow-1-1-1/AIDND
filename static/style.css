@@ -1228,6 +1228,10 @@ details ul, .ruled-list { padding-left: 20px; margin: 7px 0 2px; line-height: 1.
 .vtt-token { cursor: pointer; }
 .vtt-token:focus { outline: none; }
 .vtt-token:focus circle, .in-template { stroke: #d89826 !important; stroke-width: 3.6px !important; }
+.map-landmark.is-interactive { cursor: pointer; }
+.map-landmark.is-interactive:focus { outline: none; }
+.map-landmark.is-interactive:hover { filter: drop-shadow(0 0 4px rgba(217, 169, 76, .75)); }
+.cover-badge-text { font: 700 8.5px var(--sans); pointer-events: none; user-select: none; }
 .token-glyph { font: 700 12px var(--serif); pointer-events: none; user-select: none; }
 .vtt-label-text { font: 600 11px var(--sans); user-select: none; }
 .measure-pill-text { font: 700 11px Georgia, var(--sans); font-variant-numeric: tabular-nums; user-select: none; }
@@ -1276,6 +1280,12 @@ details ul, .ruled-list { padding-left: 20px; margin: 7px 0 2px; line-height: 1.
   color: #fff8e6;
 }
 .target-act.primary:hover { background: linear-gradient(180deg, #c64b3b 0%, #983226 100%); }
+.target-act.cover-act {
+  background: linear-gradient(180deg, #2b684f 0%, #1c4736 100%);
+  border-color: rgba(226, 198, 134, .65);
+  color: #fff8e6;
+}
+.target-act.cover-act:hover { background: linear-gradient(180deg, #357d60 0%, #235843 100%); }
 .target-act.ghost { border-color: transparent; background: transparent; color: #b7c4ba; padding: 3px 7px; }
 .target-act.ghost:hover { color: #fff; background: rgba(255, 255, 255, .1); }
 

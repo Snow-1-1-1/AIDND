@@ -5,7 +5,7 @@ def validate(operations, constraints, *, exploring=False):
     if not isinstance(constraints, list):
         return
     opening=exploring and any(op.get("op")=="start_combat" for op in operations)
-    turn_actions={"cast","attack","feature","use","move"}
+    turn_actions={"cast","attack","feature","use","move","scene_object"}
     if opening and any(op.get("op") in turn_actions for op in operations):
         raise ValueError("请先单独结算先攻，轮到角色后才能执行回合内动作。")
     for choice in constraints:

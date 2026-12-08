@@ -179,9 +179,20 @@ def d20(state, out, reason, bonus, dc, advantage=0, hidden=False, attack=False, 
         if isinstance(old,dict):old=old.get(target_key,"none")
         if old in ("none","无","half","半身"):
             context={**(context or {}),"cover":"three_quarters"}
+    from engine import rules_scene_objects as scene_objects
+    if attack and actor_key and target_key:
+        obj_cover=scene_objects.cover_between(state,actor_key,target_key)
+        if obj_cover!="none":
+            old=(context or {}).get("cover","none")
+            if isinstance(old,dict):old=old.get(target_key,"none")
+            best=scene_objects.max_cover(old,obj_cover)
+            if best!=old or not (context and "cover" in context):
+                context={**(context or {}),"cover":best}
     if save_ability=="dex" and actor_key:
         origin=target_key or (context or {}).get("cover_origin")
         if origin and blade_wall.blade_wall_cover(state,origin,actor_key):save_cover=max(save_cover,5)
+        if origin:
+            save_cover=max(save_cover,{"half":2,"three_quarters":5}.get(scene_objects.cover_between(state,origin,actor_key),0))
         cover=(context or {}).get("cover","none")
         if isinstance(cover,dict):cover=cover.get(actor_key,"none")
         bonus+=max(save_cover,{"half":2,"半身":2,"three_quarters":5,"四分之三":5}.get(cover,0))

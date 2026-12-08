@@ -4,6 +4,7 @@ from engine import checks
 from engine import rules_divination
 from engine import rules_exploration_magic
 from engine import rules_forms
+from engine import rules_scene_objects as scene_objects
 from engine import rules_silence
 from engine import rules_spell_hits
 from engine import campaign_hooks as adventure_hooks
@@ -372,6 +373,7 @@ def walk_spatial(state,key,start,end,out,step_cost,extra_terrain,*,forced=False,
     webs=rules_web.areas(state,key)
     cuts={0,1}
     for wall in walls:cuts.update(blade_wall.blade_wall_parameters(wall,start,end))
+    cuts.update(scene_objects.difficult_parameters(state,start,end))
     origin=geo.to_xyz(start)
     vector=geo.delta(start,end)
     for web in webs:
@@ -388,7 +390,7 @@ def walk_spatial(state,key,start,end,out,step_cost,extra_terrain,*,forced=False,
         point=geo.lerp(start,end,stop)
         middle=geo.lerp(start,end,(last+stop)/2)
         inside={w["id"] for w in webs if rules_web.cell(w,middle) is not None}
-        terrain=bool(inside or any(blade_wall.in_blade_wall(w,middle) for w in walls))
+        terrain=bool(inside or any(blade_wall.in_blade_wall(w,middle) for w in walls) or scene_objects.difficult_terrain_at(state,middle))
         factor=0 if forced else step_cost+int(terrain and not extra_terrain)
         x1,x2=geo.to_xyz(previous)[0],geo.to_xyz(point)[0]
         segment=length*(stop-last)
@@ -470,6 +472,7 @@ def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
 
                 other=adventure_hooks.for_campaign(state).difficult_segments(state,key,start,end,op.get("mode"))
                 other.extend(blade_wall.blade_wall_terrain(state,key,start,end))
+                other.extend(scene_objects.difficult_segments(state,start,end))
                 extra=rules_web.difficult(state,key,start,end,other)
             return abs(end-start)*step_cost+extra+passage_cost(state,key,start,end)
         if spatial:
@@ -513,6 +516,8 @@ def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
             passage_cost(state,key,current,end)
             rules_web.walk(state,key,current,end,out,True)
     state["combat"]["positions"][key]=end
+    scene_objects.clear_stale_cover(state,key)
+    scene_objects.enter_hazards(state,key,current,end,out)
     if state.get("spell_areas"):
         from engine import spell_areas
         spell_areas.enter(state,key,current,end,out)

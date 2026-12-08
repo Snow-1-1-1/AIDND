@@ -29,6 +29,7 @@ from engine import rules_planar as planar
 from engine import rules_rage as rage
 import re
 from engine import rules_restoration as restoration
+from engine import rules_scene_objects as scene_objects
 from engine import rules_shillelagh as shillelagh
 from engine import rules_silence as silence
 from engine import rules_sleep as sleep_magic
@@ -226,7 +227,7 @@ def _cast(state,op,out,*,shield_trigger=False,opportunity=False,completed_prayer
         if isinstance(target,str) and target in effects.all_units(state) and target!=key and s not in {"火球术","粉碎音波","蛛网术","群体疗伤术","沉默术","剑刃护壁"}:
             origin=familiars.origin(key,op)
             spell_d4.clear_path(state,op,origin,target,divination.where(state,origin),divination.where(state,target))
-            checks.require(cover!="全掩护","全身掩护阻挡直接指定目标的法术")
+            checks.require(cover not in {"total","全身","全掩护"} and scene_objects.cover_between(state,origin,target)!="total","全身掩护阻挡直接指定目标的法术")
     if s=="变身术":
         checks.require(op.get("target") in (None,key) and op.get("targets",[]) in ([],[key]),
                 "变身术的施法距离是自身，只能改变施法者的形态。")

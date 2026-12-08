@@ -20,6 +20,7 @@ from books.adventure_registry import is_lost
 from engine import rules_mage_armor as mage_armor
 from engine import rules_minor_magic as minor_magic
 from engine import rules_rage as rage
+from engine import rules_scene_objects as scene_objects
 import re
 from engine import rules_shillelagh as shillelagh
 from engine import rules_stabilizing as stabilization
@@ -58,6 +59,7 @@ def process(state,op,out,sources,*,ki_movement=False):
         checks.require(type(op.get("direct_sunlight")) is bool,"须明确当前地点是否阳光直射")
         state.setdefault("scene_lighting",{})[state.get("scene_location","")]={"direct_sunlight":op["direct_sunlight"]}
         return
+    if kind=="scene_object":return scene_objects.apply(state,op,out)
     if kind=="monster_action":return attacks.monster_action(state,op,out)
     if kind=="fall":return damage.fall(state,op.get("target",key),op.get("feet"),out)
     if kind=="feature" and op.get("name") in ("驱散不死生物","摧毁不死生物"):return damage.turn_undead(state,key,out)

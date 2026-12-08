@@ -23,6 +23,7 @@ from engine import rules_hiding
 from engine import rules_long_cast
 from engine import rules_mage_hand
 from engine import rules_primal
+from engine import rules_scene_objects
 from engine import rules_thoughts
 from books import library
 from view import witnesses as party_witnesses
@@ -395,6 +396,10 @@ def tactical_view(state):
             row.update(hp=hp,max_hp=maximum,temp_hp=card.get("temp_hp",0))
             if "飞行术" in rules_conditions.all_names(card):row["conditions"].append("飞行术")
             if card.get("dragon_wings"):row["conditions"].append("龙翼展开")
+            if cover_info:=rules_scene_objects.public_unit_cover(state,key):
+                row["cover"]=cover_info["cover"]
+                row["cover_label"]=cover_info["label"]
+                row["cover_source"]=cover_info["source"]
         if point is not None:
             xyz=geo.to_xyz(point)
             row.update(coords=xyz,position=xyz[0],height=xyz[2])
@@ -404,12 +409,13 @@ def tactical_view(state):
     prefix=party.get("hero",{}).get("name","")+" 先攻："
     encounter=sum(r.get("text","").startswith(prefix) for r in state.get("rolls",[]))
     view={"round":combat["round"],"encounter":encounter,"units":rows,"sounds":[list(p) for p in sorted(sounds)],
-          "zones":public_zones(state),"landmarks":[{"name":m["name"],"coords":geo.to_xyz(m["coords"])} for m in combat.get("landmarks",[]) if not m.get("hidden")],
+          "zones":public_zones(state),"landmarks":rules_scene_objects.public_landmarks(state),
           "active_slot":active,"active":current if current in party else
           "mount" if state["enemies"].get(current,{}).get("allied_mount") else "opponent" if active else None}
     if current in party:
         budget=combat.get("budgets",{}).get(current,{})
         view["budget"]={k:budget[k] for k in ("action","bonus","reaction","feet","haste","attacks") if k in budget}
+        view["budget"]["free_interact"]=not budget.get("drawn",False)
     return view
 
 

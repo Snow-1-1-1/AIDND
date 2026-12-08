@@ -17,6 +17,7 @@ from books.adventure_registry import is_lost
 from engine import rules_minor_magic as minor_magic
 from engine import rules_precision as precision
 from engine import rules_rage as rage
+from engine import rules_scene_objects as scene_objects
 from engine import rules_silence as silence
 from engine import rules_vigor as vigor
 from engine import characters
@@ -322,10 +323,9 @@ def start_combat(state,op,out):
           "positions":positions,
           "budgets":{k:budget_for(checks.actor(state,k)) for k in ids}}
     landmarks=op.get("landmarks",[])
-    checks.require(isinstance(landmarks,list) and len(landmarks)<=64,"地标须为列表（最多64处）")
-    if landmarks:
-        checks.require(all(isinstance(m,dict) and isinstance(m.get("name"),str) and m["name"].strip() and not m.get("hidden") for m in landmarks),"公开地标需要名称和坐标")
-        state["combat"]["landmarks"]=[{"name":m["name"][:80],"coords":geo.to_xyz(m.get("coords"))} for m in landmarks]
+    normalized=scene_objects.normalize_landmarks(landmarks)
+    if normalized:
+        state["combat"]["landmarks"]=normalized
     beasts.attach(state,pos)
     for key,pet in beasts.units(state).items():
         if key in state["combat"]["actors"] and pet["owner"] in initiatives:

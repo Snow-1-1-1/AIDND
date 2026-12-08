@@ -8,6 +8,7 @@ from engine import rules_contests, rules_group_checks, rules_shatter
 
 from engine import rules_hiding, rules_barbarian_attack, rules_precision, rules_parry
 from engine import rules_ranger
+from engine import rules_scene_objects as scene_objects
 from engine import rules_downtime
 from engine import rules_divination as divination
 from engine import rules_images as images
@@ -50,7 +51,7 @@ CORE = """顺序ops。actor/target 填槽位键（hero/companion/敌方编号）
 cast(actor,spell,target或targets,rank,spell_class,ritual,pact,innate,item)，prepare(actor,spells,prepared)，end_concentration(actor)。持续裁定book_binding/effect填source、target、minutes、reason。能力feature(actor,name,source,target,action)。
 rest(kind:short/long,hit_dice:{角色ID:数量})。隐患plan.concealed:{key,place,owner,object,truth,sign,inference,surface,consequence,dc或skill/modifier}，未察觉保密。对赌wager(opponent,stake_cp,place,ignored,profile)，一次结清。"""
 BUILD = """roll_abilities(actor)，create(actor,name,race,class,background,abilities,skills,spells,prepared,subclass,equipment,choices,feat_choices)，custom_background:{base,skill_base,feature_from,languages,tools}。level(actor,class,hp_method,asi,feat,spells,subclass)，兼职需满足属性前提。"""
-BATTLE = """spawn(id,monster,name)，start_combat(actors,positions)，优先[x前,y侧,z高]每格5尺，可附公开landmarks:[{name,coords}]。turn，end_combat。use(actor,name:疾走/撤离/闪避/躲藏)，防御用闪避。动作/附赠/反应各一。monster_action(actor,name,target,targets,option,point)。射线随机；控物用object、mode:move/open/close/manipulate，位移用feet。"""
+BATTLE = """spawn(id,monster,name)，start_combat(actors,positions,landmarks?)优先[x前,y侧,z高]每格5尺。turn，end_combat。use(name:疾走/撤离/闪避/躲藏)。动作/附赠/反应各一。cover:none/half/three_quarters/total(物体掩护自动算)。monster_action(actor,name,target,targets,option,point)；控物object/mode，位移feet。"""
 FEATURES = (
     ("圣武士",14,"净化之触用feature(name:净化之触,target,spell,willing:true)。"),
     ("武僧",18,"空灵体用feature(name:空灵体)花4气获得一分钟隐形及力场以外伤害抗性。"),
@@ -281,7 +282,9 @@ def assemble(state=None,world=None,sources=()):
     declared_attack=any(match.get("op")=="attack" for match in matches) or any(verb in question for verb in ("我攻击","发起攻击","再砍","突袭他们"))
     if hostile_cast or declared_attack or "combat" in intents or state.get("combat",{}).get("active") or any(x in relevant for x in ("先攻","突袭","开战")):
         parts.append(BATTLE)
-        if not state.get("combat",{}).get("active"):
+        if state.get("combat",{}).get("active"):
+            parts.append(scene_objects.SCHEMA)
+        else:
             parts.append("敌未登记按预算spawn。本批只提交spawn/start_combat，己方顺位再行动。")
     if building:parts.extend((BUILD,ability_generation.SCHEMA))
     return "\n".join(dict.fromkeys(parts))
