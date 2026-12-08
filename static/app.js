@@ -246,7 +246,7 @@ function buildMessage(msg, animateDice = false) {
       const isNat1 = isD20Roll && rollFaces.length > 0 && rollFaces.every(v => v === 1);
       const toneCls = isNat20 ? " dice-crit" : isNat1 ? " dice-fumble" : "";
       const row = element("div","chat-dice" + toneCls + (newRoll ? " dice-enter" : ""));
-      if (newRoll) {
+      if (newRoll && !window.diceTray) {
         window.tabletopFX?.play(isNat20 ? "crit" : isNat1 ? "fumble" : "dice");
       }
       const die = element("span","chat-die");
@@ -614,6 +614,13 @@ function accept(snapshot, animateId = null) {
   renderOverview();
   window.tabletopFX?.syncDaylight(game.minutes, !!combat.round);
   window.commandDock?.render(game);
+  if (animateId) {
+    const latestReply = (game.messages || []).find(m => m.action_id === animateId && m.role === "assistant");
+    if (latestReply?.rolls?.length) {
+      window.diceTray?.showTurnRolls(latestReply);
+      if (combat.round) window.combatFX?.playTurn(latestReply);
+    }
+  }
 }
 async function request(path, init) {
   let response;

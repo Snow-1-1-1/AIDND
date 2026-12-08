@@ -13,6 +13,8 @@ let tacticalView = null;
 let selectedSlot = null;
 let selectedObjectId = null;
 let battleExpanded = false;
+let showFullLabels = false;
+let highlightUnitOnMap = null;
 
 const camera = { zoom: 1, dx: 0, dy: 0 };
 let drag = null;
@@ -423,24 +425,18 @@ function drawBattleMap() {
   const patMajor = svgNode("pattern", { id: "grid-25", width: major, height: major, patternUnits: "userSpaceOnUse", x: gMod(ox, major), y: gMod(oy, major) }, defs);
   svgNode("path", { d: `M ${major} 0 L 0 0 0 ${major}`, fill: "none", stroke: biome.gridMajor, "stroke-width": 1.15 }, patMajor);
 
-  // Base mat + atmospheric hand-drawn biome accent
-  svgNode("rect", { width, height, fill: "url(#mat-bg)" }, svg);
-  if (biome.key === "wilds") {
-    const [rx0, ry0] = project([minX - 20, 0]);
-    const [rx1, ry1] = project([maxX + 20, 0]);
-    const band = Math.max(18, 12 * scale);
-    svgNode("path", {
-      d: `M ${rx0} ${ry0} Q ${(rx0 + rx1) / 2} ${ry0 - band * 0.35} ${rx1} ${ry1}`,
-      fill: "none", stroke: biome.road, "stroke-width": band, "stroke-linecap": "round"
-    }, svg);
-    svgNode("path", {
-      d: `M ${rx0} ${ry0} Q ${(rx0 + rx1) / 2} ${ry0 - band * 0.35} ${rx1} ${ry1}`,
-      fill: "none", stroke: "rgba(138, 114, 74, .2)", "stroke-width": 1.2, "stroke-dasharray": "8 7"
-    }, svg);
+  // Rich hand-painted procedural tabletop terrain (woodland canopy, dungeon flagstones, town timber)
+  const terrainArt = window.battleTerrain?.draw({
+    svg, defs, biome, width, height, minX, maxX, cell, ox, oy, project, scale,
+    seed: ((typeof game !== "undefined" && game?.location) ? game.location : biome.key) + ":" + (tacticalView.encounter || 1)
+  });
+  if (!terrainArt) {
+    svgNode("rect", { width, height, fill: "url(#mat-bg)" }, svg);
   }
   svgNode("rect", { width, height, fill: "url(#grid-5)" }, svg);
   svgNode("rect", { width, height, fill: "url(#grid-25)" }, svg);
   svgNode("rect", { width, height, fill: "url(#mat-vig)", "pointer-events": "none" }, svg);
+  terrainArt?.drawFrame();
 
   const line = (a, b, attrs, parent = svg) => svgNode("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], ...attrs }, parent);
 
@@ -481,11 +477,14 @@ function drawBattleMap() {
   // Measurement guide layer (hover / locked target)
   const guide = svgNode("g", { "pointer-events": "none" }, svg);
   const tokenLayer = svgNode("g", {}, svg);
+  const fxLayer = svgNode("g", { class: "fx-layer", "pointer-events": "none" }, svg);
   const labelLayer = svgNode("g", { "pointer-events": "none" }, svg);
 
   // Size medium-creature tokens strictly inside a 5-ft square so adjacent 5-ft tokens NEVER collide!
   const tokenR = Math.max(9.5, Math.min(15, cell * 0.43));
   const tokenCoords = [];
+  const tokenNodes = new Map();
+  const screenCoords = new Map();
   const pieces = [];
 
   function drawMeasurement(targetItem) {
@@ -497,9 +496,18 @@ function drawBattleMap() {
     line(a, b, { stroke: "#b88938", "stroke-width": 2, "stroke-dasharray": "5 4" }, guide);
     svgNode("circle", { cx: b[0], cy: b[1], r: ringR, fill: "none", stroke: "#d59f3c", "stroke-width": 1.8, "stroke-dasharray": "4 3" }, guide);
     const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-    if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= 46) {
-      const dz = tp[2] - hp[2];
-      const distTxt = Number((targetItem.distance ?? Math.hypot(tp[0] - hp[0], tp[1] - hp[1], dz)).toFixed(1)) + " 尺" + (dz ? (dz > 0 ? " ↑" : " ↓") + Math.abs(dz) + "尺" : "");
+    const dz = tp[2] - hp[2];
+    const distNum = Number((targetItem.distance ?? Math.hypot(tp[0] - hp[0], tp[1] - hp[1], dz)).toFixed(1));
+    const distTxt = distNum + " 尺" + (dz ? (dz > 0 ? " ↑" : " ↓") + Math.abs(dz) + "尺" : "");
+    // In minimalist token mode, display a crisp floating callout nameplate for hovered/selected enemies right above their ring!
+    if (!showFullLabels && !targetItem.isObject && !targetItem.ally) {
+      const callout = `${targetItem.foeIndex ? targetItem.foeIndex + ". " : ""}${targetItem.name} · ${distTxt}`;
+      const cw = estimateLabelWidth(callout) + 6;
+      const cx = Math.max(8, Math.min(width - cw - 8, b[0] - cw / 2));
+      const cy = Math.max(40, b[1] - ringR - 25);
+      svgNode("rect", { x: cx, y: cy, width: cw, height: 20, rx: 10, fill: "rgba(25, 44, 36, .92)", stroke: "#dfc080", "stroke-width": 1.2 }, guide);
+      svgNode("text", { x: cx + cw / 2, y: cy + 14, "text-anchor": "middle", class: "measure-pill-text", fill: "#fff5d8" }, guide, callout);
+    } else if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= 46) {
       const bw = estimateLabelWidth(distTxt);
       const pillY = Math.max(40, my - 24);
       svgNode("rect", { x: mx - bw / 2, y: pillY, width: bw, height: 19, rx: 9.5, fill: "#1e372d", stroke: "#dfc080", "stroke-width": 1.2 }, guide);
@@ -573,6 +581,8 @@ function drawBattleMap() {
       tabindex: 0, role: "button",
       "aria-label": u.name + " " + (Number.isFinite(u.distance) ? distanceLabel(u) : "") + (u.wound ? " " + u.wound : "")
     }, tokenLayer);
+    tokenNodes.set(u.slot, g);
+    screenCoords.set(u.slot, [x, y]);
 
     // Ground shadow (offset downward if airborne/elevated on bridge!)
     svgNode("ellipse", {
@@ -580,8 +590,19 @@ function drawBattleMap() {
       cy: y + (elevated ? tokenR + 6 : tokenR * 0.72),
       rx: tokenR * (elevated ? 0.72 : 0.92),
       ry: tokenR * 0.36,
-      fill: "rgba(18, 26, 20, .26)"
+      fill: "rgba(18, 26, 20, .28)"
     }, g);
+
+    // Subtle enemy wound status arc (amber for light wound, fiery coral for heavy wound)
+    if (!u.ally && (u.wound === "轻伤" || u.wound === "重伤")) {
+      svgNode("circle", {
+        cx: x, cy: y, r: tokenR + 2.6, fill: "none",
+        stroke: u.wound === "重伤" ? "#e85d3c" : "#e3a63e",
+        "stroke-width": 2.2,
+        "stroke-dasharray": u.wound === "重伤" ? `${(tokenR * 2.2).toFixed(1)} 99` : `${(tokenR * 4.4).toFixed(1)} 99`,
+        transform: `rotate(-90 ${x} ${y})`
+      }, g);
+    }
 
     // Active turn golden beacon ring
     if (isActive) {
@@ -660,6 +681,8 @@ function drawBattleMap() {
   for (const m of [...unitMarks, ...terrainMarks]) {
     const [tx, ty] = project(xyz(m));
     const isTerrain = !!m.terrain;
+    // Minimalist VTT default: enemies wear bold numbers (1/2/3) inside their sculpted coin; full names show in initiative pips, hover callout & popover!
+    if (!showFullLabels && !isTerrain && !m.ally) continue;
     const title = !isTerrain && m.foeIndex ? `${m.foeIndex}. ${m.name}` : m.name;
     const bw = estimateLabelWidth(title);
     const bh = isTerrain ? 16 : labelHeight;
@@ -718,11 +741,18 @@ function drawBattleMap() {
     svgNode("text", { x: lx + bw / 2, y: ly + bh * 0.72, "text-anchor": "middle", class: "vtt-label-text", fill: txtColor }, labelLayer, title);
   }
 
+  // Expose clean hover hook for initiative strip chips
+  highlightUnitOnMap = (slot) => {
+    const u = slot ? unitMarks.find(item => item.slot === slot) : null;
+    if (u) drawMeasurement(u);
+    else restoreLockedMeasurement();
+  };
+
   // Re-render locked target or scene object measurement if one is selected
   restoreLockedMeasurement();
 
-  // Append overlays cleanly in z-order
-  svg.append(overlay, tokenLayer, guide, labelLayer);
+  // Append overlays cleanly in z-order (FX layer floats crisp above tokens & callouts)
+  svg.append(overlay, tokenLayer, guide, labelLayer, fxLayer);
 
   // Tasteful Cartographer HUD overlays: Top-left biome pill (when width allows clear spacing from top-right tools) + bottom-left compass & scale bar
   const hudLayer = svgNode("g", { "pointer-events": "none" }, svg);
@@ -794,6 +824,14 @@ function drawBattleMap() {
   };
 
   battleMap.replaceChildren(svg);
+  window.combatFX?.registerStage({
+    encounterKey: tacticalKey,
+    unitMarks: unitMarks.map(u => ({ ...u, xyz: xyz(u) })),
+    tokenNodes,
+    screenCoords,
+    project,
+    fxLayer
+  });
 }
 
 function zoomMap(factor) {
@@ -808,6 +846,22 @@ tacticalPanel.querySelector(".map-tools").addEventListener("click", event => {
     case "in": return zoomMap(1.25);
     case "out": return zoomMap(0.8);
     case "reset": resetCamera(); drawBattleMap(); return;
+    case "labels": {
+      showFullLabels = !showFullLabels;
+      btn.setAttribute("aria-pressed", String(showFullLabels));
+      btn.textContent = showFullLabels ? "🏷 全名" : "🏷 简标";
+      drawBattleMap();
+      return;
+    }
+    case "replay": {
+      const msgs = (typeof game !== "undefined" && Array.isArray(game?.messages)) ? game.messages : [];
+      const latestRoll = [...msgs].reverse().find(m => m.role === "assistant" && m.rolls?.length);
+      if (latestRoll) {
+        window.diceTray?.replayLast(latestRoll);
+        window.combatFX?.replayLast(latestRoll);
+      }
+      return;
+    }
     case "expand": setExpanded(!battleExpanded); return;
   }
 });
@@ -895,6 +949,7 @@ function renderTactics(view, table) {
   }
   const list = tacticalPanel.querySelector("ol");
   list.replaceChildren();
+  let foePipCounter = 0;
   for (const u of view.units) {
     const badge = document.createElement("li");
     badge.className = u.ally ? "ally" : "foe";
@@ -903,7 +958,14 @@ function renderTactics(view, table) {
     if (u.slot === selectedSlot) badge.classList.add("selected");
     if (u.out) badge.classList.add("out");
     const name = document.createElement("strong");
-    name.textContent = u.name;
+    if (!u.ally && !u.out) {
+      const pip = document.createElement("span");
+      pip.className = "foe-pip";
+      pip.textContent = String(++foePipCounter);
+      name.append(pip, document.createTextNode(u.name));
+    } else {
+      name.textContent = u.name;
+    }
     badge.append(name);
     const labels = [u.ally ? "HP " + u.hp + "/" + u.max_hp + (u.temp_hp ? " +" + u.temp_hp : "") : u.wound];
     if (!u.ally && Number.isFinite(u.distance)) labels.push(distanceLabel(u));
@@ -915,6 +977,8 @@ function renderTactics(view, table) {
     badge.append(document.createTextNode([...labels, ...u.conditions].join(" · ")));
     if (!u.out) {
       badge.style.cursor = "pointer";
+      badge.addEventListener("pointerenter", () => highlightUnitOnMap?.(u.slot));
+      badge.addEventListener("pointerleave", () => highlightUnitOnMap?.(null));
       badge.onclick = () => {
         selectedObjectId = null;
         selectedSlot = selectedSlot === u.slot ? null : u.slot;
