@@ -24,11 +24,12 @@ class Map:
     asset: PurePosixPath
 
     def file(self):
-        folder = ROOT.joinpath(*self.asset.parts[:3])
+        folder = ROOT.joinpath(*self.asset.parts[:3]).resolve()
         path = ROOT.joinpath(*self.asset.parts)
-        if path.resolve() != path or not path.is_relative_to(folder) or not path.is_file():
+        resolved = path.resolve()
+        if path.is_symlink() or not resolved.is_relative_to(folder) or not resolved.is_file():
             return None
-        return path
+        return resolved
 
     @property
     def exists(self):

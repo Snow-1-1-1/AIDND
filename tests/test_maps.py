@@ -68,6 +68,12 @@ class MapTests(TestCase):
             self.assertEqual(result["default_tab"],"local")
             self.assertEqual({m["title"] for m in result["unlocked_locals"]},{"凡达林","克拉摩窝点"})
         self.assertEqual(atlas({},{"location":"红标帮地窖"})["local_map"]["title"],"红标帮窝点")
+        camp = atlas({"road_journey":{"at":"无冬城 · 货车旁 · 往凡达林 24里处","miles":24.0}},
+                     {"location":"三猪小径 · 货车旁"})
+        self.assertEqual(camp["world_map"]["pin"]["label"],"三猪小径 · 货车旁")
+        self.assertAlmostEqual(camp["world_map"]["pin"]["x"],245/694)
+        self.assertIn("24 里",camp["world_map"]["pin"]["detail"])
+        self.assertEqual(atlas({},{"location":"三猪小径 · 货车旁"})["world_map"]["pin"]["label"],"三猪小径 · 货车旁")
 
     def test_read_only_image_route(self):
         client=TestClient(app,base_url="http://localhost")

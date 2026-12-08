@@ -99,6 +99,12 @@ def atlas(state, world, messages=(), notes=()):
                 region_row["pin"] = point(POINTS[name],current)
             elif here and here.title=="红标帮窝点":
                 region_row["pin"] = point(POINTS["凡达林"],current)
+            elif current and not here and isinstance(route.get("miles"),(int,float)):
+                region_row["pin"] = point(route_point(miles),current,f"护送已行 {miles:g} 里")
+            elif current and "三猪小径" in current:
+                region_row["pin"] = point(POINTS["三猪小径弯道"],current)
+            elif current and ("高路" in current or "大公路" in current):
+                region_row["pin"] = point(POINTS["高路南段"],current)
             region_row["markers"] = [point(xy,name) for name,xy in POINTS.items() if name in known]
     if maps and not region and not local_rows and not any(m.exists for m in maps):
         missing.update("/".join(m.asset.parts[:3])+"/" for m in maps)
