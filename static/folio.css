@@ -903,45 +903,21 @@ body.folio-edition .target-pop-info span {
   color: #544d3e;
 }
 
-body.folio-edition .target-pop-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-body.folio-edition .target-act {
+body.folio-edition .target-close {
+  flex: none;
+  margin-left: auto;
   border-radius: 2px;
-  border: 1px solid #b9a780;
-  background: #faf5e8;
-  color: #2b342d;
-  padding: 4px 11px;
-  font: 600 12px var(--sans);
+  border: 1px solid transparent;
+  background: transparent;
+  color: #6b6352;
+  padding: 2px 8px;
+  font: 500 12px var(--sans);
   cursor: pointer;
 }
-body.folio-edition .target-act:hover {
-  background: #ebe0c6;
-  border-color: #9b885f;
-}
-body.folio-edition .target-act.cover-act {
-  background: var(--folio-ink-forest);
-  border-color: var(--folio-ink-forest);
-  color: #faf0d8;
-}
-body.folio-edition .target-act.cover-act:hover { background: #244a3a; }
-body.folio-edition .target-act.primary {
-  background: var(--folio-crimson);
-  border-color: #77281e;
-  color: #fff6ee;
-}
-body.folio-edition .target-act.primary:hover { background: #a53c2e; }
-body.folio-edition .target-act.ghost {
-  background: transparent;
-  border-color: transparent;
-  color: #6b6352;
-}
-body.folio-edition .target-act.ghost:hover {
-  color: #222b25;
-  border-color: #c8b894;
-  background: rgba(255, 252, 244, .5);
+body.folio-edition .target-close:hover {
+  color: var(--folio-ink-forest);
+  border-color: #c4b38d;
+  background: rgba(255, 252, 244, .65);
 }
 
 /* Folded Tactics Strip in Combat */

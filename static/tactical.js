@@ -116,16 +116,6 @@ function estimateLabelWidth(text) {
   return Math.max(42, px);
 }
 
-function draftToComposer(text) {
-  const input = document.querySelector("#input");
-  if (!input || input.disabled) return;
-  const prev = input.value.trimEnd();
-  input.value = prev ? prev + "\n" + text : text;
-  input.dispatchEvent(new Event("input"));
-  if (battleExpanded) setExpanded(false);
-  input.focus();
-}
-
 const COVER_META = {
   half: { short: "半掩", label: "半身掩护 (+2 AC)" },
   three_quarters: { short: "¾掩", label: "四分之三掩护 (+5 AC)" },
@@ -149,12 +139,13 @@ window.tacticsSelection = () => {
   return { unit, object };
 };
 
-function makeActionButton(label, handler, cls = "") {
+function makeDismissButton() {
   const b = document.createElement("button");
   b.type = "button";
-  b.className = "target-act" + (cls ? " " + cls : "");
-  b.textContent = label;
-  b.onclick = handler;
+  b.className = "target-close";
+  b.textContent = "关闭";
+  b.setAttribute("aria-label", "取消选中");
+  b.onclick = clearSelection;
   return b;
 }
 
@@ -169,28 +160,12 @@ function renderUnitPopover(u) {
   if (!u.ally && u.wound) metaParts.push(u.wound);
   if (u.ally && u.hp != null) metaParts.push("HP " + u.hp + "/" + u.max_hp);
   if (u.cover_label) metaParts.push("⛨ " + u.cover_label + (u.cover_source ? "（" + u.cover_source + "）" : ""));
-  if (u.readied) metaParts.push("⏳ 预备：" + u.readied.trigger);
+  if (u.readied) metaParts.push("预备：" + u.readied.trigger);
   if (u.conditions?.length) metaParts.push(u.conditions.join("、"));
   const metaEl = document.createElement("span");
   metaEl.textContent = metaParts.join(" · ");
   info.append(nameEl, metaEl);
-
-  const actions = document.createElement("div");
-  actions.className = "target-pop-actions";
-  if (!u.ally) {
-    actions.append(makeActionButton("攻击", () => draftToComposer("我攻击" + u.name + "。"), "primary"));
-    if (Number.isFinite(u.distance) && u.distance <= 5) {
-      actions.append(makeActionButton("擒抱", () => draftToComposer("我尝试擒抱" + u.name + "。")));
-      actions.append(makeActionButton("推倒", () => draftToComposer("我尝试将" + u.name + "推倒在地。")));
-    } else {
-      actions.append(makeActionButton("靠近", () => draftToComposer("我向" + u.name + "靠近。")));
-    }
-  } else if (u.role !== "hero") {
-    actions.append(makeActionButton("协助", () => draftToComposer("我协助" + u.name + "。")));
-    actions.append(makeActionButton("靠近", () => draftToComposer("我向" + u.name + "靠近。")));
-  }
-  actions.append(makeActionButton("取消", clearSelection, "ghost"));
-  targetPopover.append(info, actions);
+  targetPopover.append(info, makeDismissButton());
 }
 
 function renderObjectPopover(obj) {
@@ -209,34 +184,7 @@ function renderObjectPopover(obj) {
   const metaEl = document.createElement("span");
   metaEl.textContent = metaParts.join(" · ") || "战场场景物体";
   info.append(nameEl, metaEl);
-
-  const actions = document.createElement("div");
-  actions.className = "target-pop-actions";
-  const near = Number.isFinite(obj.distance) && obj.distance <= 5;
-  if (obj.loot || obj.kind === "loot") {
-    actions.append(makeActionButton("拾取", () => draftToComposer((near ? "我" : `我移动到${obj.name}旁并`) + `拾取${obj.name}。`), "cover-act"));
-  } else if (!obj.destroyed) {
-    if (COVER_META[obj.cover]) {
-      const coverDraft = near ? `我蹲在${obj.name}后方作为掩护。` : `我移动到${obj.name}旁并借其作为掩护。`;
-      actions.append(makeActionButton("借掩体", () => draftToComposer(coverDraft), "cover-act"));
-    }
-    if (obj.kind === "door" || /门|闸/.test(obj.name)) {
-      const closed = !obj.state || /关|闭/.test(obj.state);
-      actions.append(makeActionButton(closed ? "开门" : "关门", () => draftToComposer((near ? "我" : `我靠近${obj.name}并`) + (closed ? `推开${obj.name}。` : `关上${obj.name}。`))));
-    } else if (obj.kind === "light" || obj.kind === "hazard" || /火|盆|灯|油/.test(obj.name)) {
-      actions.append(makeActionButton("踢翻/点燃", () => draftToComposer((near ? "我" : `我靠近${obj.name}并`) + `踢翻${obj.name}制造火焰障碍。`)));
-    } else if (obj.kind !== "terrain") {
-      actions.append(makeActionButton("互动", () => draftToComposer((near ? "我" : `我靠近${obj.name}并`) + `与${obj.name}互动：`)));
-    }
-    if (obj.destructible || obj.kind !== "terrain") {
-      actions.append(makeActionButton("破坏", () => draftToComposer(`我攻击${obj.name}，试图破坏它。`), "primary"));
-    }
-  }
-  if (!near && Number.isFinite(obj.distance)) {
-    actions.append(makeActionButton("靠近", () => draftToComposer(`我移动到${obj.name}旁。`)));
-  }
-  actions.append(makeActionButton("取消", clearSelection, "ghost"));
-  targetPopover.append(info, actions);
+  targetPopover.append(info, makeDismissButton());
 }
 
 function renderTargetPopover() {
