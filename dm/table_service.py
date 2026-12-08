@@ -1,5 +1,5 @@
 """Campaign lifecycle and spawned per-book workers."""
-from storage import persistence
+from storage import persistence, snapshots
 from view import projection
 from dm import turns
 from engine import characters
@@ -107,6 +107,8 @@ def _execute(table,operation,args):
         if operation=="snapshot":return projection.snapshot()
         if operation=="cancel":
             persistence.cancel(*args);return projection.snapshot()
+        if operation=="rewind":
+            info=snapshots.rewind();return {**info,"snapshot":projection.snapshot()}
         if operation=="reference":return reference_service.get_reference(*args)
         if operation=="references":return reference_service.find_references(*args)
         if operation=="catalog":return reference_service.get_catalog()

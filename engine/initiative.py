@@ -19,6 +19,7 @@ from engine import rules_precision as precision
 from engine import rules_rage as rage
 from engine import rules_scene_objects as scene_objects
 from engine import rules_silence as silence
+from engine import rules_tactics as tactics
 from engine import rules_vigor as vigor
 from engine import characters
 from engine import checks
@@ -217,6 +218,7 @@ def next_turn(state,out,legendary_choices=None):
         if card.get("banished"):continue
         statblocks.boundary(state,key,"start",out)
         barbarian_attacks.begin_turn(state,key)
+        tactics.begin_turn(state,key)
         rage.turn_start(state,key,out)
         message_spell.turn(state,key)
         if is_lost(state) and c.get("cragmaw_bridge"):

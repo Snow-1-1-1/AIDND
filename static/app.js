@@ -119,6 +119,11 @@ function controls() {
   $("#switch-table").disabled=busy;
   $("#combat-difficulty").disabled=busy || !!game?.pending;
   const pending = readPending();
+  const rewindBtn = $("#rewind-btn");
+  if (rewindBtn) {
+    rewindBtn.hidden = !game?.can_rewind;
+    rewindBtn.disabled = busy || !!pending || !game?.can_rewind;
+  }
   $("#input").disabled = !game || busy || !!pending;
   $("#send").disabled = $("#input").disabled || !$("#input").value.trim();
   document.querySelectorAll(".recall-sites button").forEach(button => {
@@ -235,7 +240,15 @@ function buildMessage(msg, animateDice = false) {
       }
       if (receipt === msg.text) textShownAsRoll = true;
       const newRoll = animateDice && !msg.previewed_roll_rows?.includes(index);
-      const row = element("div","chat-dice" + (newRoll ? " dice-enter" : ""));
+      const isD20Roll = /d20|先攻|豁免|检定|攻击|命中|隐匿|察觉/i.test(receipt);
+      const rollFaces = faces?.length ? faces : (receipt.match(/\[\s*(\d+(?:\s*[,，、]\s*\d+)*)\s*\]/)?.[1]?.split(/[,，、]/).map(Number) || []);
+      const isNat20 = isD20Roll && rollFaces.includes(20) && !/劣势/.test(receipt);
+      const isNat1 = isD20Roll && rollFaces.length > 0 && rollFaces.every(v => v === 1);
+      const toneCls = isNat20 ? " dice-crit" : isNat1 ? " dice-fumble" : "";
+      const row = element("div","chat-dice" + toneCls + (newRoll ? " dice-enter" : ""));
+      if (newRoll) {
+        window.tabletopFX?.play(isNat20 ? "crit" : isNat1 ? "fumble" : "dice");
+      }
       const die = element("span","chat-die");
       die.setAttribute("aria-hidden","true");
       die.append(icon("die"));
@@ -245,6 +258,8 @@ function buildMessage(msg, animateDice = false) {
         group.every((value, i) => value === faces[i]));
       const result = faces?.length && !showsFaces ? receipt + "（骰面 " + faces.join("、") + "）" : receipt;
       row.append(die,element("span","",result));
+      if (isNat20) row.append(element("em","dice-tag crit","★ 大成功"));
+      else if (isNat1) row.append(element("em","dice-tag fumble","✕ 大失败"));
       body.append(row);
     }
     if (other.length) article.append(detailBlock("公开结算",other));
@@ -482,6 +497,41 @@ function renderOverview() {
   }
   refreshIcons(members);
   const rows = journalEntries();
+  if (!game?.combat?.round && game?.party?.hero?.name && rows.length) {
+    const agreements = rows.filter(r => r.agreement).slice(0, 2);
+    const rawPeople = [...new Set(rows.flatMap(r => r.people || []))];
+    const people = rawPeople.filter(p => !rawPeople.some(other => other !== p && other.startsWith(p + "·"))).slice(0, 5);
+    if (agreements.length || people.length) {
+      const codex = element("article", "hud-codex");
+      const cHead = element("div", "hud-block-head");
+      const moreBtn = element("button", "hud-link-btn", "冒险手记 ›");
+      moreBtn.type = "button";
+      moreBtn.onclick = () => { journalTab = agreements.length ? "约定" : "人物"; journalPlace = ""; journalQuery = ""; selectPanel("journal"); };
+      cHead.append(element("span", "", "旅途要事"), moreBtn);
+      codex.append(cHead);
+      if (agreements.length) {
+        const ul = element("ul", "codex-list");
+        for (const note of agreements) {
+          const txt = note.text.replace(/^P\d+[：:.]?\s+/gm, "").trim();
+          const li = element("li", "", txt.length > 56 ? txt.slice(0, 55) + "…" : txt);
+          if (note.place) li.title = note.place + " · " + txt;
+          ul.append(li);
+        }
+        codex.append(ul);
+      }
+      if (people.length) {
+        const pWrap = element("div", "codex-people");
+        for (const person of people) {
+          const chip = element("button", "codex-person", person);
+          chip.type = "button";
+          chip.onclick = () => { journalTab = "人物"; journalPlace = ""; journalQuery = person; selectPanel("journal"); };
+          pWrap.append(chip);
+        }
+        codex.append(pWrap);
+      }
+      members.append(codex);
+    }
+  }
   const local = rows.filter(r => r.place && r.place === game.location);
   const placeBtn = $("#place-notes");
   if (placeBtn) placeBtn.hidden = !local.length;
@@ -526,6 +576,7 @@ function selectPanel(panel, keepTab = false) {
   const modal = $("#sheet");
   if (panel === "chat") { if (modal.open) modal.close(); return; }
   renderSheet();
+  window.tabletopFX?.play("page");
   if (!modal.open) modal.showModal();
 }
 function accept(snapshot, animateId = null) {
@@ -561,10 +612,12 @@ function accept(snapshot, animateId = null) {
   }
   renderMessages(true, animateId);
   renderOverview();
+  window.tabletopFX?.syncDaylight(game.minutes, !!combat.round);
+  window.commandDock?.render(game);
 }
 async function request(path, init) {
   let response;
-  if (activeTable && /^\/api\/(game|settings|turn|pending|catalog|references?)(?:[/?]|$)/.test(path)) path=path.replace("/api/","/api/tables/"+encodeURIComponent(activeTable)+"/");
+  if (activeTable && /^\/api\/(game|settings|turn|pending|rewind|catalog|references?)(?:[/?]|$)/.test(path)) path=path.replace("/api/","/api/tables/"+encodeURIComponent(activeTable)+"/");
   try { response = await fetch(path, {...init, cache:"no-store"}); }
   catch { throw new Error("本地服务连接中断，请检查服务后重试。"); }
   const payload = await response.json().catch(() => null);
@@ -648,6 +701,7 @@ async function submitTurn(turn) {
   if (busy || !game) return;
   busy = true; error = "";
   outstanding = {id:turn.id,text:turn.text};
+  window.tabletopFX?.play("send");
   storageSet("pending",JSON.stringify({...outstanding,game:game.id}));
   storageSet("draft",null);
   $("#input").value = "";
@@ -683,6 +737,24 @@ async function discardPending() {
   } catch (err) { error = err.message; }
   finally { busy = false; controls(); if (game && activePanel !== "chat") renderSheet(); }
 }
+async function rewindTurn() {
+  if (busy || !game?.can_rewind || readPending()) return;
+  if (!window.confirm("回溯上一回合将恢复上一轮前的全部数值、位置与场景，并把你刚才输入的指令放回输入框。确定回溯吗？")) return;
+  busy = true; error = ""; controls();
+  try {
+    const res = await request("/api/rewind", { method: "POST" });
+    window.tabletopFX?.play("rewind");
+    if (res?.snapshot) accept(res.snapshot);
+    else accept(await request("/api/game"));
+    if (res?.restored_input) {
+      $("#input").value = res.restored_input;
+      storageSet("draft", res.restored_input);
+      $("#input").focus();
+    }
+  } catch (err) { error = err.message; }
+  finally { busy = false; controls(); if (game && activePanel !== "chat") renderSheet(); }
+}
+$("#rewind-btn")?.addEventListener("click", rewindTurn);
 $("#compose").addEventListener("submit", (event) => {
   event.preventDefault();
   const text = $("#input").value.trim();

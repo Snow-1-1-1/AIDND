@@ -148,7 +148,16 @@ function clearSelection() {
   renderTargetPopover();
   fitBattleHeight();
   drawBattleMap();
+  if (typeof game !== "undefined" && game) window.commandDock?.render(game);
 }
+
+window.tacticsSelection = () => {
+  const units = tacticalView?.units || [];
+  const landmarks = tacticalView?.landmarks || [];
+  const unit = selectedSlot ? units.find(item => item.slot === selectedSlot && !item.out) || null : null;
+  const object = !unit && selectedObjectId ? landmarks.find(item => (item.id || item.name) === selectedObjectId) || null : null;
+  return { unit, object };
+};
 
 function makeActionButton(label, handler, cls = "") {
   const b = document.createElement("button");
@@ -170,6 +179,7 @@ function renderUnitPopover(u) {
   if (!u.ally && u.wound) metaParts.push(u.wound);
   if (u.ally && u.hp != null) metaParts.push("HP " + u.hp + "/" + u.max_hp);
   if (u.cover_label) metaParts.push("⛨ " + u.cover_label + (u.cover_source ? "（" + u.cover_source + "）" : ""));
+  if (u.readied) metaParts.push("⏳ 预备：" + u.readied.trigger);
   if (u.conditions?.length) metaParts.push(u.conditions.join("、"));
   const metaEl = document.createElement("span");
   metaEl.textContent = metaParts.join(" · ");
@@ -179,7 +189,12 @@ function renderUnitPopover(u) {
   actions.className = "target-pop-actions";
   if (!u.ally) {
     actions.append(makeActionButton("攻击", () => draftToComposer("我攻击" + u.name + "。"), "primary"));
-    actions.append(makeActionButton("靠近", () => draftToComposer("我向" + u.name + "靠近。")));
+    if (Number.isFinite(u.distance) && u.distance <= 5) {
+      actions.append(makeActionButton("擒抱", () => draftToComposer("我尝试擒抱" + u.name + "。")));
+      actions.append(makeActionButton("推倒", () => draftToComposer("我尝试将" + u.name + "推倒在地。")));
+    } else {
+      actions.append(makeActionButton("靠近", () => draftToComposer("我向" + u.name + "靠近。")));
+    }
   } else if (u.role !== "hero") {
     actions.append(makeActionButton("协助", () => draftToComposer("我协助" + u.name + "。")));
     actions.append(makeActionButton("靠近", () => draftToComposer("我向" + u.name + "靠近。")));
@@ -251,6 +266,7 @@ function renderTargetPopover() {
   if (u) renderUnitPopover(u);
   else renderObjectPopover(obj);
   fitBattleHeight();
+  if (typeof game !== "undefined" && game) window.commandDock?.render(game);
 }
 
 function drawLandmarkIcon(g, obj, x, y, accent, cell) {
@@ -894,6 +910,7 @@ function renderTactics(view, table) {
     if (u.ally && u.out) labels.push(u.wound);
     if (u.height) labels.push("↑" + u.height + "尺");
     if (u.cover_label) labels.push("⛨ " + u.cover_label);
+    if (u.readied) labels.push("⏳ 预备中");
     if (u.surprised) labels.push("受突袭");
     badge.append(document.createTextNode([...labels, ...u.conditions].join(" · ")));
     if (!u.out) {

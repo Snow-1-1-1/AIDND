@@ -6,17 +6,19 @@
   <meta name="theme-color" content="#12211d">
   <title>旅人手记 · AI 地下城主</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/style.css?v=11">
-  <link rel="stylesheet" href="/static/sheet.css?v=11">
-  <link rel="stylesheet" href="/static/journal.css?v=11">
-  <link rel="stylesheet" href="/static/maps.css?v=11">
-  <script defer src="/static/maps.js?v=11"></script>
+  <link rel="stylesheet" href="/static/style.css?v=13">
+  <link rel="stylesheet" href="/static/sheet.css?v=13">
+  <link rel="stylesheet" href="/static/journal.css?v=13">
+  <link rel="stylesheet" href="/static/maps.css?v=13">
+  <script defer src="/static/atmosphere.js?v=13"></script>
+  <script defer src="/static/maps.js?v=13"></script>
   <script defer src="/static/background.js"></script>
-  <script defer src="/static/sheet.js?v=11"></script>
+  <script defer src="/static/sheet.js?v=13"></script>
   <script defer src="/static/spells.js"></script>
-  <script defer src="/static/journal.js"></script>
-  <script defer src="/static/tactical.js?v=11"></script>
-  <script defer src="/static/app.js?v=11"></script>
+  <script defer src="/static/journal.js?v=13"></script>
+  <script defer src="/static/tactical.js?v=13"></script>
+  <script defer src="/static/command_dock.js?v=13"></script>
+  <script defer src="/static/app.js?v=13"></script>
   <script defer src="/static/lobby.js"></script>
 </head>
 <body>
@@ -25,6 +27,7 @@
   <div class="brand"><span class="brand-mark" data-icon="die"></span><span>旅人手记</span></div>
   <span class="top-divider"></span><span class="product-name">AI 地下城主</span>
   <button type="button" id="switch-table">切换战役</button>
+  <button type="button" id="fx-toggle" class="top-fx-btn" aria-pressed="true" title="静音桌面音效">🔊 音效</button>
   <span class="save-status" role="status"><i></i><span id="status-label">正在读取</span></span>
 </header>
 <div class="app-layout">
@@ -50,9 +53,10 @@
     </section>
     <div class="desk">
       <section class="conversation" aria-labelledby="chat-title">
-        <div class="section-head"><h2 id="chat-title">跑团对话</h2><span id="combat-badge" hidden></span><span class="thin-rule"></span><i class="head-icon" data-icon="feather"></i></div>
+        <div class="section-head"><h2 id="chat-title">跑团对话</h2><span id="combat-badge" hidden></span><span class="thin-rule"></span><button type="button" id="rewind-btn" class="rewind-btn" hidden title="回溯上一回合，恢复数值与场景并取回指令">↩ 回溯</button><i class="head-icon" data-icon="feather"></i></div>
         <div id="transcript" role="log" aria-label="跑团对话记录" tabindex="0"></div>
         <div id="notice" role="status" hidden></div>
+        <div id="command-dock" class="command-dock" hidden aria-label="快捷指令台"></div>
         <form id="compose">
           <label class="sr-only" for="input">对地下城主说</label>
           <textarea id="input" rows="2" maxlength="6000" placeholder="描述你的行动，或直接和 DM 聊聊……" disabled></textarea>

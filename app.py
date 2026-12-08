@@ -132,6 +132,16 @@ def discard(action_id: UUID):
         turn_lock.release()
 
 
+@app.post("/api/rewind")
+def legacy_rewind():
+    if not turn_lock.acquire(blocking=False):
+        raise HTTPException(409,"DM 正在结算，请稍候。")
+    try:
+        return table_call("legacy","rewind")
+    finally:
+        turn_lock.release()
+
+
 class NewTable(BaseModel):
     campaign_id: str
 
@@ -199,6 +209,11 @@ def table_progress(save:str,action_id:UUID):
 @app.delete("/api/tables/{save}/pending/{action_id}")
 def table_cancel(save:str,action_id:UUID):
     return table_call(save,"cancel",str(action_id))
+
+
+@app.post("/api/tables/{save}/rewind")
+def table_rewind(save:str):
+    return table_call(save,"rewind")
 
 
 @app.get("/api/tables/{save}/reference")

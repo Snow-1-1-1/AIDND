@@ -725,6 +725,8 @@ def _run(action_id, text):
                                  (persistence.dump(message),world["epoch"],action_id,stage))
                 if not cur.rowcount:
                     raise persistence.Conflict("回合已由另一请求完成，请刷新。")
+                from storage import snapshots
+                snapshots.capture(db,action_id,world["epoch"])
                 db.execute("UPDATE game SET state=?,world=? WHERE id=1",(persistence.dump(ck["state"]),persistence.dump(world)))
                 if table:table_store.sync(db,ck["state"]["party"].get("hero"),world,table)
             return projection.snapshot()

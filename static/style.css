@@ -1289,6 +1289,203 @@ details ul, .ruled-list { padding-left: 20px; margin: 7px 0 2px; line-height: 1.
 .target-act.ghost { border-color: transparent; background: transparent; color: #b7c4ba; padding: 3px 7px; }
 .target-act.ghost:hover { color: #fff; background: rgba(255, 255, 255, .1); }
 
+/* Living Day/Night World Atmosphere Tinting on Campaign Banner */
+.campaign { transition: background 0.6s ease, box-shadow 0.6s ease; }
+body[data-time="dawn"] .campaign {
+  background: linear-gradient(125deg, #273732 0%, #3d3e34 52%, #5e442c 100%) !important;
+}
+body[data-time="day"] .campaign {
+  background: linear-gradient(125deg, #173229 0%, #204538 56%, #2a5343 100%) !important;
+}
+body[data-time="dusk"] .campaign {
+  background: linear-gradient(125deg, #26252c 0%, #48322c 54%, #6a3d28 100%) !important;
+}
+body[data-time="night"] .campaign {
+  background: linear-gradient(125deg, #0d1624 0%, #142235 55%, #1a2d3d 100%) !important;
+}
+
+/* Topbar Sound Toggle + Conversation Rewind Button */
+.top-fx-btn {
+  margin-left: 8px;
+  border: 1px solid rgba(212, 180, 114, .34);
+  border-radius: 999px;
+  background: rgba(255, 246, 224, .06);
+  color: #e4d4ad;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .18s, border-color .18s, color .18s;
+}
+.top-fx-btn:hover { background: rgba(212, 180, 114, .2); color: #fff6dc; border-color: rgba(226, 196, 134, .65); }
+.rewind-btn {
+  border: 1px solid rgba(154, 126, 76, .48);
+  border-radius: 999px;
+  background: rgba(247, 240, 222, .85);
+  color: #5b4322;
+  padding: 2px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .16s, border-color .16s, color .16s;
+}
+.rewind-btn:hover:not(:disabled) { background: #1d3a2f; color: #f8ecd0; border-color: #c8a256; }
+.rewind-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Critical 20 / Fumble 1 Tactile Dice Flourishes */
+.chat-dice.dice-crit {
+  background: linear-gradient(90deg, rgba(246, 232, 188, .92) 0%, rgba(252, 246, 224, .96) 100%);
+  border-color: #c89732;
+  box-shadow: 0 2px 12px rgba(200, 151, 50, .24);
+}
+.chat-dice.dice-fumble {
+  background: linear-gradient(90deg, rgba(248, 226, 222, .92) 0%, rgba(252, 240, 236, .95) 100%);
+  border-color: #b44638;
+}
+.dice-tag {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.dice-tag.crit { background: #b8831f; color: #fff8e2; }
+.dice-tag.fumble { background: #a03428; color: #fff0ec; }
+
+/* Context-Aware Tactical & Exploration Command Dock */
+.command-dock {
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(248, 243, 229, .92) 0%, rgba(240, 232, 212, .94) 100%);
+  border: 1px solid rgba(176, 150, 102, .42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .65);
+}
+.command-dock.is-collapsed { padding: 4px 10px; }
+.dock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dock-title-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.dock-title { font: 700 11.5px var(--serif); color: #2b473b; letter-spacing: .04em; }
+.dock-target-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: #7c2d22;
+  background: rgba(182, 74, 58, .12);
+  border: 1px solid rgba(182, 74, 58, .3);
+  border-radius: 999px;
+  padding: 0 7px;
+}
+.dock-toggle {
+  border: none;
+  background: transparent;
+  color: #6b614e;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.dock-toggle:hover { background: rgba(45, 76, 62, .1); color: #1d3c30; }
+.dock-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.dock-chip {
+  border: 1px solid rgba(140, 120, 84, .38);
+  border-radius: 999px;
+  background: rgba(255, 252, 244, .92);
+  color: #2b3831;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform .1s, background .15s, border-color .15s, color .15s;
+}
+.dock-chip:hover { background: #1e4234; color: #fff6dc; border-color: #c8a256; transform: translateY(-1px); }
+.dock-chip.combat { background: rgba(176, 65, 51, .1); border-color: rgba(176, 65, 51, .4); color: #7a261c; }
+.dock-chip.combat:hover { background: #963226; color: #fff6e8; border-color: #d9a05b; }
+.dock-chip.arcane { background: rgba(44, 88, 134, .1); border-color: rgba(54, 102, 152, .38); color: #1e4369; }
+.dock-chip.arcane:hover { background: #224b75; color: #eef7ff; border-color: #88b8e8; }
+.dock-chip.scene { background: rgba(38, 106, 78, .12); border-color: rgba(38, 106, 78, .42); color: #184b36; }
+.dock-chip.scene:hover { background: #1f5c43; color: #f6f2df; }
+.dock-chip.rest { background: rgba(148, 112, 54, .12); border-color: rgba(148, 112, 54, .38); color: #5c431c; }
+.dock-chip.subtle { background: transparent; border-style: dashed; color: #675e4d; }
+.dock-chip.is-dim { opacity: .52; }
+body.in-combat .command-dock { padding: 5px 8px; margin-bottom: 5px; }
+body.in-combat .dock-chips { gap: 4px; margin-top: 4px; }
+body.in-combat .dock-chip { padding: 2px 7.5px; font-size: 11px; }
+
+/* Out-of-Combat Mini Codex Card in Right Overview */
+.hud-codex {
+  margin-top: 10px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #faf5e7 0%, #f2e9d3 100%);
+  border: 1px solid rgba(170, 146, 102, .42);
+  box-shadow: 0 2px 10px rgba(24, 34, 28, .06);
+}
+.hud-link-btn {
+  border: none;
+  background: transparent;
+  color: #2b5d47;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+.hud-link-btn:hover { text-decoration: underline; }
+.codex-list {
+  margin: 7px 0 0;
+  padding-left: 15px;
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #3f382b;
+}
+.codex-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+.codex-person {
+  border: 1px solid rgba(150, 126, 84, .42);
+  border-radius: 999px;
+  background: rgba(255, 252, 242, .9);
+  color: #26483a;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.codex-person:hover { background: #1f4335; color: #f8edd2; border-color: #cfa95e; }
+.journal-export-btn {
+  border: 1px solid rgba(38, 92, 68, .45);
+  border-radius: 8px;
+  background: linear-gradient(180deg, #255642 0%, #1a3e30 100%);
+  color: #f8edd0;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.journal-export-btn:hover { background: linear-gradient(180deg, #2e6951 0%, #204c3b 100%); }
+
+@media (max-width: 1023px) {
+  .top-fx-btn { padding: 3px 8px; font-size: 11px; }
+}
+
 /* Expanded Fullscreen Collector's Battle Table */
 #tactics.battle-expanded {
   position: fixed;

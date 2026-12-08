@@ -65,7 +65,7 @@ def guard_first(state,op):
     if kind=="feature" and op.get("name")=="狂暴":return
     if kind in {"use","attack","move","jump","stand","pickup","drop","equip","cast","feature","help","mount",
                 "maneuver","ram_ring","grapple","release","shove","opportunity","wild_shape","hiding","tinker",
-                "step_wind","stabilize","silence_walk","mage_hand","dancing_lights","social_request","social_end","scene_object"}:
+                "step_wind","stabilize","silence_walk","mage_hand","dancing_lights","social_request","social_end","scene_object","tactic"}:
         raise ValueError(CHOICE)
 
 

@@ -22,6 +22,7 @@ import re
 from engine import rules_shillelagh as shillelagh
 from engine import rules_charm as social_magic
 from engine import rules_spell_hits as spell_hits
+from engine import rules_tactics as tactics
 from books.catalog import tables
 from engine import rules_vigor as vigor
 from engine import rules_weapon_bond as weapon_bond
@@ -164,7 +165,8 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
     budget=initiative.turn_budget(state,a)
     checks.require(not budget or b in state["combat"]["budgets"],"目标未加入本次战斗")
     using=op.get("action","action")
-    checks.require(using!="reaction" or opportunity or familiar_strike or command_die or op.get("maneuver")==maneuvers.RIPOSTE and maneuvers.riposte_trigger(state,a,b) or feat_rules.counter_attack(state,a,b,op),"反应攻击须有移动、邻近攻击或施法的真实触发")
+    ready_reaction=using=="reaction" and tactics.is_ready_reaction(state,a)
+    checks.require(using!="reaction" or opportunity or familiar_strike or command_die or ready_reaction or op.get("maneuver")==maneuvers.RIPOSTE and maneuvers.riposte_trigger(state,a,b) or feat_rules.counter_attack(state,a,b,op),"反应攻击须有移动、邻近攻击或施法的真实触发")
     bonus_mode=""
     if using=="bonus" and a in state["party"]:
         bonus_mode=feat_rules.bonus_attack(state,a,op.get("weapon") or me["hands"]["main"] or "徒手",op)
@@ -182,7 +184,7 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
             budget["attacks"]=0
             budget["flurry_second"]=True
             out.append(f"{me['name']}使用疾风连击，剩余 {ki['remaining']} 气。")
-    elif not legendary:
+    elif not legendary and not (ready_reaction and tactics.consume_ready_reaction(state,a)):
         op=spend_attack(state,a,op)
     reach=5; long_range=5; dmg_type=""; use_strength=False; magical=False; enchanted_ability=None
     weapon=op.get("weapon")
@@ -312,7 +314,7 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
     dist=hiding.attack_distance(state,a,b,op)
     bonus_reach=maneuvers.prepare(state,op,long_range<=10,reach,out)
     checks.require(dist<=long_range+bonus_reach,f"目标在{dist}尺外，超过{weapon}范围")
-    if using=="reaction" and not command_die:checks.require(long_range<=10,"此反应只可进行近战攻击")
+    if using=="reaction" and not command_die and not ready_reaction:checks.require(long_range<=10,"此反应只可进行近战攻击")
     checks.require(not op.get("nonlethal") or long_range<=10,"只有近战攻击可令目标昏迷")
     fighter=me.get("class_levels",{}).get("战士",0);critical_at=(18 if fighter>=15 else 19) if me.get("subclasses",{}).get("战士")=="勇士" else 20
     from engine import rules_combat

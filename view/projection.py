@@ -24,6 +24,7 @@ from engine import rules_long_cast
 from engine import rules_mage_hand
 from engine import rules_primal
 from engine import rules_scene_objects
+from engine import rules_tactics
 from engine import rules_thoughts
 from books import library
 from view import witnesses as party_witnesses
@@ -31,7 +32,7 @@ from view import player_catalog
 from view import player_journal
 from view.creation_catalog import DWARF_TOOLS
 from books import table_store
-from storage import persistence
+from storage import persistence, snapshots
 
 
 def unfinished_scam_prop(state):
@@ -213,6 +214,7 @@ def snapshot():
                 "active_rules":[{"label":r["public_label"],"until":r.get("until")} for r in state.get("book_bindings",{}).values()
                                 if r.get("viewer") and r["viewer"]==state["party"].get("hero",{}).get("id") and r.get("public_label")],
                 "maps":atlas(state,world,chat,notes),
+                "can_rewind":snapshots.can_rewind(db,world["epoch"]),
                 "notebook":notes,"messages":chat,"pending":persistence.pending(row,state,world) if row else None,"renown":renown.public(state,world)}
 
 
@@ -400,6 +402,8 @@ def tactical_view(state):
                 row["cover"]=cover_info["cover"]
                 row["cover_label"]=cover_info["label"]
                 row["cover_source"]=cover_info["source"]
+            if readied:=rules_tactics.public_readied(state,key):
+                row["readied"]=readied
         if point is not None:
             xyz=geo.to_xyz(point)
             row.update(coords=xyz,position=xyz[0],height=xyz[2])

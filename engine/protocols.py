@@ -9,6 +9,7 @@ from engine import rules_contests, rules_group_checks, rules_shatter
 from engine import rules_hiding, rules_barbarian_attack, rules_precision, rules_parry
 from engine import rules_ranger
 from engine import rules_scene_objects as scene_objects
+from engine import rules_tactics as tactics
 from engine import rules_downtime
 from engine import rules_divination as divination
 from engine import rules_images as images
@@ -284,6 +285,7 @@ def assemble(state=None,world=None,sources=()):
         parts.append(BATTLE)
         if state.get("combat",{}).get("active"):
             parts.append(scene_objects.SCHEMA)
+            parts.append(tactics.SCHEMA)
         else:
             parts.append("敌未登记按预算spawn。本批只提交spawn/start_combat，己方顺位再行动。")
     if building:parts.extend((BUILD,ability_generation.SCHEMA))

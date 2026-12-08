@@ -2,6 +2,40 @@
 
 let journalTab = "亲历", journalPlace = "", journalQuery = "";
 
+function exportChronicle() {
+  if (!game) return;
+  const hero = game.party?.hero;
+  const title = document.querySelector("#campaign-title")?.textContent || "旅人手记";
+  const lines = [`# ${title} · 冒险战报`, ""];
+  if (hero?.name) {
+    lines.push(`- **主角**：${hero.name}（Lv.${hero.level || 1} ${hero.race || ""} · ${hero.class || ""}${hero.subclass ? " / " + hero.subclass : ""}）`);
+  }
+  lines.push(`- **当前地点**：${game.location || "未知"}`);
+  lines.push(`- **游戏时间**：${typeof worldClock === "function" ? worldClock(game.minutes).label : ""}（历时 ${typeof durationText === "function" ? durationText(game.minutes) : ""}）`, "");
+  const notes = journalEntries().reverse();
+  const vows = notes.filter(n => n.agreement);
+  if (vows.length) {
+    lines.push("## 重要约定与线索", "");
+    for (const v of vows) lines.push(`- ${v.place ? `[${v.place}] ` : ""}${v.text.replace(/\s+/g, " ").trim()}`);
+    lines.push("");
+  }
+  lines.push("## 跑团实录", "");
+  for (const msg of game.messages || []) {
+    lines.push(msg.role === "user" ? `### ▸ 玩家行动\n\n> ${msg.text.replace(/\n/g, "\n> ")}\n` : `### ◆ 地下城主\n\n${msg.text}\n`);
+    if (msg.rolls?.length) {
+      for (const r of msg.rolls) lines.push(`- 🎲 ${r}`);
+      lines.push("");
+    }
+  }
+  const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${(hero?.name || "旅人手记").replace(/[\\/:*?"<>|]/g, "_")}_冒险战报.md`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function journalEntries() {
   if (Array.isArray(game.notebook)) return [...game.notebook].reverse();
   return [...(game.journal || [])].reverse().map(text => ({text, place:"", people:[], agreement:false}));
@@ -90,6 +124,10 @@ function drawJournal(root) {
       results.append(element("p","empty-note",journalPlace || query ? "这个范围内没有相符的记录。" : empty));
     }
   }
+  const exportBtn = element("button", "journal-export-btn", "⬇ 导出战报 (.md)");
+  exportBtn.type = "button";
+  exportBtn.onclick = exportChronicle;
+  tools.append(exportBtn);
   root.append(tabs,tools,results);renderResults();
 }
 
