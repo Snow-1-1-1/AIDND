@@ -642,7 +642,10 @@ function accept(snapshot, animateId = null) {
     const latestReply = (game.messages || []).find(m => m.action_id === animateId && m.role === "assistant");
     if (latestReply?.rolls?.length) {
       window.diceTray?.showTurnRolls(latestReply);
-      if (combat.round) window.combatFX?.playTurn(latestReply);
+      const rollBlob = latestReply.rolls.join(" ");
+      if (combat.round || /击杀|死亡|伤害|实际恢复|EXP|已满足升至/.test(rollBlob)) {
+        window.combatFX?.playTurn(latestReply, !!combat.round);
+      }
     }
   }
 }

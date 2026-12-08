@@ -743,7 +743,12 @@ function drawBattleMap() {
     tokenNodes,
     screenCoords,
     project,
-    fxLayer
+    fxLayer,
+    scale,
+    width,
+    height,
+    svg,
+    battleMap
   });
 }
 

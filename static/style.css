@@ -1421,10 +1421,13 @@ body[data-time="night"] .campaign {
   user-select: none;
 }
 .fx-dmg .fx-float-text { fill: #ff8e72; }
-.fx-crit .fx-float-text { fill: #ffe07d; font-size: 16px; }
-.fx-miss .fx-float-text { fill: #dce4dc; font-size: 12.5px; }
+.fx-crit .fx-float-text { fill: #ffe07d; font-size: 16.5px; letter-spacing: .04em; }
+.fx-miss .fx-float-text { fill: #e2e9e2; font-size: 12.5px; }
 .fx-heal .fx-float-text { fill: #7be8a8; }
-.fx-buff .fx-float-text { fill: #8fd2ff; font-size: 12.5px; }
+.fx-buff .fx-float-text { fill: #9ad8ff; font-size: 13px; }
+.fx-exp .fx-float-text { fill: #f9dc84; font-size: 13.5px; letter-spacing: .04em; }
+.fx-levelup .fx-float-text { fill: #ffe896; font-size: 16px; letter-spacing: .06em; }
+.fx-control .fx-float-text { fill: #d8b8ff; font-size: 13px; }
 
 /* Collector's Animated Tabletop Dice Roll Tray Overlay */
 .dice-tray {
