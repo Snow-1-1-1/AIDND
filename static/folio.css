@@ -1,0 +1,996 @@
+/* ==========================================================================
+ * Edition B · 典藏羊皮手抄本 (Illuminated Cartographer's Folio)
+ * Modular editorial layout, copperplate hairlines, leather index tabs,
+ * open-book two-page spread & integrated combat hero ledger ribbon.
+ * ========================================================================== */
+
+body.folio-edition {
+  --folio-paper: #f6f0e2;
+  --folio-page-right: #f8f3e6;
+  --folio-linen: #efe7d4;
+  --folio-spine: #e5dac0;
+  --folio-rule: #cfc1a0;
+  --folio-rule-soft: rgba(196, 180, 144, .52);
+  --folio-ink: #1e2822;
+  --folio-ink-forest: #193529;
+  --folio-ink-muted: #675f4e;
+  --folio-crimson: #8f3428;
+  --folio-brass: #b58d46;
+  background: var(--folio-paper);
+  color: var(--folio-ink);
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* ---------- Unified Book-Edge Header & Leather Index Tabs ---------- */
+.folio-header {
+  flex: none;
+  background: var(--folio-linen);
+  border-bottom: 1px solid var(--folio-rule);
+  box-shadow: 0 2px 10px rgba(42, 34, 20, .06);
+  z-index: 20;
+}
+
+.folio-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 24px 0;
+  border-bottom: 1.5px solid #c6b692;
+  background: linear-gradient(180deg, #f3ecda 0%, #ede3cc 100%);
+}
+
+.folio-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-bottom: 8px;
+  min-width: 0;
+}
+
+.folio-crest {
+  width: 24px;
+  height: 24px;
+  border-radius: 3px;
+  background: var(--folio-ink-forest);
+  color: #f3dc9e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid #b89452;
+}
+.folio-crest svg { width: 14px; height: 14px; }
+
+.folio-title-mark {
+  font: 700 17px/1 var(--serif);
+  letter-spacing: .09em;
+  color: var(--folio-ink-forest);
+  white-space: nowrap;
+}
+
+.folio-sep {
+  color: #a99a7a;
+  font-weight: 700;
+}
+
+.folio-brand h1 {
+  margin: 0;
+  font: 600 14.5px/1.2 var(--serif);
+  color: #3a463e;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Book-Edge Leather Index Tabs resting flush on the double copperplate rule */
+.folio-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.folio-tabs::-webkit-scrollbar { display: none; }
+
+.folio-tabs button {
+  appearance: none;
+  border: 1px solid #c7b793;
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  background: rgba(249, 244, 232, .85);
+  color: #4f4839;
+  font: 600 12.5px/1 var(--sans);
+  letter-spacing: .04em;
+  padding: 8px 14px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s, color .15s, border-color .15s;
+}
+
+.folio-tabs button:hover {
+  background: #fbf7ec;
+  color: var(--folio-ink-forest);
+  border-color: #a79268;
+}
+
+.folio-tabs button[aria-current="page"] {
+  background: var(--folio-ink-forest);
+  color: #f8edd2;
+  border-color: #163024;
+  padding-top: 9px;
+  padding-bottom: 8px;
+  box-shadow: inset 0 2px 0 rgba(226, 193, 120, .48);
+}
+
+.folio-tabs button[data-atlas-open] {
+  color: #2c5240;
+}
+
+/* Whisper-Quiet Editorial Colophon Bar (gently tinted by world daylight) */
+.folio-colophon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 24px;
+  font-size: 12px;
+  color: var(--folio-ink-muted);
+  background: #f3ecdc;
+  transition: background .6s ease;
+}
+
+body.folio-edition[data-time="dawn"] .folio-colophon {
+  background: linear-gradient(90deg, #f5ead9 0%, #f3e4d0 50%, #f3ecdc 100%);
+}
+body.folio-edition[data-time="dusk"] .folio-colophon {
+  background: linear-gradient(90deg, #f2e5d0 0%, #f1e1c8 50%, #efe4cf 100%);
+}
+body.folio-edition[data-time="night"] .folio-colophon {
+  background: linear-gradient(90deg, #e7e5da 0%, #eae6d9 50%, #ece7d8 100%);
+}
+
+.colophon-left,
+.colophon-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.colophon-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #4b4436;
+}
+.colophon-item svg { width: 13px; height: 13px; color: #8c7448; flex-shrink: 0; }
+.colophon-item b { font-weight: 600; color: #24332b; }
+
+.colophon-dot { color: #b7a889; user-select: none; }
+
+.folio-colophon .clock-now { font-weight: 600; color: var(--folio-ink-forest); }
+.folio-colophon .clock-elapsed {
+  margin-left: 6px;
+  padding-left: 6px;
+  border-left: 1px solid #cbbd9c;
+  color: #6b6352;
+  font-weight: 400;
+  font-size: 11.5px;
+}
+
+.colophon-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #4f4839;
+  font-size: 12px;
+}
+body.folio-edition #combat-difficulty {
+  appearance: auto;
+  border: 0;
+  border-bottom: 1px solid #b59f72;
+  border-radius: 0;
+  background: transparent;
+  color: var(--folio-ink-forest);
+  color-scheme: light;
+  font: 600 12px var(--sans);
+  padding: 1px 4px;
+  cursor: pointer;
+}
+body.folio-edition #combat-difficulty:hover {
+  background: rgba(25, 53, 41, .06);
+  border-bottom-color: var(--folio-ink-forest);
+}
+
+body.folio-edition #switch-table,
+body.folio-edition #place-notes,
+.colophon-link {
+  border: 1px solid #c7b793;
+  border-radius: 2px;
+  background: rgba(255, 252, 244, .78);
+  color: var(--folio-ink-forest);
+  font: 600 11.5px var(--sans);
+  padding: 2px 9px;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background .15s, border-color .15s, color .15s;
+}
+body.folio-edition #switch-table:not(:disabled):hover,
+body.folio-edition #place-notes:hover,
+.colophon-link:hover {
+  background: var(--folio-ink-forest);
+  border-color: var(--folio-ink-forest);
+  color: #f8edd2;
+}
+body.folio-edition #place-notes {
+  border-color: rgba(25, 53, 41, .35);
+  background: rgba(25, 53, 41, .08);
+}
+
+body.folio-edition .top-fx-btn {
+  border: 1px solid #c9ba98;
+  border-radius: 3px;
+  background: rgba(255, 252, 244, .7);
+  color: #3f483f;
+  padding: 2px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+body.folio-edition .top-fx-btn:hover { background: var(--folio-ink-forest); color: #f8edd2; border-color: var(--folio-ink-forest); }
+body.folio-edition .top-fx-btn[aria-pressed="false"] { opacity: .58; }
+
+body.folio-edition .save-status {
+  margin-left: 0;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(30, 61, 48, .08);
+  border: 1px solid rgba(30, 61, 48, .22);
+  color: var(--folio-ink-forest);
+  font-size: 11.5px;
+}
+body.folio-edition .save-status i { background: #2c7a56; box-shadow: none; }
+body.folio-edition .save-status.busy i { background: #c48426; }
+body.folio-edition .save-status.error { background: rgba(143, 52, 40, .1); border-color: rgba(143, 52, 40, .3); color: var(--folio-crimson); }
+body.folio-edition .save-status.error i { background: var(--folio-crimson); }
+
+/* ---------- Open-Book Two-Page Spread ---------- */
+.folio-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+body.folio-edition .desk.folio-spread {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  background: var(--folio-paper);
+}
+
+body.folio-edition .desk.folio-spread.in-combat {
+  grid-template-columns: minmax(360px, 44%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* ---------- Left Book Page: Unboxed Literary Chronicle ---------- */
+body.folio-edition .folio-left {
+  grid-column: 1;
+  grid-row: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 28px 14px 30px;
+  background: linear-gradient(90deg, #f6f0e2 0%, #f4eddd 95%, #e6dbc2 100%);
+  border-right: 1px solid #c9ba98;
+}
+
+body.folio-edition .desk.in-combat .folio-left {
+  padding: 0 22px 12px 24px;
+}
+
+body.folio-edition .folio-left .section-head {
+  min-height: 44px;
+  padding: 10px 0 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #d5c8aa;
+  gap: 10px;
+}
+
+body.folio-edition .folio-left .section-head h2 {
+  font: 700 15px var(--serif);
+  letter-spacing: .08em;
+  color: var(--folio-ink-forest);
+}
+
+body.folio-edition .folio-left .thin-rule {
+  background: transparent;
+}
+
+body.folio-edition #combat-badge {
+  padding: 0 0 0 10px;
+  border-left: 1.5px solid var(--folio-crimson);
+  border-radius: 0;
+  background: transparent;
+  color: var(--folio-crimson);
+  font: 700 12px var(--serif);
+  letter-spacing: .06em;
+  box-shadow: none;
+}
+
+body.folio-edition .rewind-btn {
+  border: 1px solid #c8b892;
+  border-radius: 2px;
+  background: rgba(255, 252, 244, .65);
+  color: #4f4636;
+  font-size: 11.5px;
+  padding: 3px 9px;
+}
+body.folio-edition .rewind-btn:hover {
+  background: var(--folio-ink-forest);
+  color: #f8edd2;
+  border-color: var(--folio-ink-forest);
+}
+
+/* Unboxed Book Typography inside #transcript */
+body.folio-edition #transcript {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 6px 18px 0;
+  gap: 18px;
+}
+
+body.folio-edition .desk:not(.in-combat) #transcript,
+body.folio-edition .desk:not(.in-combat) #compose,
+body.folio-edition .desk:not(.in-combat) .folio-left .section-head {
+  max-width: 760px;
+  width: 100%;
+  margin-inline: auto;
+}
+
+body.folio-edition .message {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--folio-rule-soft);
+}
+
+body.folio-edition .message:last-child {
+  border-bottom: 0;
+}
+
+body.folio-edition .message-head {
+  margin-bottom: 6px;
+  font: 600 11.5px var(--serif);
+  letter-spacing: .08em;
+  color: #7c6f56;
+  gap: 6px;
+}
+body.folio-edition .message-head svg { width: 13px; height: 13px; color: var(--folio-crimson); }
+
+body.folio-edition .message.dm .message-body {
+  font: 400 15px/1.88 var(--serif);
+  color: #1e2822;
+}
+
+/* Player message set as crisp forest-ink marginalia block (not a chat bubble!) */
+body.folio-edition .message.user {
+  margin-left: 0;
+  max-width: 100%;
+  background: rgba(25, 53, 41, .05);
+  border-left: 2.5px solid var(--folio-ink-forest);
+  border-bottom: 0;
+  padding: 9px 14px 10px;
+  border-radius: 0 2px 2px 0;
+}
+body.folio-edition .message.user .message-head { color: var(--folio-ink-forest); }
+body.folio-edition .message.user .message-head svg { color: var(--folio-ink-forest); }
+body.folio-edition .message.user .message-body {
+  font: 500 14px/1.72 var(--sans);
+  color: #1c3228;
+}
+
+/* Engraved Copperplate Dice Medallion Row */
+body.folio-edition .chat-dice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 7px 6px;
+  border: 0;
+  border-top: 1px dashed #c6b692;
+  border-bottom: 1px dashed #c6b692;
+  border-radius: 0;
+  background: rgba(235, 224, 198, .28);
+  box-shadow: none;
+  font: 500 12.5px/1.5 var(--sans);
+  color: #3f382b;
+}
+
+body.folio-edition .chat-die {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--folio-ink-forest);
+  color: #f6e4ba;
+  border: 1px solid #c9a456;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 11.5px Georgia, var(--serif);
+  flex-shrink: 0;
+}
+body.folio-edition .chat-die svg { width: 13px; height: 13px; }
+body.folio-edition .chat-dice.dice-crit .chat-die { background: #a87518; border-color: #f7de94; }
+body.folio-edition .chat-dice.dice-fumble .chat-die { background: var(--folio-crimson); border-color: #f0b2a8; }
+
+/* Understated Editorial Footnotes (公开结算 / 条文依据 / 本轮用量) — compact inline tags when closed! */
+body.folio-edition .message details {
+  display: inline-block;
+  vertical-align: top;
+  margin: 6px 6px 0 0;
+  border: 1px solid #d5c8aa;
+  border-radius: 2px;
+  background: rgba(250, 245, 233, .72);
+  box-shadow: none;
+}
+body.folio-edition .message details[open] {
+  display: block;
+  width: 100%;
+  margin: 8px 0 2px;
+}
+body.folio-edition .message details summary {
+  padding: 3px 9px;
+  font-size: 11.5px;
+  color: #5b5343;
+}
+body.folio-edition .message details summary:hover { color: var(--folio-ink-forest); }
+
+/* Editorial Ink Composer (ZERO recommended-option chips!) */
+body.folio-edition #compose {
+  margin-top: 6px;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1.5px solid #c8b892;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+body.folio-edition #compose:focus-within {
+  border-top-color: var(--folio-ink-forest);
+  box-shadow: none;
+}
+
+body.folio-edition #input {
+  padding: 6px 2px;
+  background: transparent;
+  font: 400 14.5px/1.6 var(--serif);
+  color: var(--folio-ink);
+  min-height: 44px;
+}
+body.folio-edition #input::placeholder {
+  color: #847a66;
+  font-style: italic;
+}
+
+body.folio-edition .composer-footer {
+  padding: 6px 0 0;
+  border-top: 1px solid rgba(202, 186, 152, .45);
+}
+
+body.folio-edition .shortcut {
+  font-size: 11.5px;
+  color: #7c7361;
+}
+
+body.folio-edition #send {
+  border-radius: 2px;
+  padding: 6px 16px;
+  background: var(--folio-ink-forest);
+  color: #f8edd4;
+  border: 1px solid #142c21;
+  font: 600 12.5px var(--sans);
+  letter-spacing: .04em;
+  box-shadow: none;
+}
+body.folio-edition #send:hover:not(:disabled) {
+  background: #234939;
+  transform: none;
+}
+
+/* ---------- Right Book Page: Integrated Hero Ledger + Copperplate Battle Plate ---------- */
+.folio-right {
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--folio-page-right);
+  overflow: hidden;
+}
+
+body.folio-edition .desk:not(.in-combat) .folio-right {
+  overflow-y: auto;
+  padding: 16px 24px 24px;
+}
+
+body.folio-edition .desk.in-combat .folio-right {
+  padding: 10px 22px 14px 20px;
+  gap: 8px;
+}
+
+/* Overview Panel Inside Right Book Page */
+body.folio-edition .overview {
+  position: static;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+body.folio-edition .overview .section-head {
+  min-height: 36px;
+  padding: 0 0 8px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #d5c8aa;
+}
+body.folio-edition .overview .section-head h2 {
+  font: 700 15px var(--serif);
+  letter-spacing: .08em;
+  color: var(--folio-ink-forest);
+}
+
+/* Out-of-Combat Editorial Character Folio (Zero Rounded SaaS Cards!) */
+body.folio-edition .hud-card {
+  border-radius: 2px;
+  padding: 14px 16px;
+  background: #fcf8ee;
+  border: 1px solid #cfc1a0;
+  box-shadow: none;
+}
+
+body.folio-edition .hud-stat {
+  border-radius: 2px;
+  border: 1px solid #d6c9ab;
+  background: #f5efe0;
+}
+body.folio-edition .hud-stat.accent {
+  background: var(--folio-ink-forest);
+  border-color: #142c21;
+  color: #f8edd4;
+}
+body.folio-edition .hud-stat.accent small { color: #d8c79e; }
+body.folio-edition .hud-stat.accent strong { color: #faf0d4; }
+
+body.folio-edition .hud-block {
+  border-radius: 2px;
+  border: 1px solid #d9ccb0;
+  background: rgba(244, 237, 221, .55);
+}
+
+body.folio-edition .hud-btn {
+  border-radius: 2px;
+  border: 1px solid #c4b48e;
+  background: #efe7d3;
+  color: var(--folio-ink-forest);
+  font-weight: 600;
+}
+body.folio-edition .hud-btn:hover {
+  background: var(--folio-ink-forest);
+  color: #f8edd4;
+  border-color: var(--folio-ink-forest);
+}
+
+body.folio-edition .hud-codex {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 2px;
+  background: #fcf8ee;
+  border: 1px solid #cfc1a0;
+  box-shadow: none;
+}
+body.folio-edition .codex-person {
+  border-radius: 2px;
+  border-color: #c7b794;
+  background: #f4ecda;
+}
+
+/* IN COMBAT: Compact Horizontal Engraved Hero Ledger Ribbon at Top of Right Page! */
+body.folio-edition .desk.in-combat .overview-party { padding-bottom: 0; }
+body.folio-edition .desk.in-combat .overview .section-head { display: none; }
+body.folio-edition .desk.in-combat #summary-party {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+body.folio-edition .desk.in-combat .member.hud-card {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px 10px;
+  padding: 4px 0 8px;
+  background: transparent;
+  border: 0;
+  border-top: 0;
+  border-bottom: 1px solid #d4c7a8;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+body.folio-edition .desk.in-combat .hud-head {
+  margin: 0;
+  padding: 0;
+  gap: 6px;
+  flex: none;
+}
+body.folio-edition .desk.in-combat .member-icon { display: none; }
+body.folio-edition .desk.in-combat .hud-ident {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+body.folio-edition .desk.in-combat .hud-title-row { gap: 5px; }
+body.folio-edition .desk.in-combat .hud-title-row h3 {
+  font: 700 15.5px var(--serif);
+  color: var(--folio-ink-forest);
+}
+body.folio-edition .desk.in-combat .hud-lv {
+  border-radius: 2px;
+  background: rgba(25, 53, 41, .1);
+  color: var(--folio-ink-forest);
+  border: 1px solid rgba(25, 53, 41, .2);
+  font-size: 10.5px;
+  padding: 0 5px;
+}
+body.folio-edition .desk.in-combat .hud-sub {
+  margin: 0;
+  font-size: 11.5px;
+  color: #6b6352;
+}
+
+/* Inline HP Meter inside Ribbon */
+body.folio-edition .desk.in-combat .hud-hp {
+  flex: 0 0 auto;
+  margin: 0;
+  min-width: 86px;
+  padding: 2px 8px;
+  border: 1px solid #c8b68e;
+  background: #fcf8ee;
+  border-radius: 2px;
+}
+body.folio-edition .desk.in-combat .hud-hp-meta {
+  gap: 6px;
+  margin-bottom: 2px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+body.folio-edition .desk.in-combat .hud-hp-val { font-size: 12px; }
+body.folio-edition .desk.in-combat .hp-track { height: 3px; }
+
+/* Inline AC / Speed / Initiative Stamps */
+body.folio-edition .desk.in-combat .hud-stats {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: max-content;
+  grid-template-columns: none;
+  gap: 5px;
+  margin: 0;
+}
+body.folio-edition .desk.in-combat .hud-stat {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 3px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+body.folio-edition .desk.in-combat .hud-stat small {
+  font-size: 10.5px;
+  margin: 0;
+}
+body.folio-edition .desk.in-combat .hud-stat strong {
+  font-size: 12.5px;
+  line-height: 1;
+}
+
+/* Inline Spell Slot Orbs inside Ribbon */
+body.folio-edition .desk.in-combat .hud-slots {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: max-content;
+  margin: 0;
+  padding: 3px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+body.folio-edition .desk.in-combat .hud-slots .hud-block-head { display: none; }
+body.folio-edition .desk.in-combat .hud-slot-row { margin: 0; gap: 5px; white-space: nowrap; }
+body.folio-edition .desk.in-combat .hud-slot-rank { font-size: 11px; }
+body.folio-edition .desk.in-combat .hud-slot-num { font-size: 11px; }
+
+/* Compact Active Buffs / Class Resources inside Ribbon */
+body.folio-edition .desk.in-combat .hud-chips {
+  flex: 0 1 auto;
+  margin: 0;
+  gap: 4px;
+}
+body.folio-edition .desk.in-combat .hud-chip {
+  border-radius: 2px;
+  padding: 2px 6px;
+  font-size: 11px;
+}
+
+/* Hide redundant gear card & panel buttons inside combat ribbon (tabs & click targets cover them!) */
+body.folio-edition .desk.in-combat .hud-gear,
+body.folio-edition .desk.in-combat .hud-actions { display: none; }
+
+/* ---------- Copperplate Battle Plate (#tactics) ---------- */
+body.folio-edition .desk.in-combat #tactics:not(.battle-expanded) {
+  grid-column: auto;
+  grid-row: auto;
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+}
+
+body.folio-edition #tactics summary {
+  padding: 4px 0 7px;
+  background: transparent;
+  color: var(--folio-ink-forest);
+  border-bottom: 1px solid #d5c8aa;
+  border-radius: 0;
+}
+body.folio-edition #tactics summary:hover {
+  background: transparent;
+  color: #10251c;
+}
+body.folio-edition .tactical-title {
+  font: 700 14.5px var(--serif);
+  letter-spacing: .07em;
+  color: var(--folio-ink-forest);
+}
+body.folio-edition .turn-budget {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: #5b5444;
+  font: 500 12px var(--sans);
+}
+
+body.folio-edition .tactical-body {
+  padding: 8px 0 0;
+  gap: 8px;
+}
+
+/* Flat Paper Initiative Index Slips */
+body.folio-edition #tactics ol {
+  gap: 5px;
+  padding: 1px 0;
+}
+body.folio-edition #tactics li {
+  border-radius: 2px;
+  background: #fcf8ee;
+  border: 1px solid #cbbd9b;
+  border-inline-start: 3px solid var(--folio-ink-forest);
+  box-shadow: none;
+  padding: 4px 8px;
+}
+body.folio-edition #tactics li.foe { border-inline-start-color: var(--folio-crimson); }
+body.folio-edition #tactics li[aria-current] {
+  background: #f6ebd0;
+  border-color: #b89048;
+  box-shadow: inset 0 0 0 1px rgba(184, 144, 72, .35);
+}
+
+/* Copperplate Framed Battle Mat */
+body.folio-edition .battle-map {
+  border: 1.5px solid #b5a37e;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 242, .5);
+}
+
+body.folio-edition .map-tools {
+  border-radius: 2px;
+  background: rgba(248, 242, 228, .92);
+  border: 1px solid #bfa97e;
+  box-shadow: 0 1px 4px rgba(40, 32, 18, .08);
+}
+body.folio-edition .map-tools button,
+body.folio-edition .template-pick select {
+  border-radius: 2px;
+  border-color: #cbbd9c;
+  background: #fcf8ee;
+  color: #2f3831;
+}
+body.folio-edition .map-tools button:hover,
+body.folio-edition .map-tools button[aria-pressed="true"] {
+  background: var(--folio-ink-forest);
+  color: #f8edd4;
+  border-color: var(--folio-ink-forest);
+}
+body.folio-edition .map-tools button[data-map="expand"] {
+  background: var(--folio-ink-forest);
+  color: #f8edd4;
+  border-color: var(--folio-ink-forest);
+}
+
+/* Engraved Parchment Target / Scene-Object Inspection Bar (Edition B Signature!) */
+body.folio-edition .target-popover {
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 2px;
+  background: #f1e9d5;
+  border: 1px solid #c3b28c;
+  border-left: 3px solid var(--folio-ink-forest);
+  color: #26312a;
+  box-shadow: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+body.folio-edition .target-pop-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+body.folio-edition .target-pop-info strong {
+  font: 700 14px var(--serif);
+  color: var(--folio-ink-forest);
+}
+body.folio-edition .target-pop-info span {
+  font-size: 12px;
+  color: #544d3e;
+}
+
+body.folio-edition .target-pop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+body.folio-edition .target-act {
+  border-radius: 2px;
+  border: 1px solid #b9a780;
+  background: #faf5e8;
+  color: #2b342d;
+  padding: 4px 11px;
+  font: 600 12px var(--sans);
+  cursor: pointer;
+}
+body.folio-edition .target-act:hover {
+  background: #ebe0c6;
+  border-color: #9b885f;
+}
+body.folio-edition .target-act.cover-act {
+  background: var(--folio-ink-forest);
+  border-color: var(--folio-ink-forest);
+  color: #faf0d8;
+}
+body.folio-edition .target-act.cover-act:hover { background: #244a3a; }
+body.folio-edition .target-act.primary {
+  background: var(--folio-crimson);
+  border-color: #77281e;
+  color: #fff6ee;
+}
+body.folio-edition .target-act.primary:hover { background: #a53c2e; }
+body.folio-edition .target-act.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: #6b6352;
+}
+body.folio-edition .target-act.ghost:hover {
+  color: #222b25;
+  border-color: #c8b894;
+  background: rgba(255, 252, 244, .5);
+}
+
+/* Folded Tactics Strip in Combat */
+body.folio-edition .desk.in-combat.tactics-folded {
+  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+}
+body.folio-edition .desk.in-combat.tactics-folded .folio-right {
+  overflow-y: auto;
+}
+body.folio-edition .desk.in-combat.tactics-folded #tactics:not(.battle-expanded) {
+  flex: none;
+  margin-top: 8px;
+}
+
+/* Expanded Fullscreen Battle Plate */
+body.folio-edition #tactics.battle-expanded {
+  position: fixed;
+  inset: 14px;
+  z-index: 60;
+  background: var(--folio-page-right);
+  border: 1.5px solid #b5a37e;
+  border-radius: 3px;
+  padding: 12px 16px;
+  box-shadow: 0 24px 70px rgba(24, 20, 12, .45);
+}
+
+/* Harmonized Editorial Dialogs (#sheet, #atlas, #reference-panel, #lobby) */
+body.folio-edition dialog {
+  border-radius: 3px;
+  border: 1.5px solid #bfa97e;
+  background: #f8f3e6;
+}
+body.folio-edition .dialog-head {
+  background: #efe7d4;
+  border-bottom: 1.5px solid #c6b692;
+}
+body.folio-edition .dialog-head h2 {
+  color: var(--folio-ink-forest);
+  font-family: var(--serif);
+}
+
+/* ---------- Responsive Mobile & Narrow Tablet ---------- */
+@media (max-width: 1023px) {
+  body.folio-edition {
+    overflow-y: auto;
+    height: auto;
+    min-height: 100dvh;
+  }
+  .folio-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px 14px 0;
+  }
+  .folio-brand { padding-bottom: 2px; }
+  .folio-colophon { padding: 5px 14px; }
+  .folio-main { overflow: visible; }
+  body.folio-edition .desk.folio-spread,
+  body.folio-edition .desk.folio-spread.in-combat {
+    display: flex;
+    flex-direction: column;
+  }
+  body.folio-edition .folio-right {
+    order: -1;
+    height: auto;
+    padding: 10px 14px;
+    border-bottom: 1px solid #c9ba98;
+  }
+  body.folio-edition .folio-left {
+    border-right: 0;
+    padding: 0 14px 16px;
+  }
+  body.folio-edition .battle-map { height: 320px; }
+}

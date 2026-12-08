@@ -3,74 +3,101 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#12211d">
+  <meta name="theme-color" content="#efe7d4">
   <title>旅人手记 · AI 地下城主</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/style.css?v=20">
-  <link rel="stylesheet" href="/static/sheet.css?v=20">
-  <link rel="stylesheet" href="/static/journal.css?v=20">
-  <link rel="stylesheet" href="/static/maps.css?v=20">
-  <script defer src="/static/atmosphere.js?v=20"></script>
-  <script defer src="/static/dice_tray.js?v=20"></script>
-  <script defer src="/static/battle_terrain.js?v=20"></script>
-  <script defer src="/static/battle_props.js?v=20"></script>
-  <script defer src="/static/combat_fx.js?v=20"></script>
-  <script defer src="/static/maps.js?v=20"></script>
+  <link rel="stylesheet" href="/static/style.css?v=23">
+  <link rel="stylesheet" href="/static/sheet.css?v=23">
+  <link rel="stylesheet" href="/static/journal.css?v=23">
+  <link rel="stylesheet" href="/static/maps.css?v=23">
+  <link rel="stylesheet" href="/static/folio.css?v=23">
+  <script defer src="/static/atmosphere.js?v=23"></script>
+  <script defer src="/static/dice_tray.js?v=23"></script>
+  <script defer src="/static/battle_terrain.js?v=23"></script>
+  <script defer src="/static/battle_props.js?v=23"></script>
+  <script defer src="/static/combat_fx.js?v=23"></script>
+  <script defer src="/static/maps.js?v=23"></script>
   <script defer src="/static/background.js"></script>
-  <script defer src="/static/sheet.js?v=20"></script>
+  <script defer src="/static/sheet.js?v=23"></script>
   <script defer src="/static/spells.js"></script>
-  <script defer src="/static/journal.js?v=20"></script>
-  <script defer src="/static/tactical.js?v=20"></script>
-  <script defer src="/static/command_dock.js?v=20"></script>
-  <script defer src="/static/app.js?v=20"></script>
+  <script defer src="/static/journal.js?v=23"></script>
+  <script defer src="/static/tactical.js?v=23"></script>
+  <script defer src="/static/app.js?v=23"></script>
   <script defer src="/static/lobby.js"></script>
 </head>
-<body>
+<body class="folio-edition">
 <dialog id="lobby" aria-labelledby="lobby-title"><h1 id="lobby-title">战役大厅</h1><div id="lobby-content"></div><p id="lobby-error" role="status"></p></dialog>
-<header class="topbar">
-  <div class="brand"><span class="brand-mark" data-icon="die"></span><span>旅人手记</span></div>
-  <span class="top-divider"></span><span class="product-name">AI 地下城主</span>
-  <button type="button" id="switch-table">切换战役</button>
-  <button type="button" id="fx-toggle" class="top-fx-btn" aria-pressed="true" title="静音桌面音效">🔊 音效</button>
-  <span class="save-status" role="status"><i></i><span id="status-label">正在读取</span></span>
-</header>
-<div class="app-layout">
-  <aside class="sidebar">
-    <div class="nav-label">冒险桌</div>
-    <nav aria-label="冒险桌">
-      <button type="button" data-atlas-open aria-haspopup="dialog"><i data-icon="pin"></i>地图</button>
-      <button type="button" data-panel="chat" aria-current="page"><i data-icon="chat"></i>跑团对话</button>
-      <button type="button" data-panel="party"><i data-icon="party"></i>角色与建卡</button>
-      <button type="button" data-panel="inventory"><i data-icon="pack"></i>背包</button>
-      <button type="button" data-panel="spells"><i data-icon="feather"></i>法术目录</button>
-      <button type="button" data-panel="journal"><i data-icon="book"></i>冒险日志</button>
-      <button type="button" data-panel="rolls"><i data-icon="die"></i>掷骰记录</button>
+
+<header class="folio-header">
+  <div class="folio-top">
+    <div class="folio-brand">
+      <span class="folio-crest" data-icon="die"></span>
+      <span class="folio-title-mark">旅人手记</span>
+      <span class="folio-sep" aria-hidden="true">·</span>
+      <h1 id="campaign-title">冒险桌</h1>
+    </div>
+    <nav class="folio-tabs" aria-label="手记书签">
+      <button type="button" data-panel="chat" aria-current="page">战记</button>
+      <button type="button" data-panel="party">角色卡</button>
+      <button type="button" data-panel="inventory">行囊</button>
+      <button type="button" data-panel="spells">法术书</button>
+      <button type="button" data-atlas-open aria-haspopup="dialog">舆图</button>
+      <button type="button" data-panel="rolls">掷骰</button>
     </nav>
-    <div class="edition"><span class="edition-rule"></span><span>D&amp;D</span> 第五版 · 2014</div>
-  </aside>
-  <main>
-    <section class="campaign" aria-label="当前战役">
-      <div class="campaign-content"><div class="campaign-label"><i data-icon="book"></i>当前战役</div>
-        <h1 id="campaign-title">冒险桌</h1>
-        <div class="scene-meta"><label>战斗难度 <select id="combat-difficulty"></select></label><span><i data-icon="pin"></i><b id="location">读取中</b></span><button type="button" data-atlas-open aria-haspopup="dialog">查看地图</button><span><i data-icon="clock"></i><b id="game-time">—</b></span><button type="button" id="place-notes" hidden>此地手记</button></div>
+  </div>
+  <div class="folio-colophon" aria-label="当前场景与卷宗信息">
+    <div class="colophon-left">
+      <span class="colophon-item"><i data-icon="pin"></i><b id="location">读取中</b></span>
+      <span class="colophon-dot" aria-hidden="true">·</span>
+      <span class="colophon-item"><i data-icon="clock"></i><b id="game-time">—</b></span>
+      <button type="button" id="place-notes" class="colophon-link" hidden>此地手记</button>
+    </div>
+    <div class="colophon-right">
+      <label class="colophon-select">难度 <select id="combat-difficulty"></select></label>
+      <span class="colophon-dot" aria-hidden="true">·</span>
+      <button type="button" id="switch-table" class="colophon-link">切换战役</button>
+      <button type="button" id="fx-toggle" class="top-fx-btn" aria-pressed="true" title="静音桌面音效">🔊 音效</button>
+      <span class="save-status" role="status"><i></i><span id="status-label">正在读取</span></span>
+    </div>
+  </div>
+</header>
+
+<main class="folio-main">
+  <div class="desk folio-spread">
+    <section class="conversation folio-left" aria-labelledby="chat-title">
+      <div class="section-head">
+        <h2 id="chat-title">跑团战记</h2>
+        <span id="combat-badge" hidden></span>
+        <span class="thin-rule"></span>
+        <button type="button" id="rewind-btn" class="rewind-btn" hidden title="回溯上一回合，恢复数值与场景并取回指令">↩ 回溯</button>
+        <i class="head-icon" data-icon="feather"></i>
       </div>
+      <div id="transcript" role="log" aria-label="跑团对话记录" tabindex="0"></div>
+      <div id="notice" role="status" hidden></div>
+      <form id="compose">
+        <label class="sr-only" for="input">对地下城主说</label>
+        <textarea id="input" rows="2" maxlength="6000" placeholder="在此落笔写下你的行动，或与地下城主交谈……" disabled></textarea>
+        <div class="composer-footer">
+          <span class="shortcut">Enter 落笔发送 · Shift + Enter 换行 · D&amp;D 5e (2014)</span>
+          <button id="send" type="submit" disabled>落笔发送<i data-icon="arrow"></i></button>
+        </div>
+      </form>
     </section>
-    <div class="desk">
-      <section class="conversation" aria-labelledby="chat-title">
-        <div class="section-head"><h2 id="chat-title">跑团对话</h2><span id="combat-badge" hidden></span><span class="thin-rule"></span><button type="button" id="rewind-btn" class="rewind-btn" hidden title="回溯上一回合，恢复数值与场景并取回指令">↩ 回溯</button><i class="head-icon" data-icon="feather"></i></div>
-        <div id="transcript" role="log" aria-label="跑团对话记录" tabindex="0"></div>
-        <div id="notice" role="status" hidden></div>
-        <div id="command-dock" class="command-dock" hidden aria-label="快捷指令台"></div>
-        <form id="compose">
-          <label class="sr-only" for="input">对地下城主说</label>
-          <textarea id="input" rows="2" maxlength="6000" placeholder="描述你的行动，或直接和 DM 聊聊……" disabled></textarea>
-          <div class="composer-footer"><span class="shortcut">Enter 发送 · Shift + Enter 换行</span>
-            <button id="send" type="submit" disabled>发送<i data-icon="arrow"></i></button>
+
+    <section class="folio-right" aria-label="角色手记与战棋图版">
+      <aside class="overview" aria-label="角色状态面板">
+        <section class="overview-party">
+          <div class="section-head">
+            <h2>冒险队伍</h2>
+            <button class="inline-button" data-panel="party" aria-label="查看角色卡"><i data-icon="chevron"></i></button>
           </div>
-        </form>
-      </section>
+          <div id="summary-party"></div>
+        </section>
+      </aside>
+
       <section id="tactics" hidden aria-label="战斗战棋桌">
-        <details><summary><span class="tactical-title">战斗态势 · 战棋桌</span><span class="turn-budget"></span></summary>
+        <details>
+          <summary><span class="tactical-title">战棋态势图</span><span class="turn-budget"></span></summary>
           <div class="tactical-body">
             <ol aria-label="先攻顺位"></ol>
             <div class="battle-stage">
@@ -89,12 +116,10 @@
           </div>
         </details>
       </section>
-      <aside class="overview" aria-label="角色状态面板">
-        <section class="overview-party"><div class="section-head"><h2>冒险队伍</h2><button class="inline-button" data-panel="party" aria-label="查看角色卡"><i data-icon="chevron"></i></button></div><div id="summary-party"></div></section>
-      </aside>
-    </div>
-  </main>
-</div>
+    </section>
+  </div>
+</main>
+
 <dialog id="atlas" aria-labelledby="atlas-title">
   <header class="dialog-head"><h2 id="atlas-title">战役地图</h2><button type="button" data-atlas-action="close" aria-label="关闭地图">关闭</button></header>
   <div class="atlas-controls">
@@ -106,10 +131,12 @@
   </div>
   <footer class="atlas-controls"><button type="button" data-atlas-action="minus" aria-label="缩小地图">−</button><output>100%</output><button type="button" data-atlas-action="plus" aria-label="放大地图">＋</button><button type="button" data-atlas-action="reset">重置视角</button><button type="button" data-atlas-action="locate">定位当前</button></footer>
 </dialog>
+
 <dialog id="sheet" aria-labelledby="sheet-title">
   <header class="dialog-head"><h2 id="sheet-title"></h2><button id="close-sheet" class="inline-button" aria-label="关闭面板"><i data-icon="close"></i></button></header>
   <div id="sheet-body"></div>
 </dialog>
+
 <dialog id="reference-panel" aria-labelledby="reference-title">
   <header class="dialog-head"><h2 id="reference-title">规则原文</h2><button type="button" id="close-reference" class="inline-button" aria-label="关闭原文">关闭</button></header>
   <div id="reference-links"></div><div id="reference-body" aria-live="polite"></div>

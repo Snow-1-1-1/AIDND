@@ -251,7 +251,8 @@ function buildMessage(msg, animateDice = false) {
       }
       const die = element("span","chat-die");
       die.setAttribute("aria-hidden","true");
-      die.append(icon("die"));
+      if (rollFaces.length === 1 && Number.isFinite(rollFaces[0])) die.textContent = String(rollFaces[0]);
+      else die.append(icon("die"));
       const printedFaces = [...receipt.matchAll(/\[\s*(\d+(?:\s*[,，、]\s*\d+)*)\s*\]/g)]
         .map(match => match[1].split(/[,，、]/).map(Number));
       const showsFaces = printedFaces.some(group => group.length === faces?.length &&
@@ -613,7 +614,6 @@ function accept(snapshot, animateId = null) {
   renderMessages(true, animateId);
   renderOverview();
   window.tabletopFX?.syncDaylight(game.minutes, !!combat.round);
-  window.commandDock?.render(game);
   if (animateId) {
     const latestReply = (game.messages || []).find(m => m.action_id === animateId && m.role === "assistant");
     if (latestReply?.rolls?.length) {

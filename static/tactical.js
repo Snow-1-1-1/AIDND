@@ -60,13 +60,21 @@ function fitBattleHeight() {
     battleMap.style.height = "";
     return;
   }
-  const panelRect = tacticalPanel.getBoundingClientRect();
-  if (!panelRect.height) return;
-  const summaryH = tacticalPanel.querySelector("summary")?.offsetHeight || 36;
-  const listH = tacticalPanel.querySelector("ol")?.offsetHeight || 44;
-  const popH = (!battleExpanded && targetPopover && !targetPopover.hidden) ? targetPopover.offsetHeight + 8 : 0;
-  const chrome = summaryH + listH + popH + 26;
-  const avail = Math.max(battleExpanded ? 320 : 210, Math.floor(panelRect.height - chrome));
+  const container = !battleExpanded ? tacticalPanel.closest(".folio-right") : null;
+  let maxPanelH = tacticalPanel.getBoundingClientRect().height;
+  if (container) {
+    const cStyle = getComputedStyle(container);
+    const padY = parseFloat(cStyle.paddingTop) + parseFloat(cStyle.paddingBottom);
+    const ov = container.querySelector(".overview");
+    const ovH = ov ? ov.getBoundingClientRect().height + 8 : 0;
+    maxPanelH = Math.max(0, container.clientHeight - padY - ovH);
+  }
+  if (!maxPanelH) return;
+  const summaryH = tacticalPanel.querySelector("summary")?.offsetHeight || 30;
+  const listH = tacticalPanel.querySelector("ol")?.offsetHeight || 42;
+  const popH = (!battleExpanded && targetPopover && !targetPopover.hidden) ? targetPopover.offsetHeight + 10 : 0;
+  const chrome = summaryH + listH + popH + 18;
+  const avail = Math.max(battleExpanded ? 320 : 210, Math.floor(maxPanelH - chrome));
   battleMap.style.height = avail + "px";
 }
 
@@ -131,7 +139,6 @@ function clearSelection() {
   renderTargetPopover();
   fitBattleHeight();
   drawBattleMap();
-  if (typeof game !== "undefined" && game) window.commandDock?.render(game);
 }
 
 window.tacticsSelection = () => {
@@ -251,7 +258,6 @@ function renderTargetPopover() {
   if (u) renderUnitPopover(u);
   else renderObjectPopover(obj);
   fitBattleHeight();
-  if (typeof game !== "undefined" && game) window.commandDock?.render(game);
 }
 
 function drawLandmarkIcon(g, obj, x, y, accent, scale) {
@@ -951,3 +957,5 @@ window.addEventListener("resize", () => {
 });
 
 new ResizeObserver(drawBattleMap).observe(battleMap);
+const folioRightEl = tacticalPanel.closest(".folio-right");
+if (folioRightEl) new ResizeObserver(() => { fitBattleHeight(); drawBattleMap(); }).observe(folioRightEl);
