@@ -83,8 +83,21 @@ function durationText(minutes) {
   const parts = [[days,"天"],[hours,"小时"],[mins,"分钟"],[secs,"秒"]].filter(([n])=>n);
   return parts.length ? parts.map(([n,u])=>n+" "+u).join(" ") : "0 分钟";
 }
+function worldClock(minutes) {
+  // Engine day boundary is 1440m per dawn (0 = Day 1 06:00; >=720 mod 1440 = nightfall 18:00).
+  const total = Math.max(0, Number(minutes) || 0);
+  const day = Math.floor(total / 1440) + 1;
+  const clockMins = Math.floor((total + 360) % 1440);
+  const hh = String(Math.floor(clockMins / 60)).padStart(2, "0");
+  const mm = String(clockMins % 60).padStart(2, "0");
+  const h = clockMins / 60;
+  const period = h < 5 ? "深夜" : h < 6 ? "拂晓" : h < 9 ? "清晨" : h < 12 ? "上午" : h < 14 ? "正午" : h < 18 ? "午后" : h < 20 ? "傍晚" : "夜间";
+  const glyph = (h >= 6 && h < 18) ? "☀" : "☾";
+  return { day, hh, mm, period, glyph, label: `${glyph} 第 ${day} 天 ${hh}:${mm} ${period}` };
+}
 function dayTime(minutes) {
-  return "历时 " + durationText(minutes);
+  const clk = worldClock(minutes);
+  return `${clk.label} · 历时 ${durationText(minutes)}`;
 }
 function memberStatus(card) {
   return statusNames[card.status] || card.status || "";
@@ -530,7 +543,14 @@ function accept(snapshot, animateId = null) {
   selector.replaceChildren(...Object.entries(game.difficulty_options || {}).map(([value,label]) => new Option(label,value)));
   selector.value = game.combat_difficulty;
   $("#location").textContent = game.location || "冒险桌";
-  $("#game-time").textContent = dayTime(game.minutes);
+  const timeEl = $("#game-time");
+  const clk = worldClock(game.minutes);
+  const elapsed = durationText(game.minutes);
+  timeEl.replaceChildren(
+    element("span", "clock-now", clk.label),
+    element("span", "clock-elapsed", "历时 " + elapsed)
+  );
+  timeEl.title = `当前游戏时间：第 ${clk.day} 天 ${clk.hh}:${clk.mm}（${clk.period}，以第 1 天 06:00 黎明启程计）· 累计历时 ${elapsed}`;
   const combat = game.combat || {};
   renderTactics(combat,game.id);
   const combatBadge = $("#combat-badge");

@@ -6,6 +6,7 @@ const battleMap = tacticalPanel.querySelector(".battle-map");
 const targetPopover = tacticalPanel.querySelector(".target-popover");
 const template = tacticalPanel.querySelector("#map-template");
 const expandBtn = tacticalPanel.querySelector('[data-map="expand"]');
+const deskEl = document.querySelector(".desk");
 
 let tacticalKey = null;
 let tacticalView = null;
@@ -35,6 +36,37 @@ function resetCamera() {
   Object.assign(camera, { zoom: 1, dx: 0, dy: 0 });
 }
 
+function syncLayoutState() {
+  const inCombat = !!tacticalView?.round;
+  const folded = !tacticalDetails.open;
+  document.body.classList.toggle("in-combat", inCombat);
+  if (deskEl) {
+    deskEl.classList.toggle("in-combat", inCombat);
+    deskEl.classList.toggle("tactics-folded", inCombat && folded);
+  }
+  fitBattleHeight();
+}
+
+function fitBattleHeight() {
+  if (!tacticalView?.round || !tacticalDetails.open) {
+    battleMap.style.height = "";
+    return;
+  }
+  const sideBySide = window.innerWidth >= 1024 && !battleExpanded;
+  if (!battleExpanded && !sideBySide) {
+    battleMap.style.height = "";
+    return;
+  }
+  const panelRect = tacticalPanel.getBoundingClientRect();
+  if (!panelRect.height) return;
+  const summaryH = tacticalPanel.querySelector("summary")?.offsetHeight || 36;
+  const listH = tacticalPanel.querySelector("ol")?.offsetHeight || 44;
+  const popH = (!battleExpanded && targetPopover && !targetPopover.hidden) ? targetPopover.offsetHeight + 8 : 0;
+  const chrome = summaryH + listH + popH + 26;
+  const avail = Math.max(battleExpanded ? 320 : 210, Math.floor(panelRect.height - chrome));
+  battleMap.style.height = avail + "px";
+}
+
 function setExpanded(next) {
   battleExpanded = !!next;
   tacticalPanel.classList.toggle("battle-expanded", battleExpanded);
@@ -44,7 +76,8 @@ function setExpanded(next) {
     expandBtn.textContent = battleExpanded ? "✕ 收起战场" : "⛶ 放大战场";
   }
   if (battleExpanded && !tacticalDetails.open) tacticalDetails.open = true;
-  requestAnimationFrame(drawBattleMap);
+  syncLayoutState();
+  requestAnimationFrame(() => { fitBattleHeight(); drawBattleMap(); });
 }
 
 function detectBiome() {
@@ -109,6 +142,7 @@ function renderTargetPopover() {
     selectedSlot = null;
     targetPopover.hidden = true;
     targetPopover.replaceChildren();
+    fitBattleHeight();
     return;
   }
   targetPopover.hidden = false;
@@ -144,8 +178,9 @@ function renderTargetPopover() {
     addAct("协助", () => draftToComposer("我协助" + u.name + "。"));
     addAct("靠近", () => draftToComposer("我向" + u.name + "靠近。"));
   }
-  addAct("取消", () => { selectedSlot = null; syncSelectedBadges(); renderTargetPopover(); drawBattleMap(); }, "ghost");
+  addAct("取消", () => { selectedSlot = null; syncSelectedBadges(); renderTargetPopover(); fitBattleHeight(); drawBattleMap(); }, "ghost");
   targetPopover.append(info, actions);
+  fitBattleHeight();
 }
 
 function drawLandmarkIcon(g, name, x, y, accent) {
@@ -330,8 +365,9 @@ function drawBattleMap() {
     const dz = tp[2] - hp[2];
     const distTxt = Number((targetUnit.distance ?? Math.hypot(tp[0] - hp[0], tp[1] - hp[1], dz)).toFixed(1)) + " 尺" + (dz ? (dz > 0 ? " ↑" : " ↓") + Math.abs(dz) + "尺" : "");
     const bw = estimateLabelWidth(distTxt);
-    svgNode("rect", { x: mx - bw / 2, y: my - 11, width: bw, height: 20, rx: 10, fill: "#1e372d", stroke: "#dfc080", "stroke-width": 1.2 }, guide);
-    svgNode("text", { x: mx, y: my + 3, "text-anchor": "middle", class: "measure-pill-text", fill: "#fff5d8" }, guide, distTxt);
+    const pillY = Math.max(40, my - 24);
+    svgNode("rect", { x: mx - bw / 2, y: pillY, width: bw, height: 19, rx: 9.5, fill: "#1e372d", stroke: "#dfc080", "stroke-width": 1.2 }, guide);
+    svgNode("text", { x: mx, y: pillY + 13.5, "text-anchor": "middle", class: "measure-pill-text", fill: "#fff5d8" }, guide, distTxt);
   }
 
   // Draw sculpted VTT tokens
@@ -506,12 +542,14 @@ function drawBattleMap() {
   // Append overlays cleanly in z-order
   svg.append(overlay, tokenLayer, guide, labelLayer);
 
-  // Tasteful Cartographer HUD overlays: Top-left biome/grid pill, Top-right mini compass rose, Bottom-left scale bar
+  // Tasteful Cartographer HUD overlays: Top-left biome pill (when width allows clear spacing from top-right tools) + bottom-left compass & scale bar
   const hudLayer = svgNode("g", { "pointer-events": "none" }, svg);
-  const badgeText = biome.label + " · 5 尺/格";
-  const badgeW = estimateLabelWidth(badgeText) + 4;
-  svgNode("rect", { x: 10, y: 8, width: badgeW, height: 21, rx: 10.5, fill: "rgba(25, 42, 36, .76)", stroke: "rgba(220, 190, 128, .45)", "stroke-width": 1 }, hudLayer);
-  svgNode("text", { x: 10 + badgeW / 2, y: 22, "text-anchor": "middle", class: "hud-svg-text", fill: "#f6e9c8" }, hudLayer, badgeText);
+  if (width >= 475) {
+    const badgeText = biome.label + " · 5 尺/格";
+    const badgeW = estimateLabelWidth(badgeText) + 4;
+    svgNode("rect", { x: 10, y: 8, width: badgeW, height: 21, rx: 10.5, fill: "rgba(25, 42, 36, .76)", stroke: "rgba(220, 190, 128, .45)", "stroke-width": 1 }, hudLayer);
+    svgNode("text", { x: 10 + badgeW / 2, y: 22, "text-anchor": "middle", class: "hud-svg-text", fill: "#f6e9c8" }, hudLayer, badgeText);
+  }
 
   // Crisp bottom-left scale bar + subtle mini compass rose right beside it (leaving top-right clean for map tools!)
   const rulerY = height - 10;
@@ -664,6 +702,7 @@ function renderTactics(view, table) {
     selectedSlot = null;
     if (battleExpanded) setExpanded(false);
     renderTargetPopover();
+    syncLayoutState();
     return;
   }
   const key = "aidm.tactics." + table + "." + view.encounter;
@@ -706,12 +745,19 @@ function renderTactics(view, table) {
   budget.hidden = !b;
   budget.textContent = b ? `动作 ${b.action} · 附赠 ${b.bonus} · 反应 ${b.reaction} · 移动 ${b.feet} 尺` + (b.haste ? ` · 加速 ${b.haste}` : "") : "";
   renderTargetPopover();
-  drawBattleMap();
+  syncLayoutState();
+  requestAnimationFrame(() => { fitBattleHeight(); drawBattleMap(); });
 }
 
 tacticalDetails.addEventListener("toggle", () => {
   if (tacticalKey) { try { sessionStorage.setItem(tacticalKey, tacticalDetails.open ? "open" : "folded"); } catch {} }
   if (!tacticalDetails.open && battleExpanded) setExpanded(false);
+  syncLayoutState();
+  requestAnimationFrame(() => { fitBattleHeight(); drawBattleMap(); });
+});
+
+window.addEventListener("resize", () => {
+  fitBattleHeight();
   drawBattleMap();
 });
 

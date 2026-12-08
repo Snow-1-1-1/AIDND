@@ -356,6 +356,26 @@ h1 {
 .scene-meta > label { padding-right: 6px; color: #dcd6c0; }
 .scene-meta i { width: 13px; height: 13px; color: var(--gold-bright); }
 .scene-meta b { font-weight: 500; color: #fff8e5; }
+#game-time { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.clock-now { font-weight: 600; color: #ffefc4; letter-spacing: .02em; }
+.clock-elapsed {
+  font-size: 11px;
+  font-weight: 400;
+  color: #c7d0c2;
+  padding-left: 7px;
+  border-left: 1px solid rgba(220, 190, 130, .32);
+}
+
+/* Compact banner & sidebar during active desktop combat so both Chat and Battle Mat get maximum height */
+@media (min-width: 1024px) {
+  body.in-combat .app-layout { grid-template-columns: 150px minmax(0, 1fr); }
+  body.in-combat .sidebar { padding: 18px 8px 14px; }
+  body.in-combat .sidebar nav button { padding: 9px 11px; gap: 9px; font-size: 13px; }
+  body.in-combat .campaign { min-height: 82px; padding: 11px clamp(18px, 2.2vw, 32px); }
+  body.in-combat .campaign-label { display: none; }
+  body.in-combat .campaign-content { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 18px; max-width: none; }
+  body.in-combat .campaign h1 { font-size: clamp(20px, 1.8vw, 26px); margin: 0; }
+}
 
 #combat-difficulty {
   color: #fff6de;
@@ -379,6 +399,70 @@ h1 {
   grid-template-columns: minmax(0, 1fr) clamp(256px, 22vw, 340px);
   flex: 1;
   min-height: 0;
+}
+
+/* Side-by-Side 3-Column Combat Stage on Desktop: Chat | Full-Height 2D Battle Mat | Hero HUD */
+@media (min-width: 1024px) {
+  .desk.in-combat {
+    grid-template-columns: minmax(320px, 1fr) minmax(360px, 1.08fr) clamp(224px, 18vw, 272px);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .desk.in-combat .conversation {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    padding: 0 18px 14px 20px;
+  }
+  .desk.in-combat #tactics:not(.battle-expanded) {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    margin: 12px 16px 14px 0;
+    min-height: 0;
+    height: calc(100% - 26px);
+  }
+  .desk.in-combat #tactics:not(.battle-expanded) ol { gap: 4px; }
+  .desk.in-combat #tactics:not(.battle-expanded) li { padding: 3px 6px; font-size: 10.5px; }
+  .desk.in-combat #tactics:not(.battle-expanded) li strong { font-size: 11.5px; }
+  .desk.in-combat .overview {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    padding-inline: 13px;
+  }
+
+  /* When user folds the battle mat, snap it cleanly to a 1-line bar above full-width chat */
+  .desk.in-combat.tactics-folded {
+    grid-template-columns: minmax(0, 1fr) clamp(256px, 22vw, 340px);
+  }
+  .desk.in-combat.tactics-folded #tactics:not(.battle-expanded) {
+    grid-column: 1;
+    grid-row: 1;
+    height: auto;
+    margin: 10px clamp(18px, 2.7vw, 44px) 0;
+  }
+  .desk.in-combat.tactics-folded .conversation {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 0 clamp(18px, 2.7vw, 44px) 18px;
+  }
+  .desk.in-combat.tactics-folded .overview {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+}
+
+@media (max-width: 1023px) {
+  .desk.in-combat {
+    display: flex;
+    flex-direction: column;
+  }
+  .desk.in-combat .overview { display: none; }
+  .desk.in-combat #tactics:not(.battle-expanded) {
+    order: -1;
+    margin: 8px 12px 2px;
+  }
+  .desk.in-combat .conversation {
+    flex: 1;
+    min-height: 0;
+  }
 }
 
 .conversation {
@@ -867,8 +951,8 @@ details ul, .ruled-list { padding-left: 20px; margin: 7px 0 2px; line-height: 1.
   padding: 7px 5px 6px;
   text-align: center;
 }
-.hud-stat small { display: block; font-size: 10.5px; color: #647164; margin-bottom: 2px; }
-.hud-stat strong { display: block; font: 700 16px/1.15 Georgia, var(--serif); color: #1d352b; font-variant-numeric: tabular-nums; }
+.hud-stat small { display: block; font-size: 10.5px; color: #647164; margin-bottom: 2px; white-space: nowrap; }
+.hud-stat strong { display: block; font: 700 clamp(13.5px, 1.15vw, 16px)/1.15 Georgia, var(--serif); color: #1d352b; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hud-stat.accent {
   background: linear-gradient(155deg, #224638 0%, #163026 100%);
   border-color: rgba(212, 179, 114, .55);
@@ -1483,7 +1567,10 @@ dialog::backdrop {
   .desk { min-height: 0; }
   #notice { max-height: 20vh; overflow: auto; }
   .values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .battle-map { height: clamp(100px, calc(46dvh - 160px), 235px); }
+  .battle-map { height: clamp(112px, 24dvh, 165px); }
+  body.in-combat .campaign { min-height: 62px; padding: 7px 12px; }
+  body.in-combat .campaign-label { display: none; }
+  body.in-combat .campaign h1 { font-size: 17px; margin: 0 0 4px; }
 }
 
 @media (max-height: 780px) {
