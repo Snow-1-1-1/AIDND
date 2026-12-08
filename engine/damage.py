@@ -19,6 +19,7 @@ from engine import rules_spell_hits as spell_hits
 from engine import rules_tactical_cantrips as tactical_cantrips
 from engine import checks
 from engine import initiative
+from engine import rules_xp
 
 
 def award_xp(state, enemy, out, killer):
@@ -29,11 +30,13 @@ def award_xp(state, enemy, out, killer):
     recipients=[role for role in participants if role in state["party"]]
     if not recipients: return
     amount=enemy["xp"]/len(recipients)
+    prior={role:state["party"][role].get("xp",0) for role in recipients}
     for role in recipients:
         card=state["party"][role]
         card["xp"]+=amount
         if card["xp"]==int(card["xp"]): card["xp"]=int(card["xp"])
     out.append(f"击杀{enemy['name']}，参战者各得 {amount:g} EXP。")
+    rules_xp.threshold_notice(state, recipients, out, prior)
 
 
 def mitigated_damage(state,unit,amount,out,killer,damage_type,nonmagical_weapon=False,spell=False,bypass_resistance=False,trap=False,weapon_name="",weapon_attack=False):

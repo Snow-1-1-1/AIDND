@@ -125,6 +125,7 @@ def cases():
     yield case("death_save stabilize", card={"status": "dying"})
     yield case("stand", card={"conditions": ["倒地"]})
     yield case("resource", ctx={"protocol_intents": ["resource"]})
+    yield case("award_xp", ctx={"protocol_intents": ["award_xp"]})
     yield case("ruling", ctx={"protocol_intents": ["ruling"]})
     yield case("opportunity", ctx={"protocol_intents": ["opportunity"]})
     yield case("escape", ctx={"protocol_intents": ["escape"]})
@@ -175,7 +176,7 @@ def execute(action):
         state = {"party": {"hero": {"class": "战士"}}}
         for ctx in ({}, {"protocol_intents": ["combat"]}):
             words = set(re.findall(r"[A-Za-z_][A-Za-z_0-9]*", protocols.assemble(state, ctx)))
-            self.assertFalse(words.intersection({"escape", "opportunity", "resource", "fall", "scene_lighting",
+            self.assertFalse(words.intersection({"escape", "opportunity", "resource", "award_xp", "fall", "scene_lighting",
                                                  "death_save", "leave_stomach", "recover_ammo", "kennel", "stand"}))
 
     def test_planner_exposes_each_operation_in_its_own_context(self):

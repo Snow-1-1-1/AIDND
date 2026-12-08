@@ -9,6 +9,7 @@ from engine import rules_conditions
 from engine import rules_effects
 from engine import rules_feat_support
 from engine import rules_travel
+from engine import rules_xp
 from fractions import Fraction
 from copy import deepcopy
 from functools import lru_cache
@@ -306,11 +307,15 @@ def _arrive(s,e,party,out):
     e["reached"]=True
     if _victory(s):
         rewarded=e.setdefault("awarded",[])
+        prior={key:s["party"][key].get("xp",0) for key in party if key in s["party"]}
+        gained=[]
         for key in party:
             c=s["party"][key]
             if c["id"] not in rewarded:
-                c["xp"]+=75;rewarded.append(c["id"])
+                c["xp"]+=75;rewarded.append(c["id"]);gained.append(key)
                 out.append(f"{c['name']}完成地精踪迹里程碑，获得 75 EXP。")
+        if gained:
+            rules_xp.threshold_notice(s, gained, out, prior)
     return "山坡脚下出现一个大洞口，浅溪从洞口流出，溪流右岸有一条进洞的干燥窄路。你停在洞外。"
 
 

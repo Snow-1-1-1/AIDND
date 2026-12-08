@@ -30,6 +30,7 @@ from engine import rules_thoughts as thoughts
 from engine import rules_weapon_bond as weapon_bond
 from engine import rules_web as web
 from engine import rules_wild_shape as wild_shape
+from engine import rules_xp
 from engine import attacks
 from engine import casting
 from engine import characters
@@ -160,6 +161,7 @@ def process(state,op,out,sources,*,ki_movement=False):
         minutes=checks.integer(op.get("minutes"),0,525600,"经过分钟"); initiative.clock(state,minutes,out)
         out.append(f"经过{minutes}分钟。")
     elif kind=="level": recovery.level_up(state,op,out)
+    elif kind=="award_xp": rules_xp.apply_op(state,op,out,sources)
     elif kind=="death_save":
         checks.require(not state["combat"].get("active"),"战斗中在回合开始时由引擎自动执行死亡豁免")
         unit=checks.actor(state,key)

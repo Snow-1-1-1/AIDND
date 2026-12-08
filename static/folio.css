@@ -768,7 +768,58 @@ body.folio-edition .desk.in-combat .hud-chip {
   font-size: 11px;
 }
 
-/* Hide redundant gear card & panel buttons inside combat ribbon (tabs & click targets cover them!) */
+body.folio-edition .hud-levelup-btn {
+  border: 1px solid #b58d46;
+  border-radius: 2px;
+  background: #f4e6c0;
+  color: #5c4012;
+  font: 700 10.5px/1.2 var(--sans);
+  letter-spacing: .04em;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+body.folio-edition .hud-levelup-btn:hover {
+  background: var(--folio-ink-forest);
+  border-color: var(--folio-ink-forest);
+  color: #f8edd2;
+}
+
+body.folio-edition .hud-xp {
+  margin: 0 0 10px;
+}
+body.folio-edition .hud-xp-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #6b6352;
+  margin-bottom: 3px;
+}
+body.folio-edition .hud-xp-meta strong {
+  font-weight: 600;
+  color: #3d4840;
+  font-variant-numeric: tabular-nums;
+}
+body.folio-edition .hud-xp.ready .hud-xp-meta strong {
+  color: #7c5616;
+}
+body.folio-edition .xp-track {
+  height: 2.5px;
+  background: #e5dac0;
+  overflow: hidden;
+}
+body.folio-edition .xp-track span {
+  display: block;
+  height: 100%;
+  background: var(--folio-brass);
+  transition: width .35s ease;
+}
+body.folio-edition .hud-xp.ready .xp-track span {
+  background: var(--folio-ink-forest);
+}
+
+/* Hide redundant gear card, xp bar & panel buttons inside combat ribbon (tabs & click targets cover them!) */
+body.folio-edition .desk.in-combat .hud-xp,
 body.folio-edition .desk.in-combat .hud-gear,
 body.folio-edition .desk.in-combat .hud-actions { display: none; }
 

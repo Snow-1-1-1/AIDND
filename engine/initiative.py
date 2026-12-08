@@ -21,6 +21,7 @@ from engine import rules_scene_objects as scene_objects
 from engine import rules_silence as silence
 from engine import rules_tactics as tactics
 from engine import rules_vigor as vigor
+from engine import rules_xp
 from engine import characters
 from engine import checks
 
@@ -148,6 +149,7 @@ def end_combat(state,out):
     if location or location in state.get("scene_positions",{}):
         state.setdefault("scene_positions",{}).setdefault(location,{}).update(state["combat"]["positions"])
     scene_objects.persist_combat(state)
+    rules_xp.settle_incapacitated_combatants(state,out)
     encounter_difficulty.restore(state)
     state["combat"]["active"]=False
     rage.leave_combat(state)

@@ -10,6 +10,7 @@ from engine import rules_hiding, rules_barbarian_attack, rules_precision, rules_
 from engine import rules_ranger
 from engine import rules_scene_objects as scene_objects
 from engine import rules_tactics as tactics
+from engine import rules_xp
 from engine import rules_downtime
 from engine import rules_divination as divination
 from engine import rules_images as images
@@ -139,6 +140,7 @@ FIELD_OPERATIONS = {
     "fall": ("坠落", "fall(target,feet) 按实际落差结算。"),
     "scene_lighting": ("登记阳光直射", "scene_lighting(direct_sunlight:true/false) 登记已确认的现场日照。"),
     "resource": ("单独消耗职业资源", "resource(actor,name,amount) 消耗角色现有资源，有专用操作时使用专用操作。"),
+    "award_xp": ("结算克服敌人或原书里程碑经验", rules_xp.SCHEMA),
     "ruling": ("依原文施加状态或强制位移", rules_conditions.SCHEMA),
 }
 
@@ -211,6 +213,9 @@ def assemble(state=None,world=None,sources=()):
     if any(":t-" in row.get("id","") or any(term in row.get("title","")+row.get("text","") for term in book_terms)
            for row in sources):
         parts.extend(item_actions.CONTRACTS[key] for key in ("book_table","book_progress","book_option"))
+    if any(row.get("kind") in {"campaign","dmg"} and any(t in row.get("title","")+row.get("text","") for t in ("奖励经验值","经验值奖励","点经验值"))
+           for row in sources):
+        parts.append(rules_xp.SCHEMA)
     building=not party or "build" in intents or any(word in relevant for word in ("建卡","升级","兼职","自定义背景"))
     for card in party.values():
         if card.get("away") or card.get("status") in ("dead","escaped"):continue

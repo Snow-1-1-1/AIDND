@@ -52,7 +52,7 @@ function refreshIcons(root = document) {
 
 const panelLabels = {chat:"跑团对话", party:"角色与建卡", inventory:"背包", spells:"法术目录", journal:"冒险日志", rolls:"掷骰记录"};
 const abilityNames = {str:"力量",dex:"敏捷",con:"体质",int:"智力",wis:"感知",cha:"魅力"};
-const statusNames = {alive:"正常",active:"正常",healthy:"正常",down:"倒地",dying:"濒死",dead:"死亡",stable:"稳定",unconscious:"昏迷"};
+const statusNames = {alive:"正常",active:"正常",healthy:"正常",down:"倒地",dying:"濒死",dead:"死亡",stable:"稳定",unconscious:"昏迷",overcome:"已制服"};
 let game = null;
 let activePanel = "chat";
 let visibleCount = 48;
@@ -387,6 +387,14 @@ function renderOverview() {
     const ident = element("div","hud-ident");
     const titleRow = element("div","hud-title-row");
     titleRow.append(element("h3","",card.name), element("span","hud-lv","Lv." + card.level));
+    const canLevelUp = !!(card.next_level_xp && (card.xp || 0) >= card.next_level_xp);
+    if (canLevelUp) {
+      const lvBtn = element("button","hud-levelup-btn","可升级");
+      lvBtn.type = "button";
+      lvBtn.title = "经验已达下一级门槛，点击前往成长与特性完成升级";
+      lvBtn.onclick = (e) => { e.stopPropagation(); openTab("growth"); };
+      titleRow.append(lvBtn);
+    }
     const subParts = [card.class, card.subclass, card.race].filter(Boolean);
     ident.append(titleRow, element("p","hud-sub",subParts.join(" · ")));
     head.append(mark, ident);
@@ -406,6 +414,19 @@ function renderOverview() {
     track.append(health);
     hpBox.append(hpMeta, track);
     row.append(hpBox);
+
+    if (card.next_level_xp || card.xp) {
+      const xpBox = element("div","hud-xp" + (canLevelUp ? " ready" : ""));
+      const xpMeta = element("div","hud-xp-meta");
+      const xpVal = card.next_level_xp ? `${card.xp ?? 0} / ${card.next_level_xp}` : `${card.xp ?? 0} EXP`;
+      xpMeta.append(element("span","","经验值"), element("strong","",xpVal));
+      const xpTrack = element("div","xp-track"), xpFill = element("span");
+      const xpPct = card.next_level_xp ? Math.min(100, Math.max(0, 100 * (card.xp || 0) / card.next_level_xp)) : 100;
+      xpFill.style.width = xpPct + "%";
+      xpTrack.append(xpFill);
+      xpBox.append(xpMeta, xpTrack);
+      row.append(xpBox);
+    }
 
     // Core 3-column combat metrics: AC / Speed / Initiative
     const initMod = initiativeText(card);
