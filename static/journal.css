@@ -1,15 +1,109 @@
-#place-notes{color:#f7efce;background:#243d32ba;border:1px solid #c2c6a085;border-radius:4px;padding:3px 8px;font:inherit;white-space:nowrap}
-#place-notes:hover,#place-notes:focus-visible{background:#344d40}
-.journal-tabs,.journal-tools{display:flex;align-items:center;gap:7px;margin-bottom:12px}
-.journal-tabs button{min-width:64px}
-.journal-tabs{flex-wrap:wrap}.journal-tools[hidden]{display:none}
-.journal-tools input,.journal-tools select{font:inherit;font-size:14px;min-width:0;color:var(--ink);background:#fffdf4;border:1px solid #b9c0ad;border-radius:5px;padding:7px 9px}
-.journal-tools input{flex:1}.journal-tools select{max-width:45%}
-.journal-entry{padding:12px 0;border-bottom:1px solid var(--line)}
-.journal-entry p{white-space:pre-line;font:15px/1.75 var(--serif);margin:3px 0 0}
-.journal-meta,.journal-person summary small{color:var(--muted);font:12px/1.6 var(--sans)}
-.journal-person{padding:9px 0;border-bottom:1px solid var(--line)}
-.journal-person summary{cursor:pointer;padding:5px 0}.journal-person summary small{margin-left:10px}
-.journal-person .journal-entry{margin-left:10px;border-bottom:0;border-left:2px solid #cdcbb5;padding:6px 0 6px 12px}
-.journal-person .ref-action{margin:9px 0 3px 10px}
-@media(max-width:620px){.scene-meta{flex-wrap:wrap}.journal-tools input,.journal-tools select{font-size:16px}.journal-tabs button{min-height:40px}}
+#place-notes {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  color: #fbf0d3;
+  background: rgba(34, 72, 57, .76);
+  border: 1px solid rgba(220, 190, 130, .48);
+  border-radius: 999px;
+  padding: 3px 12px;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
+}
+#place-notes:hover, #place-notes:focus-visible {
+  background: rgba(46, 94, 75, .92);
+  border-color: rgba(235, 206, 146, .78);
+  color: #fff9e8;
+  transform: translateY(-1px);
+}
+
+.journal-tabs, .journal-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.journal-tabs button { min-width: 68px; }
+.journal-tabs { flex-wrap: wrap; }
+.journal-tools[hidden] { display: none; }
+
+.journal-tools input, .journal-tools select {
+  font: inherit;
+  font-size: 14px;
+  min-width: 0;
+  color: var(--ink);
+  background: #fffdf6;
+  border: 1px solid #c3b99f;
+  border-radius: 8px;
+  padding: 8px 11px;
+  box-shadow: inset 0 1px 2px rgba(24, 38, 30, .05);
+}
+.journal-tools input:focus, .journal-tools select:focus {
+  border-color: var(--emerald);
+  box-shadow: 0 0 0 3px rgba(184, 148, 82, .22);
+}
+.journal-tools input { flex: 1; }
+.journal-tools select { max-width: 45%; }
+
+.journal-entry {
+  padding: 13px 15px;
+  margin-bottom: 10px;
+  background: #fcf9f0;
+  border: 1px solid #d5cab0;
+  border-left: 3px solid var(--gold);
+  border-radius: 8px;
+  box-shadow: 0 1px 5px rgba(24, 38, 30, .04);
+}
+.journal-entry strong { font: 700 15px var(--serif); color: #1c352b; }
+.journal-entry p {
+  white-space: pre-line;
+  font: 14.5px/1.78 var(--serif);
+  color: #25342c;
+  margin: 4px 0 0;
+}
+.journal-meta, .journal-person summary small {
+  color: var(--muted);
+  font: 12px/1.6 var(--sans);
+}
+
+.journal-person {
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  background: #fbf8ee;
+  border: 1px solid #d5cab0;
+  border-radius: 9px;
+  box-shadow: 0 1px 5px rgba(24, 38, 30, .04);
+}
+.journal-person summary {
+  cursor: pointer;
+  padding: 3px 0;
+  background: transparent;
+  border: 0;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  font: 700 15px var(--serif);
+  color: #1c352b;
+}
+.journal-person summary small { margin-left: auto; font-weight: 400; }
+.journal-person .journal-entry {
+  margin: 8px 0 4px 8px;
+  border: 0;
+  border-left: 2.5px solid var(--brass-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 5px 0 5px 12px;
+}
+.journal-person .ref-action { margin: 8px 0 2px 8px; }
+
+@media (max-width: 620px) {
+  .scene-meta { flex-wrap: wrap; }
+  #place-notes { min-height: 26px; padding: 2px 9px; }
+  .journal-tools input, .journal-tools select { font-size: 16px; }
+  .journal-tabs button { min-height: 38px; }
+}
