@@ -51,7 +51,7 @@ MEMORY_SCHEMA = """你在桌边直接主持。先写当前主角实际读到的�
 {"kind":"secret","topic":"稳定秘密代号","audience":"dm","text":"已确定且能够解释迹象的隐蔽真相","source":"原创主持设定","actor":"造成迹象的具体人、团体或事物","motive":"为何这样做或发生的机制","evidence":["实际能查证的独立证据一","实际能查证的独立证据二"]}。
 秘密应能回答谁做了什么、为什么、从哪里还可佐证，真相一经创建不改写。允许玩家提出未列出的合理取证办法。不得在公开信息中透露尚未查到的幕后设定。NPC自己知道的事须有证据或来源。
 私下进展记为thread，给出行动者、条件与经过时间。过去的承诺会继续影响人物。新建 ruling 记录当桌裁定和出处。minutes 填本轮具体经过时间（含已结算休息，不重复累加）。已入账的成交与花费已经发生，正文须按实际结果描述。只叙述已结算的数值与行动。若玩家明确休养或等待数天/数晚并已演出完成，场景时间要算足中间的昼夜；单次长休的8小时只占这段时间的一部分。不要把守卫看不见的行动或暗骰细节说给玩家。
-若有可见风险，引擎会在本段场景前显示，场景直接描述后续结果。"""
+若规则意图中标出了可见风险，只需按情境自然融入叙事描写即可，不必单独另起系统提示段。"""
 
 
 def scene_paragraphs(scene):
@@ -785,9 +785,5 @@ def remember(world, draft, engine_minutes, action_id, *, outcomes=None):
     worldbook.record(world,draft,action_id)
 
 
-def narrate(draft, risk):
-    scene = draft["observations"].strip()
-    if draft.get("arcane_only") or draft.get("private_whisper") or draft.get("limited_perception"):return scene
-    if isinstance(risk,str) and risk.strip() and risk.strip() not in scene:
-        return risk.strip() + "\n\n" + scene
-    return scene
+def narrate(draft, risk=""):
+    return draft["observations"].strip()

@@ -102,7 +102,7 @@ class SceneMemoryTests(unittest.TestCase):
         self.assertNotIn("假说", visible[0]["source"])
         secret = next(r for r in world["memories"] if not r["visible"])
         self.assertEqual(secret["evidence"], self.secret["evidence"])
-        self.assertEqual(director.narrate(draft, "井沿很滑。"), "井沿很滑。\n\n" + self.scene)
+        self.assertEqual(director.narrate(draft, "井沿很滑。"), self.scene)
 
     def test_one_witness_can_be_recalled_under_two_topics(self):
         from dm import memory_topics
