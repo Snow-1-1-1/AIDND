@@ -85,33 +85,14 @@ function setExpanded(next) {
 
 function detectBiome() {
   const loc = (typeof game !== "undefined" && game?.location) ? game.location : "";
-  if (/洞|窝点|地窖|矿|井|地下|堡|废墟|墓|暗道|石桥|天桥|岩架|犬舍/.test(loc)) {
-    return {
-      key: "dungeon",
-      label: "地城石砖",
-      bgA: "#e6e0d0", bgB: "#d6cebc",
-      gridMinor: "rgba(92, 84, 70, .24)", gridMajor: "rgba(74, 66, 54, .44)",
-      accent: "#6e6556", road: "rgba(116, 108, 94, .18)",
-      vignette: "rgba(30, 27, 22, .22)"
-    };
-  }
-  if (/凡达林|镇|城|旅馆|店|商行|酒馆|屋|厅|街|铺|庄园|门/.test(loc)) {
-    return {
-      key: "town",
-      label: "城镇木石",
-      bgA: "#f2ead6", bgB: "#e5d9bc",
-      gridMinor: "rgba(128, 106, 74, .22)", gridMajor: "rgba(104, 84, 54, .4)",
-      accent: "#8c724c", road: "rgba(154, 130, 92, .18)",
-      vignette: "rgba(48, 36, 18, .16)"
-    };
+  if (window.battleTerrain?.detectBiome) {
+    return window.battleTerrain.detectBiome(loc, tacticalView?.landmarks);
   }
   return {
-    key: "wilds",
-    label: "林间商路",
-    bgA: "#efeada", bgB: "#e0d9c0",
-    gridMinor: "rgba(104, 110, 82, .22)", gridMajor: "rgba(78, 90, 62, .4)",
-    accent: "#6c7a56", road: "rgba(176, 152, 108, .26)",
-    vignette: "rgba(28, 42, 28, .18)"
+    key: "wilds", label: "荒野林地",
+    bgA: "#ece9d6", bgB: "#dad9bc",
+    gridMinor: "rgba(98, 108, 76, .22)", gridMajor: "rgba(72, 86, 56, .4)",
+    accent: "#61754c", vignette: "rgba(26, 40, 24, .18)"
   };
 }
 
@@ -274,119 +255,7 @@ function renderTargetPopover() {
 }
 
 function drawLandmarkIcon(g, obj, x, y, accent, scale) {
-  const name = obj.name || "";
-  const kind = obj.kind || "prop";
-  const destroyed = !!obj.destroyed;
-  const flipped = obj.state === "翻倒";
-  const opened = /开/.test(obj.state || "");
-  const sz = Array.isArray(obj.size) && obj.size.length === 2 ? obj.size : [5, 5];
-  const pw = Math.max(18, Math.min(120, sz[0] * scale));
-  const ph = Math.max(14, Math.min(110, sz[1] * scale));
-  const rad = Math.max(10, Math.min(48, Math.max(pw, ph) * 0.46));
-
-  if (obj.difficult) {
-    svgNode("rect", {
-      x: x - pw / 2, y: y - ph / 2, width: pw, height: ph, rx: 5,
-      fill: "rgba(126, 98, 52, .16)", stroke: "rgba(116, 88, 44, .48)",
-      "stroke-width": 1.1, "stroke-dasharray": "4 3"
-    }, g);
-  }
-  const body = svgNode("g", destroyed ? { opacity: .48 } : {}, g);
-  if (/响动/.test(name)) {
-    for (const r of [5, 10, 15]) {
-      svgNode("circle", { cx: x, cy: y, r, fill: "none", stroke: "#9c6d2c", "stroke-width": r === 5 ? 1.5 : 1, opacity: r === 5 ? .85 : r === 10 ? .5 : .28, "stroke-dasharray": r > 5 ? "3 2" : null }, body);
-    }
-    svgNode("circle", { cx: x, cy: y, r: 2.5, fill: "#9c6d2c" }, body);
-    return;
-  }
-  if (kind === "loot" || obj.loot) {
-    svgNode("ellipse", { cx: x + 1, cy: y + 4.5, rx: 7, ry: 3.5, fill: "rgba(20, 24, 18, .22)" }, body);
-    svgNode("circle", { cx: x, cy: y, r: 6.5, fill: "#d9a944", stroke: "#694a12", "stroke-width": 1.3 }, body);
-    svgNode("polygon", { points: `${x},${y - 4} ${x + 1.4},${y - 1.2} ${x + 4},${y} ${x + 1.4},${y + 1.2} ${x},${y + 4} ${x - 1.4},${y + 1.2} ${x - 4},${y} ${x - 1.4},${y - 1.2}`, fill: "#fff7d6" }, body);
-    return;
-  }
-  if (kind === "door" || /门|闸/.test(name)) {
-    const dw = Math.max(18, pw * 0.85), dh = Math.max(7, Math.min(12, ph));
-    if (opened) {
-      svgNode("rect", { x: x - dw / 2, y: y - 7, width: dw, height: 14, rx: 1.5, fill: "none", stroke: "#7a5b35", "stroke-width": 1.2, "stroke-dasharray": "3 2" }, body);
-      svgNode("line", { x1: x - dw / 2 + 1, y1: y + 6, x2: x + dw * 0.25, y2: y - 6, stroke: "#8a5f2f", "stroke-width": 2.6, "stroke-linecap": "round" }, body);
-    } else {
-      svgNode("rect", { x: x - dw / 2, y: y - dh / 2, width: dw, height: dh, rx: 1.5, fill: "#8c5f30", stroke: "#4a3016", "stroke-width": 1.4 }, body);
-      svgNode("circle", { cx: x + dw * 0.25, cy: y, r: 1.6, fill: "#ecc978" }, body);
-    }
-  } else if (kind === "light" || kind === "hazard" || /火|盆|灯|油/.test(name)) {
-    const br = Math.max(8, Math.min(14, rad * 0.6));
-    svgNode("ellipse", { cx: x + 1.5, cy: y + br * 0.55, rx: br * 0.95, ry: br * 0.45, fill: "rgba(22, 18, 12, .24)" }, body);
-    svgNode("circle", { cx: x, cy: y, r: br, fill: obj.hazard ? "#8f381b" : "#6f604e", stroke: "#3b2c1d", "stroke-width": 1.4 }, body);
-    if (obj.hazard || /燃|亮/.test(obj.state || "")) {
-      svgNode("path", { d: `M ${x} ${y - br * 0.8} C ${x + br * 0.55} ${y - 1} ${x + br * 0.45} ${y + br * 0.5} ${x} ${y + br * 0.6} C ${x - br * 0.45} ${y + br * 0.5} ${x - br * 0.55} ${y - 1} ${x} ${y - br * 0.8} Z`, fill: "#f2a438", stroke: "#d95620", "stroke-width": .9 }, body);
-    }
-  } else if (/车|马/.test(name)) {
-    // True 2-square (10×5 ft) hand-drawn wooden cargo wagon with wheels, crates, tarp & front shafts!
-    const w = Math.max(30, pw * 0.92), h = Math.max(16, ph * 0.86);
-    const tf = flipped ? `rotate(-18 ${x} ${y})` : null;
-    const wg = svgNode("g", tf ? { transform: tf } : {}, body);
-    // Ground shadow
-    svgNode("rect", { x: x - w / 2 + 2.5, y: y - h / 2 + 3.5, width: w, height: h, rx: 3.5, fill: "rgba(22, 20, 14, .24)" }, wg);
-    // Front pull shafts pointing right (+X toward road)
-    svgNode("line", { x1: x + w / 2 - 1, y1: y - h * 0.28, x2: x + w / 2 + 8, y2: y - h * 0.22, stroke: "#6d4e29", "stroke-width": 1.8, "stroke-linecap": "round" }, wg);
-    svgNode("line", { x1: x + w / 2 - 1, y1: y + h * 0.28, x2: x + w / 2 + 8, y2: y + h * 0.22, stroke: "#6d4e29", "stroke-width": 1.8, "stroke-linecap": "round" }, wg);
-    // 4 timber wheels peeking outside the frame
-    for (const [wx, wy] of [[-w * 0.3, -h / 2 - 1.5], [w * 0.28, -h / 2 - 1.5], [-w * 0.3, h / 2 - 0.5], [w * 0.28, h / 2 - 0.5]]) {
-      svgNode("rect", { x: x + wx - 4, y: y + wy, width: 8, height: 2.2, rx: 1, fill: "#4a3319" }, wg);
-    }
-    // Wagon timber body & wood planks
-    svgNode("rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 2.8, fill: "#b08852", stroke: "#543a1c", "stroke-width": 1.5 }, wg);
-    svgNode("rect", { x: x - w / 2 + 2.5, y: y - h / 2 + 2.5, width: w - 5, height: h - 5, rx: 1.5, fill: "#c6a36e", stroke: "#7a582e", "stroke-width": .9 }, wg);
-    // Canvas tarp & supply crates inside cargo bed
-    svgNode("rect", { x: x - w * 0.36, y: y - h * 0.3, width: w * 0.44, height: h * 0.6, rx: 2, fill: "#e6dbc0", stroke: "#8f7b56", "stroke-width": .9 }, wg);
-    svgNode("rect", { x: x + w * 0.14, y: y - h * 0.28, width: w * 0.22, height: h * 0.56, rx: 1.2, fill: "#9e703b", stroke: "#593b1a", "stroke-width": .9 }, wg);
-  } else if (kind === "container" || /箱|桶|桌|柜/.test(name)) {
-    const w = Math.max(16, pw * 0.78), h = Math.max(13, ph * 0.76);
-    const tf = flipped ? `rotate(-15 ${x} ${y})` : null;
-    const cg = svgNode("g", tf ? { transform: tf } : {}, body);
-    svgNode("rect", { x: x - w / 2 + 2, y: y - h / 2 + 2.5, width: w, height: h, rx: 2, fill: "rgba(22, 20, 14, .2)" }, cg);
-    svgNode("rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 2, fill: "#b58b52", stroke: "#5c4020", "stroke-width": 1.35 }, cg);
-    svgNode("line", { x1: x - w / 2 + 1, y1: y, x2: x + w / 2 - 1, y2: y, stroke: "#715129", "stroke-width": 1 }, cg);
-  } else if (/大树|古树|松树|橡树|树冠|树/.test(name) && !/树丛/.test(name)) {
-    // True footprint-scaled hand-painted layered tree canopy (slightly translucent so tokens on top pop!)
-    const tr = Math.max(15, Math.min(34, rad * 0.85));
-    svgNode("ellipse", { cx: x + tr * 0.22, cy: y + tr * 0.32, rx: tr * 1.05, ry: tr * 0.74, fill: "rgba(18, 30, 20, .2)" }, body);
-    const lobes = [[0, -0.32, 0.62, "#395a3d"], [0.36, 0.1, 0.58, "#476c48"], [-0.36, 0.14, 0.58, "#4d744d"], [0.05, 0.34, 0.54, "#5d8457"], [-0.14, -0.14, 0.52, "#739864"]];
-    for (const [dx, dy, rf, fill] of lobes) {
-      svgNode("circle", { cx: x + dx * tr, cy: y + dy * tr, r: tr * rf, fill, stroke: "rgba(26, 42, 26, .45)", "stroke-width": 1, opacity: 0.88 }, body);
-    }
-    svgNode("circle", { cx: x - tr * 0.16, cy: y - tr * 0.18, r: tr * 0.25, fill: "#9eb87e", opacity: 0.52 }, body);
-    svgNode("circle", { cx: x, cy: y, r: Math.max(3, tr * 0.16), fill: "#694d2c", opacity: 0.65 }, body);
-  } else if (/灌木|树丛|荆棘|草|林/.test(name)) {
-    // Footprint-scaled mossy bush / thorny brush cluster
-    const br = Math.max(11, Math.min(26, rad * 0.72));
-    svgNode("ellipse", { cx: x + 2, cy: y + br * 0.38, rx: br * 1.05, ry: br * 0.62, fill: "rgba(22, 32, 20, .18)" }, body);
-    svgNode("circle", { cx: x - br * 0.42, cy: y + br * 0.12, r: br * 0.62, fill: "#5a7a48", stroke: "#3a522e", "stroke-width": 1, opacity: .88 }, body);
-    svgNode("circle", { cx: x + br * 0.42, cy: y + br * 0.06, r: br * 0.58, fill: "#4d6d3f", stroke: "#344a2a", "stroke-width": 1, opacity: .88 }, body);
-    svgNode("circle", { cx: x, cy: y - br * 0.22, r: br * 0.62, fill: "#75965c", stroke: "#3f5832", "stroke-width": 1, opacity: .9 }, body);
-    svgNode("circle", { cx: x - br * 0.12, cy: y - br * 0.28, r: br * 0.24, fill: "#9db87c", opacity: .55 }, body);
-  } else if (/桥/.test(name)) {
-    const w = Math.max(24, pw * 0.9), h = Math.max(14, ph * 0.85);
-    svgNode("rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 1.5, fill: "#b8a789", stroke: "#655844", "stroke-width": 1.3 }, body);
-    for (const f of [-0.3, 0, 0.3]) svgNode("line", { x1: x + w * f, y1: y - h / 2, x2: x + w * f, y2: y + h / 2, stroke: "#756750", "stroke-width": 1 }, body);
-  } else if (/石|岩|柱|墙/.test(name)) {
-    const r = Math.max(9, Math.min(20, rad * 0.68));
-    svgNode("ellipse", { cx: x + 2, cy: y + r * 0.45, rx: r * 0.95, ry: r * 0.5, fill: "rgba(24, 30, 24, .2)" }, body);
-    svgNode("polygon", { points: `${x - r * 0.9},${y + r * 0.5} ${x - r * 0.7},${y - r * 0.65} ${x + r * 0.25},${y - r * 0.95} ${x + r},${y - r * 0.15} ${x + r * 0.65},${y + r * 0.8}`, fill: "#a69e8e", stroke: "#585144", "stroke-width": 1.3 }, body);
-  } else if (/水|溪|河|池/.test(name)) {
-    svgNode("path", { d: `M ${x - 10} ${y - 2} Q ${x - 5} ${y - 5} ${x} ${y - 2} T ${x + 10} ${y - 2}`, fill: "none", stroke: "#487e99", "stroke-width": 1.5 }, body);
-    svgNode("path", { d: `M ${x - 9} ${y + 3} Q ${x - 4} ${y} ${x + 1} ${y + 3} T ${x + 9} ${y + 3}`, fill: "none", stroke: "#487e99", "stroke-width": 1.3 }, body);
-  } else if (kind === "mechanism" || /绳|杆|钟|机关/.test(name)) {
-    svgNode("circle", { cx: x, cy: y, r: 7.5, fill: "#c6a664", stroke: "#5e4921", "stroke-width": 1.3 }, body);
-    svgNode("line", { x1: x, y1: y, x2: x + 7, y2: y - 7, stroke: "#4a3818", "stroke-width": 2, "stroke-linecap": "round" }, body);
-  } else {
-    svgNode("polygon", { points: `${x},${y - 8} ${x + 8},${y} ${x},${y + 8} ${x - 8},${y}`, fill: "#c9b896", stroke: accent, "stroke-width": 1.3 }, body);
-  }
-  if (destroyed) {
-    svgNode("line", { x1: x - 7, y1: y - 7, x2: x + 7, y2: y + 7, stroke: "#6c2a21", "stroke-width": 1.7 }, g);
-    svgNode("line", { x1: x + 7, y1: y - 7, x2: x - 7, y2: y + 7, stroke: "#6c2a21", "stroke-width": 1.7 }, g);
-  }
+  window.battleProps?.draw(g, obj, x, y, accent, scale);
 }
 
 function drawBattleMap() {

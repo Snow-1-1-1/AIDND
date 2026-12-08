@@ -26,7 +26,31 @@ MATERIAL_AC = {
     "秘银": 21, "精金": 23,
 }
 DESTROYED_STATES = {"损毁", "毁坏", "烧毁", "破碎", "断裂"}
-NAMED_COVER_RE = re.compile(r"^(灌木|树丛|大树|古树|树|岩石|巨石|石柱|木箱|矮墙|石墙|木门|门)后的")
+DEFAULT_SIZES = (
+    (re.compile(r"码头|栈桥"), [15, 6]),
+    (re.compile(r"栅栏|矮墙|石墙|船舷"), [10, 3]),
+    (re.compile(r"(?:帆|渔|小|木|划|渡|驳)?[船舟艇筏](?!舷|锚|舱|板)"), [12, 6]),
+    (re.compile(r"帐篷|营帐|大帐"), [10, 10]),
+    (re.compile(r"货车|马车|牛车|木桥|石桥|绳桥|桥|楼梯|台阶"), [10, 5]),
+    (re.compile(r"吧台|柜台|长桌|餐桌"), [10, 4]),
+    (re.compile(r"大树|古树|松树|橡树|椰树|棕榈|树冠"), [9, 9]),
+    (re.compile(r"礁石|巨石"), [8, 8]),
+    (re.compile(r"床|榻"), [7, 5]),
+    (re.compile(r"书架|书柜|货架|衣柜"), [6, 3]),
+    (re.compile(r"荆棘|树丛|灌木|草丛|藤蔓|树"), [6, 6]),
+    (re.compile(r"门|闸|窗"), [5, 2]),
+    (re.compile(r"椅|凳"), [3, 3]),
+)
+NAMED_COVER_SPECS = (
+    (re.compile(r"^(灌木|树丛)后的"), lambda _: {"name": "路边灌木丛", "cover": "half", "difficult": True, "size": [6, 6], "state": "茂密", "note": "灌木丛可作掩体或藏身", "y_off": 5.5}),
+    (re.compile(r"^(椰树|棕榈)后的"), lambda n: {"name": f"海边{n}", "cover": "three_quarters", "size": [9, 9], "ac": 15, "hp": 30, "max_hp": 30, "state": "完好", "note": "树干提供四分之三掩护", "y_off": 6.5}),
+    (re.compile(r"^(大树|古树|树)后的"), lambda _: {"name": "路边大树", "cover": "three_quarters", "size": [9, 9], "ac": 15, "hp": 30, "max_hp": 30, "state": "完好", "note": "粗壮树干提供四分之三掩护", "y_off": 6.5}),
+    (re.compile(r"^(礁石|岩石|巨石)后的"), lambda n: {"name": f"现场{n}", "cover": "three_quarters", "size": [8, 8] if n == "礁石" else [6, 6], "ac": 17, "hp": 35, "max_hp": 35, "state": "完好", "y_off": 6.0}),
+    (re.compile(r"^(石柱|立柱|矮墙|石墙|船舷)后的"), lambda n: {"name": f"现场{n}", "cover": "three_quarters", "size": default_size(n, "cover"), "ac": 15 if n == "船舷" else 17, "hp": 30, "max_hp": 30, "state": "完好", "y_off": 5.5}),
+    (re.compile(r"^(木门|门)后的"), lambda n: {"name": f"现场{n}", "kind": "door", "cover": "total", "size": [5, 2], "ac": 15, "hp": 18, "max_hp": 18, "state": "关闭", "y_off": 5.5}),
+    (re.compile(r"^(吧台|柜台|长桌|木桌|餐桌|书柜|书架)后的"), lambda n: {"name": f"现场{n}", "cover": "half", "size": default_size(n, "cover"), "ac": 15, "hp": 18, "max_hp": 18, "state": "完好", "y_off": 5.5}),
+    (re.compile(r"^(木箱|货箱|酒桶)后的"), lambda n: {"name": f"现场{n}", "kind": "container", "cover": "half", "size": [5, 5], "ac": 15, "hp": 15, "max_hp": 15, "state": "完好", "y_off": 5.5}),
+)
 
 SCHEMA = (
     "战斗场景物体互动用 scene_object(mode:register/interact/attack)："
@@ -52,19 +76,14 @@ def max_cover(first, second):
 
 
 def default_size(name, kind="prop"):
-    text = str(name or "")
     if kind == "loot":
         return [3, 3]
-    if re.search(r"货车|马车|牛车|木桥|石桥|绳桥|桥", text):
-        return [10, 5]
-    if re.search(r"大树|古树|松树|橡树|树冠", text):
-        return [9, 9]
-    if re.search(r"荆棘|树丛|灌木|树", text):
-        return [6, 6]
-    if kind == "door" or re.search(r"门|闸", text):
+    if kind == "door":
         return [5, 2]
-    if re.search(r"长桌|柜台|吧台|栅栏|矮墙|石墙", text):
-        return [10, 3]
+    text = str(name or "")
+    for pattern, size in DEFAULT_SIZES:
+        if pattern.search(text):
+            return list(size)
     return [5, 5]
 
 
@@ -308,23 +327,17 @@ def _auto_named_enemy_cover(state, explicit_landmarks):
         dist = geo.distance(positions["hero"], ep)
         if rules_hiding.hidden_from(state, key, "hero") or not rules_conditions.sees_unit(state, "hero", key, dist):
             continue
-        match = NAMED_COVER_RE.match(str(enemy.get("name", "")))
-        if not match:
+        spec = None
+        ename = str(enemy.get("name", ""))
+        for pattern, builder in NAMED_COVER_SPECS:
+            match = pattern.match(ename)
+            if match:
+                spec = builder(match.group(1))
+                break
+        if not spec:
             continue
-        noun = match.group(1)
-        is_tree = noun in {"大树", "古树", "树"}
-        y_off = (6.5 if is_tree else 5.5) * side
+        y_off = spec.pop("y_off", 5.5) * side
         side *= -1
-        if noun in {"灌木", "树丛"}:
-            spec = {"name": "路边灌木丛", "cover": "half", "difficult": True, "size": [6, 6], "state": "茂密", "note": "灌木丛可作掩体或藏身"}
-        elif noun in {"大树", "古树", "树"}:
-            spec = {"name": "路边大树", "cover": "three_quarters", "size": [9, 9], "ac": 15, "hp": 30, "max_hp": 30, "state": "完好", "note": "粗壮树干提供四分之三掩护"}
-        elif noun in {"岩石", "巨石", "石柱", "矮墙", "石墙"}:
-            spec = {"name": f"现场{noun}", "cover": "three_quarters", "size": [6, 6], "ac": 17, "hp": 30, "max_hp": 30, "state": "完好"}
-        elif noun in {"木门", "门"}:
-            spec = {"name": f"现场{noun}", "kind": "door", "cover": "total", "size": [5, 2], "ac": 15, "hp": 18, "max_hp": 18, "state": "关闭"}
-        else:
-            spec = {"name": f"现场{noun}", "kind": "container", "cover": "half", "size": [5, 5], "ac": 15, "hp": 15, "max_hp": 15, "state": "完好"}
         rows.append({
             "id": f"auto-cover-{key}",
             "kind": spec.pop("kind", "cover"),

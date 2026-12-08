@@ -279,6 +279,31 @@ class SceneObjectTests(unittest.TestCase):
         self.assertTrue(any(m["name"] == "刚铎的货车" for m in state["combat"]["landmarks"]))
         self.assertEqual(rules_scene_objects.cover_between(state, "g1", "hero"), "three_quarters")
 
+    def test_indoor_coastal_and_custom_entity_footprints(self):
+        self.assertEqual(rules_scene_objects.default_size("破旧渔船", "cover"), [12, 6])
+        self.assertEqual(rules_scene_objects.default_size("木制栈桥", "terrain"), [15, 6])
+        self.assertEqual(rules_scene_objects.default_size("海岸礁石", "cover"), [8, 8])
+        self.assertEqual(rules_scene_objects.default_size("酒馆吧台", "cover"), [10, 4])
+        self.assertEqual(rules_scene_objects.default_size("旅馆木床", "prop"), [7, 5])
+        self.assertEqual(rules_scene_objects.default_size("古老书柜", "cover"), [6, 3])
+        self.assertEqual(rules_scene_objects.default_size("水晶祭坛", "cover"), [5, 5])
+
+        # Arbitrary indoor/coastal combat works generically with real footprints and persistence
+        state = self.battle(
+            hero=(0, 0, 0),
+            enemy=(20, 0, 0),
+            landmarks=[
+                {"id": "bar", "name": "橡木吧台", "coords": [8, 0, 0], "kind": "cover", "cover": "half", "state": "完好"},
+                {"id": "altar", "name": "水晶祭坛", "coords": [-10, 5, 0], "kind": "prop", "size": [8, 6], "cover": "three_quarters", "state": "发光"},
+            ],
+        )
+        state["scene_location"] = "石山旅馆 · 一楼大厅"
+        view = projection.tactical_view(state)
+        by_id = {m["id"]: m for m in view["landmarks"]}
+        self.assertEqual(by_id["bar"]["size"], [10.0, 4.0])
+        self.assertEqual(by_id["altar"]["size"], [8.0, 6.0])
+        self.assertEqual(rules_scene_objects.cover_between(state, "g", "hero"), "half")
+
 
 if __name__ == "__main__":
     unittest.main()
