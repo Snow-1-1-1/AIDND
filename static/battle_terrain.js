@@ -1,8 +1,9 @@
 "use strict";
 
-/* Declarative Pure Ground-Surface Battle Mat Renderer
+/* Declarative World-Space Pure Ground-Surface Battle Mat Renderer
  * Single source of truth for biome detection & ground textures.
- * Map-Is-Truth: ZERO fake trees, boulders, or furniture — only flat ground surfaces!
+ * Zero screen-stuck artifacts: every plank, flagstone, crack, road, shoreline,
+ * and ground wash is strictly anchored to world coordinates (feet) via spatial hashing.
  */
 (function () {
   function svgEl(tag, attrs, parent) {
@@ -23,12 +24,11 @@
     return h >>> 0;
   }
 
-  function makeRng(seedStr) {
-    let s = hashSeed(seedStr || "aidm-mat") || 1337;
-    return () => {
-      s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
-      return ((s >>> 0) % 100000) / 100000;
-    };
+  // Deterministic 0..1 spatial hash strictly keyed to world tile coordinates (gx, gy)
+  function tileRand(seedNum, gx, gy, salt) {
+    let h = (seedNum ^ Math.imul(gx | 0, 374761393) ^ Math.imul(gy | 0, 668265263) ^ Math.imul((salt || 0) | 0, 2147483647)) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
 
   // Ordered by specificity: explicit ship / coast / climate / dungeon / indoor / town / road -> natural wilds fallback
@@ -40,7 +40,7 @@
       bgA: "#e6d8b9", bgB: "#d2bf97",
       gridMinor: "rgba(92, 68, 38, .22)", gridMajor: "rgba(74, 52, 28, .42)",
       accent: "#6e5232", vignette: "rgba(18, 42, 56, .2)",
-      grainFreq: "0.036", grainOpacity: 0.12
+      grainFreq: "0.036", grainOpacity: 0.06
     },
     {
       key: "coast",
@@ -49,7 +49,7 @@
       bgA: "#f2e7cb", bgB: "#e4d4ad",
       gridMinor: "rgba(104, 114, 98, .2)", gridMajor: "rgba(74, 96, 94, .38)",
       accent: "#4d7c84", vignette: "rgba(24, 54, 62, .16)",
-      grainFreq: "0.038", grainOpacity: 0.11
+      grainFreq: "0.038", grainOpacity: 0.06
     },
     {
       key: "snow",
@@ -58,7 +58,7 @@
       bgA: "#edf2f4", bgB: "#dce5ea",
       gridMinor: "rgba(86, 108, 122, .2)", gridMajor: "rgba(62, 86, 102, .38)",
       accent: "#5e7c90", vignette: "rgba(32, 52, 68, .15)",
-      grainFreq: "0.03", grainOpacity: 0.09
+      grainFreq: "0.03", grainOpacity: 0.05
     },
     {
       key: "desert",
@@ -67,7 +67,7 @@
       bgA: "#f4e5c3", bgB: "#e4cca0",
       gridMinor: "rgba(138, 106, 62, .2)", gridMajor: "rgba(116, 84, 44, .38)",
       accent: "#9a713c", vignette: "rgba(68, 44, 18, .16)",
-      grainFreq: "0.042", grainOpacity: 0.12
+      grainFreq: "0.042", grainOpacity: 0.06
     },
     {
       key: "swamp",
@@ -76,7 +76,7 @@
       bgA: "#e1e0cb", bgB: "#cdd0b6",
       gridMinor: "rgba(84, 92, 66, .24)", gridMajor: "rgba(64, 72, 48, .42)",
       accent: "#5b6a48", vignette: "rgba(26, 36, 22, .22)",
-      grainFreq: "0.04", grainOpacity: 0.14
+      grainFreq: "0.04", grainOpacity: 0.07
     },
     {
       key: "dungeon",
@@ -85,7 +85,7 @@
       bgA: "#e6e0d0", bgB: "#d6cebc",
       gridMinor: "rgba(92, 84, 70, .24)", gridMajor: "rgba(74, 66, 54, .44)",
       accent: "#6e6556", vignette: "rgba(30, 27, 22, .22)",
-      grainFreq: "0.045", grainOpacity: 0.16
+      grainFreq: "0.045", grainOpacity: 0.07
     },
     {
       key: "indoor",
@@ -94,7 +94,7 @@
       bgA: "#f2e8d2", bgB: "#e3d3b4",
       gridMinor: "rgba(122, 96, 62, .22)", gridMajor: "rgba(96, 72, 44, .4)",
       accent: "#8a6840", vignette: "rgba(44, 30, 14, .18)",
-      grainFreq: "0.032", grainOpacity: 0.11
+      grainFreq: "0.032", grainOpacity: 0.06
     },
     {
       key: "town",
@@ -103,7 +103,7 @@
       bgA: "#efe7d6", bgB: "#dfd4bc",
       gridMinor: "rgba(112, 100, 78, .22)", gridMajor: "rgba(90, 78, 58, .4)",
       accent: "#837155", vignette: "rgba(42, 34, 22, .16)",
-      grainFreq: "0.038", grainOpacity: 0.13
+      grainFreq: "0.038", grainOpacity: 0.06
     },
     {
       key: "road",
@@ -112,7 +112,7 @@
       bgA: "#efeada", bgB: "#e0d9c0",
       gridMinor: "rgba(104, 110, 82, .22)", gridMajor: "rgba(78, 90, 62, .4)",
       accent: "#6c7a56", vignette: "rgba(28, 42, 28, .18)",
-      grainFreq: "0.032", grainOpacity: 0.11
+      grainFreq: "0.032", grainOpacity: 0.06
     },
     {
       key: "wilds",
@@ -121,7 +121,7 @@
       bgA: "#ece9d6", bgB: "#dad9bc",
       gridMinor: "rgba(98, 108, 76, .22)", gridMajor: "rgba(72, 86, 56, .4)",
       accent: "#61754c", vignette: "rgba(26, 40, 24, .18)",
-      grainFreq: "0.032", grainOpacity: 0.11
+      grainFreq: "0.032", grainOpacity: 0.06
     }
   ];
 
@@ -138,275 +138,283 @@
     return BIOME_BY_KEY.wilds;
   }
 
-  function addTerrainDefs(defs, biome) {
+  function addTerrainDefs(defs, biome, ctx) {
     const grain = svgEl("filter", { id: "mat-grain", x: "0%", y: "0%", width: "100%", height: "100%" }, defs);
     svgEl("feTurbulence", { type: "fractalNoise", baseFrequency: biome.grainFreq || "0.032", numOctaves: 3, seed: 7, result: "noise" }, grain);
-    svgEl("feColorMatrix", { type: "saturate", values: "0.18", in: "noise", result: "desat" }, grain);
+    svgEl("feColorMatrix", { type: "saturate", values: "0.14", in: "noise", result: "desat" }, grain);
 
-    const torch = svgEl("radialGradient", { id: "torch-pool", cx: "50%", cy: "50%", r: "50%" }, defs);
-    svgEl("stop", { offset: "0%", "stop-color": "#f6c166", "stop-opacity": "0.28" }, torch);
-    svgEl("stop", { offset: "55%", "stop-color": "#d88a36", "stop-opacity": "0.1" }, torch);
-    svgEl("stop", { offset: "100%", "stop-color": "#d88a36", "stop-opacity": "0" }, torch);
-
-    const sun = svgEl("radialGradient", { id: "sun-dapple", cx: "50%", cy: "50%", r: "50%" }, defs);
-    svgEl("stop", { offset: "0%", "stop-color": "#fff8dc", "stop-opacity": "0.22" }, sun);
-    svgEl("stop", { offset: "100%", "stop-color": "#fff8dc", "stop-opacity": "0" }, sun);
-
-    const sea = svgEl("linearGradient", { id: "coast-water", x1: "0%", y1: "0%", x2: "0%", y2: "100%" }, defs);
+    // World-space coastal water gradient anchored to world y = -8 .. -28 ft
+    const [, wy0] = ctx.project([0, -8]);
+    const [, wy1] = ctx.project([0, -28]);
+    const sea = svgEl("linearGradient", { id: "coast-water", gradientUnits: "userSpaceOnUse", x1: "0", y1: wy0, x2: "0", y2: wy1 }, defs);
     svgEl("stop", { offset: "0%", "stop-color": "#89c0c4", "stop-opacity": "0.34" }, sea);
     svgEl("stop", { offset: "45%", "stop-color": "#4f8fa0", "stop-opacity": "0.52" }, sea);
     svgEl("stop", { offset: "100%", "stop-color": "#2f677b", "stop-opacity": "0.7" }, sea);
   }
 
-  function drawGrassBlade(parent, x, y, s) {
-    svgEl("path", {
-      d: `M ${x - s} ${y + s * 0.4} Q ${x - s * 0.4} ${y - s * 0.5} ${x - s * 0.2} ${y - s * 0.9} M ${x} ${y + s * 0.5} Q ${x + s * 0.1} ${y - s * 0.4} ${x + s * 0.3} ${y - s} M ${x + s * 0.6} ${y + s * 0.4} Q ${x + s * 0.8} ${y - s * 0.3} ${x + s} ${y - s * 0.6}`,
-      fill: "none", stroke: "rgba(74, 98, 60, .34)", "stroke-width": 1, "stroke-linecap": "round"
-    }, parent);
+  function visibleWorldBounds(ctx) {
+    const { width, height, ox, oy, scale } = ctx;
+    return {
+      wx0: -ox / scale,
+      wx1: (width - ox) / scale,
+      wy0: (oy - height) / scale,
+      wy1: oy / scale
+    };
   }
 
-  function paintMeadowBase(layer, ctx) {
-    const { width, height, rng } = ctx;
-    for (let i = 0; i < 6; i++) {
-      const px = width * (0.1 + rng() * 0.8);
-      const py = height * (0.1 + rng() * 0.8);
-      svgEl("ellipse", {
-        cx: px, cy: py, rx: 48 + rng() * 64, ry: 26 + rng() * 38,
-        fill: i % 2 ? "rgba(104, 126, 76, .12)" : "rgba(154, 138, 96, .1)",
-        transform: `rotate(${Math.round(rng() * 50 - 25)} ${px} ${py})`
-      }, layer);
+  // World-space chunked soft watercolor ground wash (moves & scales 1:1 with world camera!)
+  function paintWorldWashes(layer, ctx, { chunkFt = 22, fillA, fillB, chance = 0.72, yMin = -Infinity, yMax = Infinity }) {
+    const { project, scale, seedNum } = ctx;
+    const { wx0, wx1, wy0, wy1 } = visibleWorldBounds(ctx);
+    const gx0 = Math.floor(wx0 / chunkFt) - 1;
+    const gx1 = Math.ceil(wx1 / chunkFt) + 1;
+    const gy0 = Math.floor(Math.max(wy0, yMin) / chunkFt) - 1;
+    const gy1 = Math.ceil(Math.min(wy1, yMax) / chunkFt) + 1;
+    if ((gx1 - gx0) * (gy1 - gy0) > 160) return;
+
+    for (let gx = gx0; gx <= gx1; gx++) {
+      for (let gy = gy0; gy <= gy1; gy++) {
+        const pick = tileRand(seedNum, gx, gy, 1);
+        if (pick > chance) continue;
+        const wx = (gx + 0.15 + tileRand(seedNum, gx, gy, 2) * 0.7) * chunkFt;
+        const wy = (gy + 0.15 + tileRand(seedNum, gx, gy, 3) * 0.7) * chunkFt;
+        if (wy < yMin || wy > yMax) continue;
+        const [px, py] = project([wx, wy]);
+        const rx = (5.5 + tileRand(seedNum, gx, gy, 4) * 6.5) * scale;
+        const ry = (3.2 + tileRand(seedNum, gx, gy, 5) * 4.2) * scale;
+        const rot = Math.round(tileRand(seedNum, gx, gy, 6) * 50 - 25);
+        svgEl("ellipse", {
+          cx: px, cy: py, rx, ry,
+          fill: ((gx + gy) & 1) ? fillA : fillB,
+          transform: `rotate(${rot} ${px} ${py})`
+        }, layer);
+      }
+    }
+  }
+
+  function sampleWorldCurve(ctx, wxStart, wxEnd, stepFt, yFn) {
+    const pts = [];
+    const s = Math.max(2, stepFt);
+    for (let wx = wxStart; wx <= wxEnd + s * 0.5; wx += s) {
+      pts.push(ctx.project([wx, yFn(wx)]));
+    }
+    return pts;
+  }
+
+  function polylinePath(pts) {
+    if (!pts.length) return "";
+    return "M " + pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(" L ");
+  }
+
+  // World-space staggered plank floorboards (locked to world feet!)
+  function paintWorldPlanks(layer, ctx, { plankFt = 2.5, boardLenFt = 15, yMin = -Infinity, yMax = Infinity, shadeFill, seamStroke }) {
+    const { width, project, scale, seedNum } = ctx;
+    const { wx0, wx1, wy0, wy1 } = visibleWorldBounds(ctx);
+    const rowMin = Math.floor(Math.max(wy0, yMin) / plankFt);
+    const rowMax = Math.ceil(Math.min(wy1, yMax) / plankFt);
+    if (rowMax - rowMin > 120) return;
+
+    const colMin = Math.floor(wx0 / boardLenFt) - 1;
+    const colMax = Math.ceil(wx1 / boardLenFt) + 1;
+
+    for (let row = rowMin; row <= rowMax; row++) {
+      const wyBot = Math.max(yMin, row * plankFt);
+      const wyTop = Math.min(yMax, (row + 1) * plankFt);
+      if (wyTop <= wyBot) continue;
+      const [, pyTop] = project([0, wyTop]);
+      const [, pyBot] = project([0, wyBot]);
+      const h = pyBot - pyTop;
+      if (h <= 0.5) continue;
+
+      if (tileRand(seedNum, 0, row, 11) < 0.36) {
+        svgEl("rect", { x: 0, y: pyTop, width, height: h, fill: shadeFill }, layer);
+      }
+      svgEl("line", { x1: 0, y1: pyTop, x2: width, y2: pyTop, stroke: seamStroke, "stroke-width": 0.85 }, layer);
+
+      if (colMax - colMin <= 40) {
+        const stagger = ((row & 1) ? 0.5 : 0) + tileRand(seedNum, 7, row, 12) * 0.35;
+        for (let col = colMin; col <= colMax; col++) {
+          const jx = (col + stagger) * boardLenFt;
+          const [px] = project([jx, 0]);
+          if (px >= -2 && px <= width + 2) {
+            svgEl("line", { x1: px, y1: pyTop, x2: px, y2: pyBot, stroke: seamStroke, "stroke-width": 0.9 }, layer);
+          }
+        }
+      }
     }
   }
 
   const GROUND_PAINTERS = {
     road(layer, ctx) {
-      const { width, height, minX, maxX, project, scale, rng } = ctx;
-      paintMeadowBase(layer, ctx);
-      const [rx0, ry0] = project([minX - 24, 0]);
-      const [rx1, ry1] = project([maxX + 24, 0]);
-      const band = Math.max(24, 13 * scale);
-      const midX = (rx0 + rx1) / 2;
-      const bend = band * 0.22;
-      const roadD = `M ${rx0} ${ry0} Q ${midX} ${ry0 - bend} ${rx1} ${ry1}`;
-      const rutTop = `M ${rx0} ${ry0 - band * 0.22} Q ${midX} ${ry0 - bend - band * 0.22} ${rx1} ${ry1 - band * 0.22}`;
-      const rutBot = `M ${rx0} ${ry0 + band * 0.22} Q ${midX} ${ry0 - bend + band * 0.22} ${rx1} ${ry1 + band * 0.22}`;
+      const { scale } = ctx;
+      const { wx0, wx1 } = visibleWorldBounds(ctx);
+      paintWorldWashes(layer, ctx, { fillA: "rgba(104, 126, 76, .12)", fillB: "rgba(154, 138, 96, .1)" });
 
-      svgEl("path", { d: roadD, fill: "none", stroke: "rgba(126, 114, 78, .22)", "stroke-width": band + 10, "stroke-linecap": "round" }, layer);
-      svgEl("path", { d: roadD, fill: "none", stroke: "#d4c39c", "stroke-width": band, "stroke-linecap": "round", opacity: 0.74 }, layer);
-      svgEl("path", { d: roadD, fill: "none", stroke: "#e2d4b2", "stroke-width": band * 0.56, "stroke-linecap": "round", opacity: 0.62 }, layer);
-      svgEl("path", { d: rutTop, fill: "none", stroke: "rgba(134, 108, 68, .28)", "stroke-width": 1.6, "stroke-dasharray": "14 7 5 6" }, layer);
-      svgEl("path", { d: rutBot, fill: "none", stroke: "rgba(134, 108, 68, .28)", "stroke-width": 1.6, "stroke-dasharray": "11 8 6 5" }, layer);
+      // True world-space winding trade road centered along world y = 0 (moves & scales seamlessly on pan/zoom!)
+      const startX = Math.floor((wx0 - 15) / 5) * 5;
+      const endX = Math.ceil((wx1 + 15) / 5) * 5;
+      const roadY = wx => Math.sin(wx * 0.045) * 1.15;
+      const band = Math.max(18, 12.5 * scale);
+      const centerD = polylinePath(sampleWorldCurve(ctx, startX, endX, 4, roadY));
+      const rutTopD = polylinePath(sampleWorldCurve(ctx, startX, endX, 4, wx => roadY(wx) + 2.6));
+      const rutBotD = polylinePath(sampleWorldCurve(ctx, startX, endX, 4, wx => roadY(wx) - 2.6));
 
-      for (let i = 0; i < 22; i++) {
-        const gx = 16 + rng() * Math.max(40, width - 32);
-        const gy = 26 + rng() * Math.max(40, height - 52);
-        if (Math.abs(gy - ry0) < band * 0.45) {
-          svgEl("circle", { cx: gx, cy: gy, r: 0.9 + rng() * 1.4, fill: "rgba(116, 98, 68, .32)" }, layer);
-        } else {
-          drawGrassBlade(layer, gx, gy, 3 + rng() * 2.2);
-        }
-      }
-      svgEl("circle", { cx: width * 0.34, cy: height * 0.48, r: Math.min(width, height) * 0.28, fill: "url(#sun-dapple)" }, layer);
-      svgEl("circle", { cx: width * 0.68, cy: height * 0.52, r: Math.min(width, height) * 0.24, fill: "url(#sun-dapple)" }, layer);
+      svgEl("path", { d: centerD, fill: "none", stroke: "rgba(126, 114, 78, .22)", "stroke-width": band + Math.max(4, scale), "stroke-linecap": "round", "stroke-linejoin": "round" }, layer);
+      svgEl("path", { d: centerD, fill: "none", stroke: "#d4c39c", "stroke-width": band, "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0.74 }, layer);
+      svgEl("path", { d: centerD, fill: "none", stroke: "#e2d4b2", "stroke-width": band * 0.56, "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0.62 }, layer);
+      svgEl("path", { d: rutTopD, fill: "none", stroke: "rgba(134, 108, 68, .28)", "stroke-width": Math.max(1, 0.16 * scale), "stroke-dasharray": `${(1.8 * scale).toFixed(1)} ${(0.9 * scale).toFixed(1)}` }, layer);
+      svgEl("path", { d: rutBotD, fill: "none", stroke: "rgba(134, 108, 68, .28)", "stroke-width": Math.max(1, 0.16 * scale), "stroke-dasharray": `${(1.5 * scale).toFixed(1)} ${(1.1 * scale).toFixed(1)}` }, layer);
     },
 
     wilds(layer, ctx) {
-      const { width, height, rng } = ctx;
-      paintMeadowBase(layer, ctx);
-      for (let i = 0; i < 26; i++) {
-        const gx = 16 + rng() * Math.max(40, width - 32);
-        const gy = 26 + rng() * Math.max(40, height - 52);
-        if (rng() < 0.22) {
-          svgEl("circle", { cx: gx, cy: gy, r: 0.9 + rng() * 1.4, fill: "rgba(116, 104, 76, .3)" }, layer);
-        } else {
-          drawGrassBlade(layer, gx, gy, 3 + rng() * 2.4);
-        }
-      }
-      svgEl("circle", { cx: width * 0.38, cy: height * 0.42, r: Math.min(width, height) * 0.3, fill: "url(#sun-dapple)" }, layer);
-      svgEl("circle", { cx: width * 0.72, cy: height * 0.58, r: Math.min(width, height) * 0.24, fill: "url(#sun-dapple)" }, layer);
+      paintWorldWashes(layer, ctx, { fillA: "rgba(104, 126, 76, .13)", fillB: "rgba(154, 138, 96, .1)", chance: 0.78 });
     },
 
     coast(layer, ctx) {
-      const { width, height, rng } = ctx;
-      // Soft sand washes across the beach side
-      for (let i = 0; i < 5; i++) {
-        const px = width * (0.1 + rng() * 0.8);
-        const py = height * (0.12 + rng() * 0.48);
-        svgEl("ellipse", {
-          cx: px, cy: py, rx: 52 + rng() * 68, ry: 22 + rng() * 30,
-          fill: i % 2 ? "rgba(196, 168, 114, .14)" : "rgba(255, 248, 224, .18)"
-        }, layer);
-      }
-      // Curved shallow coastal shoreline along lower edge (pure water surface, zero fake rocks)
-      const yBase = height * 0.74;
-      const waveA = `M 0 ${yBase - 8} Q ${width * 0.28} ${yBase - 24} ${width * 0.55} ${yBase - 6} T ${width} ${yBase - 12} L ${width} ${height} L 0 ${height} Z`;
-      const foamLine = `M 0 ${yBase - 8} Q ${width * 0.28} ${yBase - 24} ${width * 0.55} ${yBase - 6} T ${width} ${yBase - 12}`;
-      const wetSand = `M 0 ${yBase - 18} Q ${width * 0.28} ${yBase - 34} ${width * 0.55} ${yBase - 16} T ${width} ${yBase - 22}`;
-      svgEl("path", { d: wetSand, fill: "none", stroke: "rgba(154, 130, 88, .28)", "stroke-width": 16, "stroke-linecap": "round" }, layer);
-      svgEl("path", { d: waveA, fill: "url(#coast-water)" }, layer);
-      svgEl("path", { d: foamLine, fill: "none", stroke: "rgba(250, 252, 248, .66)", "stroke-width": 2.4, "stroke-dasharray": "16 8 6 7" }, layer);
-      // Gentle water ripples inside the surf
-      for (let i = 0; i < 6; i++) {
-        const rx = width * (0.08 + i * 0.16 + rng() * 0.05);
-        const ry = yBase + 14 + rng() * Math.max(12, height - yBase - 26);
-        svgEl("path", {
-          d: `M ${rx - 14} ${ry} Q ${rx} ${ry - 3.5} ${rx + 14} ${ry}`,
-          fill: "none", stroke: "rgba(235, 248, 248, .38)", "stroke-width": 1.2, "stroke-linecap": "round"
-        }, layer);
-      }
-      // Fine beach pebbles on dry sand
-      for (let i = 0; i < 18; i++) {
-        const sx = 16 + rng() * Math.max(40, width - 32);
-        const sy = 22 + rng() * Math.max(30, yBase - 46);
-        svgEl("circle", { cx: sx, cy: sy, r: 0.8 + rng() * 1.4, fill: "rgba(136, 114, 78, .3)" }, layer);
-      }
-      svgEl("circle", { cx: width * 0.42, cy: height * 0.34, r: Math.min(width, height) * 0.3, fill: "url(#sun-dapple)" }, layer);
-    },
+      const { height, project, scale, seedNum } = ctx;
+      const { wx0, wx1, wy0 } = visibleWorldBounds(ctx);
+      const shoreY = wx => -9.5 + Math.sin(wx * 0.08) * 1.4 + Math.cos(wx * 0.035) * 0.8;
+      paintWorldWashes(layer, ctx, { fillA: "rgba(196, 168, 114, .14)", fillB: "rgba(255, 248, 224, .18)", yMin: -6 });
 
-    ship(layer, ctx) {
-      const { width, height, cell, oy, rng } = ctx;
-      const waterMargin = Math.max(18, Math.min(34, height * 0.11));
-      // Open sea strips outside top & bottom gunwale rails
-      svgEl("rect", { x: 0, y: 0, width, height: waterMargin, fill: "rgba(44, 102, 120, .38)" }, layer);
-      svgEl("rect", { x: 0, y: height - waterMargin, width, height: waterMargin, fill: "rgba(44, 102, 120, .38)" }, layer);
-      // Staggered ship deck timber planks between gunwales
-      const plankH = Math.max(11, Math.min(18, cell * 0.5));
-      const startY = waterMargin + ((oy % plankH) + plankH) % plankH - plankH;
-      for (let y = startY; y < height - waterMargin; y += plankH) {
-        const top = Math.max(waterMargin, y);
-        const h = Math.min(height - waterMargin, y + plankH) - top;
-        if (h <= 0) continue;
-        if (rng() < 0.35) svgEl("rect", { x: 0, y: top, width, height: h, fill: "rgba(136, 98, 52, .08)" }, layer);
-        svgEl("line", { x1: 0, y1: top, x2: width, y2: top, stroke: "rgba(92, 66, 36, .22)", "stroke-width": 0.9 }, layer);
-        const seam = 26 + rng() * Math.max(40, width - 52);
-        svgEl("line", { x1: seam, y1: top, x2: seam, y2: top + h, stroke: "rgba(92, 66, 36, .24)", "stroke-width": 0.9 }, layer);
-      }
-      // Gunwale timber rails
-      svgEl("rect", { x: 0, y: waterMargin - 3, width, height: 6, fill: "#8f693c", stroke: "#51391c", "stroke-width": 1 }, layer);
-      svgEl("rect", { x: 0, y: height - waterMargin - 3, width, height: 6, fill: "#8f693c", stroke: "#51391c", "stroke-width": 1 }, layer);
-    },
+      const startX = Math.floor((wx0 - 15) / 5) * 5;
+      const endX = Math.ceil((wx1 + 15) / 5) * 5;
+      const shorePts = sampleWorldCurve(ctx, startX, endX, 3, shoreY);
+      const wetPts = sampleWorldCurve(ctx, startX, endX, 3, wx => shoreY(wx) + 1.4);
+      const foamD = polylinePath(shorePts);
+      const wetD = polylinePath(wetPts);
+      const bottomY = Math.max(height + 20, project([0, Math.min(wy0 - 10, -40)])[1]);
+      const waterD = `${foamD} L ${shorePts[shorePts.length - 1][0].toFixed(1)} ${bottomY.toFixed(1)} L ${shorePts[0][0].toFixed(1)} ${bottomY.toFixed(1)} Z`;
 
-    indoor(layer, ctx) {
-      const { width, height, cell, oy, rng } = ctx;
-      const step = Math.max(13, Math.min(20, cell * 0.55));
-      const startY = ((oy % step) + step) % step - step;
-      for (let y = startY; y < height + step; y += step) {
-        if (rng() < 0.36) {
-          svgEl("rect", { x: 0, y, width, height: step, fill: "rgba(148, 108, 60, .07)" }, layer);
-        }
-        svgEl("line", { x1: 0, y1: y, x2: width, y2: y, stroke: "rgba(116, 86, 48, .18)", "stroke-width": 0.85 }, layer);
-        for (let k = 0; k < 2; k++) {
-          const jointX = 24 + rng() * Math.max(40, width - 48);
-          svgEl("line", { x1: jointX, y1: y, x2: jointX, y2: y + step, stroke: "rgba(116, 86, 48, .2)", "stroke-width": 0.9 }, layer);
-        }
-      }
-      // Subtle perimeter interior wall shadow trim
-      svgEl("rect", { x: 8, y: 8, width: Math.max(0, width - 16), height: Math.max(0, height - 16), rx: 3, fill: "none", stroke: "rgba(74, 52, 30, .24)", "stroke-width": 5 }, layer);
-      for (const [lx, ly] of [[width * 0.16, height * 0.24], [width * 0.84, height * 0.76]]) {
-        svgEl("circle", { cx: lx, cy: ly, r: 78, fill: "url(#torch-pool)" }, layer);
-      }
-    },
+      svgEl("path", { d: wetD, fill: "none", stroke: "rgba(154, 130, 88, .28)", "stroke-width": Math.max(6, 1.8 * scale), "stroke-linecap": "round", "stroke-linejoin": "round" }, layer);
+      svgEl("path", { d: waterD, fill: "url(#coast-water)" }, layer);
+      svgEl("path", { d: foamD, fill: "none", stroke: "rgba(250, 252, 248, .66)", "stroke-width": Math.max(1.4, 0.24 * scale), "stroke-dasharray": `${(1.8 * scale).toFixed(1)} ${(0.9 * scale).toFixed(1)}` }, layer);
 
-    town(layer, ctx) {
-      const { width, height, cell, ox, oy, rng } = ctx;
-      const step = Math.max(18, cell);
-      const startX = ((ox % step) + step) % step - step;
-      const startY = ((oy % step) + step) % step - step;
-      for (let y = startY, row = 0; y < height + step; y += step, row++) {
-        const shift = (row % 2) * (step * 0.5);
-        for (let x = startX - shift; x < width + step; x += step) {
-          const pick = rng();
-          if (pick < 0.28) {
-            svgEl("rect", {
-              x: x + 1.5, y: y + 1.5, width: step - 3, height: step - 3, rx: 2,
-              fill: pick < 0.13 ? "rgba(126, 112, 86, .1)" : "rgba(255, 250, 238, .14)"
+      // World-tile water wave ripples strictly inside the sea (below shoreline)
+      const tileFt = 10;
+      const gx0 = Math.floor(wx0 / tileFt) - 1, gx1 = Math.ceil(wx1 / tileFt) + 1;
+      const gy0 = Math.floor(wy0 / tileFt) - 1, gy1 = Math.ceil(-9 / tileFt);
+      if ((gx1 - gx0) * Math.max(0, gy1 - gy0 + 1) <= 120) {
+        for (let gx = gx0; gx <= gx1; gx++) {
+          for (let gy = gy0; gy <= gy1; gy++) {
+            if (tileRand(seedNum, gx, gy, 31) > 0.55) continue;
+            const wx = (gx + 0.2 + tileRand(seedNum, gx, gy, 32) * 0.6) * tileFt;
+            const wy = (gy + 0.2 + tileRand(seedNum, gx, gy, 33) * 0.6) * tileFt;
+            if (wy > shoreY(wx) - 2.2) continue;
+            const [rx, ry] = project([wx, wy]);
+            const rw = 1.6 * scale;
+            svgEl("path", {
+              d: `M ${rx - rw} ${ry} Q ${rx} ${ry - rw * 0.28} ${rx + rw} ${ry}`,
+              fill: "none", stroke: "rgba(235, 248, 248, .38)", "stroke-width": 1.2, "stroke-linecap": "round"
             }, layer);
           }
         }
       }
-      for (const [lx, ly] of [[width * 0.18, height * 0.26], [width * 0.82, height * 0.74]]) {
-        svgEl("circle", { cx: lx, cy: ly, r: 72, fill: "url(#torch-pool)" }, layer);
+    },
+
+    ship(layer, ctx) {
+      const { width, height, project, scale } = ctx;
+      const deckHalfY = 11.5;
+      const [, pyTop] = project([0, deckHalfY]);
+      const [, pyBot] = project([0, -deckHalfY]);
+      const railH = Math.max(4, 0.65 * scale);
+
+      // World-locked open ocean above & below the ship hull
+      if (pyTop > 0) svgEl("rect", { x: 0, y: 0, width, height: Math.min(height, pyTop), fill: "rgba(44, 102, 120, .38)" }, layer);
+      if (pyBot < height) svgEl("rect", { x: 0, y: Math.max(0, pyBot), width, height: Math.max(0, height - Math.max(0, pyBot)), fill: "rgba(44, 102, 120, .38)" }, layer);
+
+      paintWorldPlanks(layer, ctx, {
+        plankFt: 2.5, boardLenFt: 15, yMin: -deckHalfY, yMax: deckHalfY,
+        shadeFill: "rgba(136, 98, 52, .08)", seamStroke: "rgba(92, 66, 36, .23)"
+      });
+
+      // World-locked timber gunwale rails at y = ±11.5 ft
+      svgEl("rect", { x: 0, y: pyTop - railH / 2, width, height: railH, fill: "#8f693c", stroke: "#51391c", "stroke-width": 1 }, layer);
+      svgEl("rect", { x: 0, y: pyBot - railH / 2, width, height: railH, fill: "#8f693c", stroke: "#51391c", "stroke-width": 1 }, layer);
+    },
+
+    indoor(layer, ctx) {
+      paintWorldPlanks(layer, ctx, {
+        plankFt: 2.5, boardLenFt: 15,
+        shadeFill: "rgba(148, 108, 60, .07)", seamStroke: "rgba(116, 86, 48, .19)"
+      });
+    },
+
+    town(layer, ctx) {
+      const { project, scale, seedNum } = ctx;
+      const { wx0, wx1, wy0, wy1 } = visibleWorldBounds(ctx);
+      const tileFt = 5;
+      const gx0 = Math.floor(wx0 / tileFt) - 1, gx1 = Math.ceil(wx1 / tileFt) + 1;
+      const gy0 = Math.floor(wy0 / tileFt) - 1, gy1 = Math.ceil(wy1 / tileFt) + 1;
+      if ((gx1 - gx0) * (gy1 - gy0) > 420) return;
+
+      const stepPx = tileFt * scale;
+      for (let gy = gy0; gy <= gy1; gy++) {
+        const shiftFt = (gy & 1) ? tileFt * 0.5 : 0;
+        for (let gx = gx0; gx <= gx1; gx++) {
+          const pick = tileRand(seedNum, gx, gy, 41);
+          if (pick >= 0.28) continue;
+          const [px, py] = project([gx * tileFt + shiftFt, (gy + 1) * tileFt]);
+          svgEl("rect", {
+            x: px + 1.5, y: py + 1.5, width: Math.max(1, stepPx - 3), height: Math.max(1, stepPx - 3), rx: 2,
+            fill: pick < 0.13 ? "rgba(126, 112, 86, .1)" : "rgba(255, 250, 238, .14)"
+          }, layer);
+        }
       }
     },
 
     dungeon(layer, ctx) {
-      const { width, height, cell, ox, oy, rng } = ctx;
-      const step = Math.max(18, cell);
-      const startX = ((ox % step) + step) % step - step;
-      const startY = ((oy % step) + step) % step - step;
-      for (let x = startX; x < width + step; x += step) {
-        for (let y = startY; y < height + step; y += step) {
-          const pick = rng();
+      const { project, scale, seedNum } = ctx;
+      const { wx0, wx1, wy0, wy1 } = visibleWorldBounds(ctx);
+      const tileFt = 5;
+      const gx0 = Math.floor(wx0 / tileFt) - 1, gx1 = Math.ceil(wx1 / tileFt) + 1;
+      const gy0 = Math.floor(wy0 / tileFt) - 1, gy1 = Math.ceil(wy1 / tileFt) + 1;
+      if ((gx1 - gx0) * (gy1 - gy0) > 420) return;
+
+      const stepPx = tileFt * scale;
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gy = gy0; gy <= gy1; gy++) {
+          const pick = tileRand(seedNum, gx, gy, 51);
+          const [px, py] = project([gx * tileFt, (gy + 1) * tileFt]);
           if (pick < 0.28) {
             svgEl("rect", {
-              x: x + 1.5, y: y + 1.5, width: step - 3, height: step - 3, rx: 2,
+              x: px + 1.5, y: py + 1.5, width: Math.max(1, stepPx - 3), height: Math.max(1, stepPx - 3), rx: 2,
               fill: pick < 0.12 ? "rgba(74, 68, 56, .12)" : "rgba(255, 250, 236, .14)"
             }, layer);
           }
-          if (pick > 0.85) {
+          if (pick > 0.86) {
             svgEl("path", {
-              d: `M ${x + step * 0.2} ${y + step * 0.3} L ${x + step * 0.5} ${y + step * 0.55} L ${x + step * 0.72} ${y + step * 0.42}`,
+              d: `M ${px + stepPx * 0.2} ${py + stepPx * 0.3} L ${px + stepPx * 0.5} ${py + stepPx * 0.55} L ${px + stepPx * 0.72} ${py + stepPx * 0.42}`,
               fill: "none", stroke: "rgba(62, 56, 46, .26)", "stroke-width": 0.9
             }, layer);
           }
         }
       }
-      for (const [lx, ly] of [[28, height * 0.28], [width - 28, height * 0.7]]) {
-        svgEl("circle", { cx: lx, cy: ly, r: 74, fill: "url(#torch-pool)" }, layer);
-      }
     },
 
     snow(layer, ctx) {
-      const { width, height, rng } = ctx;
-      for (let i = 0; i < 6; i++) {
-        const px = width * (0.1 + rng() * 0.8);
-        const py = height * (0.12 + rng() * 0.76);
-        svgEl("ellipse", {
-          cx: px, cy: py, rx: 56 + rng() * 72, ry: 18 + rng() * 26,
-          fill: i % 2 ? "rgba(255, 255, 255, .36)" : "rgba(154, 182, 202, .16)",
-          transform: `rotate(${Math.round(rng() * 30 - 15)} ${px} ${py})`
-        }, layer);
-      }
-      for (let i = 0; i < 10; i++) {
-        const sx = width * rng();
-        const sy = height * rng();
-        svgEl("path", {
-          d: `M ${sx - 18} ${sy} Q ${sx} ${sy - 4} ${sx + 18} ${sy - 1}`,
-          fill: "none", stroke: "rgba(128, 158, 180, .28)", "stroke-width": 1.1
-        }, layer);
-      }
+      paintWorldWashes(layer, ctx, { chunkFt: 24, fillA: "rgba(255, 255, 255, .36)", fillB: "rgba(154, 182, 202, .16)", chance: 0.72 });
     },
 
     desert(layer, ctx) {
-      const { width, height, rng } = ctx;
-      for (let i = 0; i < 7; i++) {
-        const y = height * (0.12 + i * 0.13);
-        const amp = 10 + rng() * 14;
-        svgEl("path", {
-          d: `M 0 ${y} Q ${width * 0.32} ${y - amp} ${width * 0.64} ${y} T ${width} ${y - amp * 0.5}`,
-          fill: "none", stroke: "rgba(176, 134, 72, .22)", "stroke-width": 12, "stroke-linecap": "round"
-        }, layer);
-        svgEl("path", {
-          d: `M 0 ${y - 2} Q ${width * 0.32} ${y - amp - 2} ${width * 0.64} ${y - 2} T ${width} ${y - amp * 0.5 - 2}`,
-          fill: "none", stroke: "rgba(255, 246, 214, .28)", "stroke-width": 2.4
-        }, layer);
+      const { scale } = ctx;
+      const { wx0, wx1, wy0, wy1 } = visibleWorldBounds(ctx);
+      const startX = Math.floor((wx0 - 15) / 5) * 5;
+      const endX = Math.ceil((wx1 + 15) / 5) * 5;
+      const rowMin = Math.floor(wy0 / 10) - 1;
+      const rowMax = Math.ceil(wy1 / 10) + 1;
+      if (rowMax - rowMin > 30) return;
+
+      for (let r = rowMin; r <= rowMax; r++) {
+        const baseY = r * 10;
+        const pts = sampleWorldCurve(ctx, startX, endX, 4, wx => baseY + Math.sin(wx * 0.06 + r) * 1.4);
+        const d = polylinePath(pts);
+        svgEl("path", { d, fill: "none", stroke: "rgba(176, 134, 72, .2)", "stroke-width": Math.max(4, 1.3 * scale), "stroke-linecap": "round" }, layer);
+        svgEl("path", { d, fill: "none", stroke: "rgba(255, 246, 214, .24)", "stroke-width": Math.max(1.2, 0.25 * scale) }, layer);
       }
     },
 
     swamp(layer, ctx) {
-      const { width, height, rng } = ctx;
-      for (let i = 0; i < 6; i++) {
-        const px = width * (0.12 + rng() * 0.76);
-        const py = height * (0.14 + rng() * 0.72);
-        svgEl("ellipse", {
-          cx: px, cy: py, rx: 34 + rng() * 48, ry: 18 + rng() * 28,
-          fill: i % 2 ? "rgba(74, 98, 86, .2)" : "rgba(104, 112, 72, .16)",
-          stroke: i % 2 ? "rgba(62, 82, 70, .18)" : null, "stroke-width": 1
-        }, layer);
-      }
-      for (let i = 0; i < 16; i++) {
-        drawGrassBlade(layer, 18 + rng() * Math.max(40, width - 36), 24 + rng() * Math.max(40, height - 48), 2.8 + rng() * 2);
-      }
+      paintWorldWashes(layer, ctx, { chunkFt: 18, fillA: "rgba(74, 98, 86, .2)", fillB: "rgba(104, 112, 72, .16)", chance: 0.72 });
     }
   };
 
@@ -426,14 +434,14 @@
   }
 
   function draw({ svg, defs, biome, width, height, minX, maxX, cell, ox, oy, project, scale, seed }) {
-    addTerrainDefs(defs, biome);
-    const rng = makeRng(seed || biome.key);
+    const seedNum = hashSeed(seed || biome.key) || 1337;
+    const ctx = { width, height, minX, maxX, cell, ox, oy, project, scale, seedNum };
+    addTerrainDefs(defs, biome, ctx);
     const layer = svgEl("g", { class: "terrain-art", "pointer-events": "none" }, svg);
 
     svgEl("rect", { width, height, fill: "url(#mat-bg)" }, layer);
-    svgEl("rect", { width, height, filter: "url(#mat-grain)", opacity: biome.grainOpacity ?? 0.11 }, layer);
+    svgEl("rect", { width, height, filter: "url(#mat-grain)", opacity: biome.grainOpacity ?? 0.06 }, layer);
 
-    const ctx = { width, height, minX, maxX, cell, ox, oy, project, scale, rng };
     const painter = GROUND_PAINTERS[biome.key] || GROUND_PAINTERS.wilds;
     painter(layer, ctx);
 

@@ -421,16 +421,17 @@ function drawBattleMap() {
     const distNum = Number((targetItem.distance ?? Math.hypot(tp[0] - hp[0], tp[1] - hp[1], dz)).toFixed(1));
     const distTxt = distNum + " 尺" + (dz ? (dz > 0 ? " ↑" : " ↓") + Math.abs(dz) + "尺" : "");
     // In minimalist token mode, display a crisp floating callout nameplate for hovered/selected enemies right above their ring!
-    if (!showFullLabels && !targetItem.isObject && !targetItem.ally) {
+    const targetVisible = b[0] >= -24 && b[0] <= width + 24 && b[1] >= -24 && b[1] <= height + 24;
+    if (!showFullLabels && !targetItem.isObject && !targetItem.ally && targetVisible) {
       const callout = `${targetItem.foeIndex ? targetItem.foeIndex + ". " : ""}${targetItem.name} · ${distTxt}`;
       const cw = estimateLabelWidth(callout) + 6;
       const cx = Math.max(8, Math.min(width - cw - 8, b[0] - cw / 2));
-      const cy = Math.max(40, b[1] - ringR - 25);
+      const cy = Math.max(40, Math.min(height - 26, b[1] - ringR - 25));
       svgNode("rect", { x: cx, y: cy, width: cw, height: 20, rx: 10, fill: "rgba(25, 44, 36, .92)", stroke: "#dfc080", "stroke-width": 1.2 }, guide);
       svgNode("text", { x: cx + cw / 2, y: cy + 14, "text-anchor": "middle", class: "measure-pill-text", fill: "#fff5d8" }, guide, callout);
-    } else if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= 46) {
+    } else if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= 46 && mx >= 0 && mx <= width && my >= 0 && my <= height) {
       const bw = estimateLabelWidth(distTxt);
-      const pillY = Math.max(40, my - 24);
+      const pillY = Math.max(40, Math.min(height - 24, my - 24));
       svgNode("rect", { x: mx - bw / 2, y: pillY, width: bw, height: 19, rx: 9.5, fill: "#1e372d", stroke: "#dfc080", "stroke-width": 1.2 }, guide);
       svgNode("text", { x: mx, y: pillY + 13.5, "text-anchor": "middle", class: "measure-pill-text", fill: "#fff5d8" }, guide, distTxt);
     }
@@ -605,6 +606,9 @@ function drawBattleMap() {
     const isTerrain = !!m.terrain;
     // Minimalist VTT default: enemies wear bold numbers (1/2/3) inside their sculpted coin; full names show in initiative pips, hover callout & popover!
     if (!showFullLabels && !isTerrain && !m.ally) continue;
+    // Skip labels for off-screen units/props so panning never clamps labels onto the glass viewport edge!
+    const cullPad = isTerrain ? 32 : 20;
+    if (tx < -cullPad || tx > width + cullPad || ty < -cullPad || ty > height + cullPad) continue;
     const title = !isTerrain && m.foeIndex ? `${m.foeIndex}. ${m.name}` : m.name;
     const coverTag = isTerrain && m.isObject && !m.destroyed && COVER_META[m.cover] ? COVER_META[m.cover].short : "";
     const titleW = estimateLabelWidth(title);
