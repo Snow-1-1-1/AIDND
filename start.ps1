@@ -48,15 +48,19 @@ if (!(Test-Path $runtime)) {
 }
 & $runtime -c "import sys;sys.exit(sys.version_info < (3,11))"
 if ($LASTEXITCODE) { throw '项目虚拟环境需要 Python 3.11 或更新版本，请重新创建 .venv。' }
-$extractors = @(Get-Command pdftotext -All -CommandType Application -ErrorAction SilentlyContinue)
-$poppler = $null
-foreach ($extractor in $extractors) {
-    $helpText = & $runtime -c "import subprocess,sys;r=subprocess.run([sys.argv[1],'-h'],capture_output=True);print((r.stdout+r.stderr).decode(errors='replace'))" $extractor.Source
-    if ($helpText -match '^\s*-bbox\s') { $poppler = $extractor.Source; break }
+$hasBundles = (Test-Path (Join-Path $PSScriptRoot 'books\data\phb.book.json.gz')) -and (Test-Path (Join-Path $PSScriptRoot 'books\data\dmg.book.json.gz'))
+if (!$hasBundles) {
+    $extractors = @(Get-Command pdftotext -All -CommandType Application -ErrorAction SilentlyContinue)
+    $poppler = $null
+    foreach ($extractor in $extractors) {
+        $helpText = & $runtime -c "import subprocess,sys;r=subprocess.run([sys.argv[1],'-h'],capture_output=True);print((r.stdout+r.stderr).decode(errors='replace'))" $extractor.Source
+        if ($helpText -match '^\s*-bbox\s') { $poppler = $extractor.Source; break }
+    }
+    if (!$poppler) { throw '请安装支持 -bbox 的 Poppler，并将 bin 目录加入 PATH。' }
+    $env:Path = (Split-Path -Parent $poppler) + ';' + $env:Path
 }
-if (!$poppler) { throw '请安装支持 -bbox 的 Poppler，并将 bin 目录加入 PATH。' }
-$env:Path = (Split-Path -Parent $poppler) + ';' + $env:Path
-& $runtime -c "import fastapi,pydantic,uvicorn,pymupdf,app;assert int(pydantic.__version__.split('.')[0])==2"
+$importCheck = if ($hasBundles) { "import fastapi,pydantic,uvicorn,app;assert int(pydantic.__version__.split('.')[0])==2" } else { "import fastapi,pydantic,uvicorn,pymupdf,app;assert int(pydantic.__version__.split('.')[0])==2" }
+& $runtime -c $importCheck
 if ($LASTEXITCODE) {
     & $runtime -m pip install -r requirements.txt
     if ($LASTEXITCODE) { throw '依赖安装失败，请检查 Python 的网络连接。' }

@@ -291,10 +291,15 @@ COLUMNS=["法术","职业和环阶","既有结算分类","法术原文ID","条�
 
 
 def fresh_pages():
-    """Read the physical PDF again, independently of the SQLite index."""
+    """Read PHB spell pages 211-289 independently of the SQLite index."""
+    from books import book_bundle
+    pdf=library._files()["phb"]
+    if book_bundle.is_bundle(pdf):
+        sheets=book_bundle.read(pdf)["raw"][210:289]
+        if len(sheets)<79:raise ValueError("本地 PHB 第211至289页不完整")
+        return {211+i:page.strip() for i,page in enumerate(sheets)}
     import shutil
     import subprocess
-    pdf=next(library.BOOKS.glob(library.PATTERNS["phb"]))
     result=subprocess.run([shutil.which("pdftotext") or "pdftotext","-raw","-f","211","-l","289",
                            "-enc","UTF-8",str(pdf),"-"],capture_output=True,check=True,timeout=90)
     sheets=result.stdout.decode("utf-8").replace("\r","").split("\f")
@@ -330,7 +335,7 @@ def audit():
     if set(previous)!=names or len(names)!=361:raise ValueError("职业法表与既有逐项能力表的法术范围不一致")
     pages=fresh_pages();covered={p:bytearray(len(t)) for p,t in pages.items()}
     counts=Counter();spell_counts=defaultdict(set);rows=[];spell_records=[]
-    index={};pdf=next(library.BOOKS.glob(library.PATTERNS["phb"]))
+    index={};pdf=library._files()["phb"]
     for name in sorted(names):
         clauses=clauses_for(name)
         if not clauses or clauses[0]["spell"]!=name:raise ValueError(f"无法定位{name}")

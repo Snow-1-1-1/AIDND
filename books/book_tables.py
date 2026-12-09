@@ -375,9 +375,7 @@ def spell_entries():
     return _spell_entries(library._ready)
 
 
-@lru_cache(maxsize=2)
-def _spell_entries(signature):
-    book=library._files()["phb"]
+def _spell_entries_from_pdf(book):
     exe=library.shutil.which("pdftotext") or "pdftotext"
     raw=subprocess.check_output([exe,"-q","-enc","UTF-8","-f","207","-l","211","-bbox",str(book),"-"],
                                 creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
@@ -399,6 +397,16 @@ def _spell_entries(signature):
                     name=word.replace("／","/")
                     entries[owner][SPELL_NAMES.get(name,name)]=(rank,p,col,name)
     return entries
+
+
+@lru_cache(maxsize=2)
+def _spell_entries(signature):
+    from books import book_bundle
+    book=library._files()["phb"]
+    if book_bundle.is_bundle(book):
+        raw=book_bundle.read(book)["spell_entries"]
+        return defaultdict(dict,{owner:{name:tuple(meta) for name,meta in pool.items()} for owner,pool in raw.items()})
+    return _spell_entries_from_pdf(book)
 
 
 CLASS_CODES={"吟游诗人":"bard","牧师":"cleric","德鲁伊":"druid","圣武士":"paladin",

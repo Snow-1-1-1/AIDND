@@ -4,8 +4,7 @@ from collections import Counter
 import re
 import unicodedata
 
-import fitz
-from books import library
+from books import book_bundle, library
 
 
 PAGE=re.compile(r"第\s*(\d{1,4})\s*页")
@@ -47,6 +46,9 @@ def compact(text):
 
 @lru_cache(maxsize=128)
 def display_heads(path,mtime,size,number):
+    if book_bundle.is_bundle(path):
+        return set(book_bundle.load(path,mtime,size)["display_heads"].get(str(number),()))
+    import fitz
     with fitz.open(path) as doc:
         blocks=doc[number-1].get_text("dict",flags=0)["blocks"]
     lines=[line["spans"] for block in blocks for line in block.get("lines",[]) if line["spans"]]
@@ -75,6 +77,9 @@ def request(question):
 @lru_cache(maxsize=128)
 def footer(path,mtime,size,number):
     """Confirm one physical footer using text position, visible artwork and rendered body."""
+    if book_bundle.is_bundle(path):
+        return book_bundle.load(path,mtime,size)["footers"].get(str(number))
+    import fitz
     with fitz.open(path) as doc:
         page=doc[number-1]
         area=page.rect

@@ -21,6 +21,7 @@ from contextlib import closing, contextmanager
 from fractions import Fraction
 from functools import lru_cache
 from books import adventure_registry
+from books import book_bundle
 from books import book_index
 from books import source_sections
 
@@ -33,7 +34,7 @@ LABELS = {"phb": "玩家手册", "dmg": "城主指南", "monster": "怪物手册
 from books.supplements import FILES as OPTIONAL
 LABELS.update({kind:Path(file).stem for kind,file in OPTIONAL.items()})
 ROUTES={"phb":("tce","xge","mpmm","sac","ftd","bgg","scag"),"dmg":("xge","tce","sac","scag","ftd","bgg"),"monster":("mpmm","ftd","bgg")}
-VERSION = 20
+VERSION = 21
 
 
 def search_kinds(kinds):
@@ -104,12 +105,9 @@ def _pdf_pages(path, mode="-raw"):
     return proc.stdout.decode("utf-8").replace("\r", "").split("\f")
 
 
-def _index_pdf(db, kind, path):
+def _index_paged_book(db, kind, raw, layouts, structure, edition=""):
     chapter = ""
     section = ""
-    raw = _pdf_pages(path)
-    layouts = _pdf_pages(path,"-layout")
-    structure = book_index.pdf_structure(path)
     if min(len(raw),len(layouts))<structure["pages"]:
         raise ValueError(f"{LABELS[kind]}的文字层页数与 PDF 物理页数不符。")
     for number, page_text in enumerate(raw[:structure["pages"]], 1):
@@ -153,22 +151,35 @@ def _index_pdf(db, kind, path):
         text="\n".join(f"〔PDF p{p}〕\n{s}" for p,s in rec["pieces"])
         for n,chart in rec.get("supplements",[]):
             text+=f"\n〔PDF p{n}〕\n"+chart
-        db.execute("INSERT INTO records VALUES(?,?,?,?,?,?,?,?,?)",(ref,kind,title,text,
-            rec["start"],rec["end"],rec['name'],rec['trail'],rec['depth']))
+        row = db.execute("INSERT INTO records VALUES(?,?,?,?,?,?,?,?,?)",(ref,kind,title,text,
+            rec["start"],rec["end"],rec['name'],rec['trail'],rec['depth'])).lastrowid
         for alias in book_index.aliases(rec["name"]):
             db.execute("INSERT OR IGNORE INTO aliases VALUES(?,?)",(book_index.compact(alias),ref))
-        db.execute("INSERT INTO record_terms(id,heading,trail,body) VALUES(?,?,?,?)",
-            (ref," ".join(_terms(rec["name"]))," ".join(_terms(rec["trail"]))," ".join(_terms(text))))
-    if kind=="phb" and hashlib.sha256(path.read_bytes()).hexdigest()==book_index.PHB_EDITION:
+        db.execute("INSERT INTO record_terms(rowid,heading,trail,body) VALUES(?,?,?,?)",
+            (row," ".join(_terms(rec["name"]))," ".join(_terms(rec["trail"]))," ".join(_terms(text))))
+    if kind=="phb" and edition==book_index.PHB_EDITION:
         for n,(name,description) in book_index.FIGURES.items():
             ref=f"{kind}:i{n}"
             title=f"{LABELS[kind]} · PDF 第 {n} 页 · {name}（图示）"
-            db.execute("INSERT INTO records VALUES(?,?,?,?,?,?,?,?,?)",
-                       (ref,kind,title,description,n,n,name,"原页图示",10))
+            row = db.execute("INSERT INTO records VALUES(?,?,?,?,?,?,?,?,?)",
+                       (ref,kind,title,description,n,n,name,"原页图示",10)).lastrowid
             for alias in book_index.aliases(name):
                 db.execute("INSERT OR IGNORE INTO aliases VALUES(?,?)",(book_index.compact(alias),ref))
-            db.execute("INSERT INTO record_terms(id,heading,trail,body) VALUES(?,?,?,?)",
-                       (ref," ".join(_terms(name)),"图示"," ".join(_terms(description))))
+            db.execute("INSERT INTO record_terms(rowid,heading,trail,body) VALUES(?,?,?,?)",
+                       (row," ".join(_terms(name)),"图示"," ".join(_terms(description))))
+
+
+def _index_pdf(db, kind, path):
+    raw = _pdf_pages(path)
+    layouts = _pdf_pages(path,"-layout")
+    structure = book_index.pdf_structure(path)
+    edition = hashlib.sha256(path.read_bytes()).hexdigest() if kind=="phb" else ""
+    _index_paged_book(db, kind, raw, layouts, structure, edition)
+
+
+def _index_bundle(db, kind, path):
+    bundle = book_bundle.read(path)
+    _index_paged_book(db, kind, bundle["raw"], bundle["layouts"], bundle["structure"], bundle.get("edition", ""))
 
 
 def _heading(line):
@@ -429,6 +440,10 @@ def _files():
     result = {}
     for kind, pattern in PATTERNS.items():
         found = [Path(pattern)] if Path(pattern).is_absolute() else sorted(BOOKS.glob(pattern))
+        if not found and pattern.casefold().endswith(".pdf"):
+            bundle = book_bundle.find_bundle(BOOKS, kind)
+            if bundle:
+                found = [bundle]
         if len(found) != 1:
             raise FileNotFoundError(f"{BOOKS} 需要一份匹配 {pattern} 的资料，找到 {len(found)} 份。")
         result[kind] = found[0]
@@ -504,17 +519,19 @@ def prepare():
                     CREATE TABLE facts(key TEXT PRIMARY KEY, value TEXT);
                     CREATE TABLE passages(id TEXT UNIQUE,kind TEXT,title TEXT,text TEXT);
                     CREATE INDEX passages_kind ON passages(kind);
-                    CREATE VIRTUAL TABLE terms USING fts5(heading,body);
+                    CREATE VIRTUAL TABLE terms USING fts5(heading,body,content='');
                     CREATE TABLE pages(kind TEXT,number INTEGER,text TEXT,PRIMARY KEY(kind,number));
                     CREATE TABLE layouts(kind TEXT,number INTEGER,text TEXT,PRIMARY KEY(kind,number));
                     CREATE TABLE records(id TEXT PRIMARY KEY,kind TEXT,title TEXT,text TEXT,
                         start INTEGER,end INTEGER,name TEXT,trail TEXT,depth INTEGER);
                     CREATE TABLE aliases(alias TEXT,id TEXT,PRIMARY KEY(alias,id));
-                    CREATE VIRTUAL TABLE record_terms USING fts5(id UNINDEXED,heading,trail,body);
+                    CREATE VIRTUAL TABLE record_terms USING fts5(heading,trail,body,content='');
                     CREATE TABLE monsters(name TEXT PRIMARY KEY, data TEXT);
                 """)
                 for kind,path in files.items():
-                    if path.suffix.lower() == ".pdf":
+                    if book_bundle.is_bundle(path):
+                        _index_bundle(db,kind,path)
+                    elif path.suffix.lower() == ".pdf":
                         _index_pdf(db,kind,path)
                     else:
                         _index_md(db,kind,path)
@@ -908,8 +925,8 @@ def lookup(query,kinds=None,limit=4):
             for name,table_id in source_sections.TABLE_NAMES.items():
                 if table_id[:3] in pdf and name in norm and source_sections.matches_index_page(db,table_id):
                     rows.append((-10001 if name==norm else -200,table_id))
-            matches=db.execute(f"""SELECT r.id,r.name,r.trail,r.start,r.kind,r.text,bm25(record_terms,0,12,2,1) AS s
-                FROM record_terms JOIN records r ON r.id=record_terms.id
+            matches=db.execute(f"""SELECT r.id,r.name,r.trail,r.start,r.kind,r.text,bm25(record_terms,12,2,1) AS s
+                FROM record_terms JOIN records r ON r.rowid=record_terms.rowid
                 WHERE record_terms MATCH ? AND r.kind IN ({marks}) ORDER BY s LIMIT 80""",(expr,*pdf)).fetchall()
             exact=db.execute(f"""SELECT r.id,r.name,r.trail,r.start,r.kind,r.text,0 AS s FROM aliases a JOIN records r
                 ON r.id=a.id WHERE a.alias=? AND r.kind IN ({marks})""",(norm,*pdf)).fetchall()

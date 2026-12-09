@@ -76,9 +76,7 @@ for job,names in supplements.SUBCLASSES.items():
     level,prior=SUBCLASS.get(job,(3,""))
     SUBCLASS[job]=(level," ".join([*prior.split(),*names]))
 
-@lru_cache
-def tables():
-    book=next(ROOT.glob("*PHB*.pdf"))
+def _tables_from_pdf(book):
     exe=shutil.which("pdftotext") or "pdftotext"
     def extract(start,end,fmt):
         return subprocess.check_output([exe,"-q","-enc","UTF-8","-f",str(start),"-l",str(end),fmt,str(book),"-"],creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)).decode("utf8")
@@ -108,6 +106,19 @@ def tables():
         m=re.match(r"\s*([\u3400-\u9fff]+)\s+.*?\d+ [gsc]p\s+(\d+d\d+|1|—)\s*(钝击|穿刺|挥砍)?\s+(.+)$",line)
         if m: weapons[m[1]]={"dice":m[2],"type":m[3] or "","category":category,"traits":m[4]}
     spells={j:{SPELL_NAMES.get(s,s):n for s,n in pool.items()} for j,pool in spells.items()}
+    return spells,weapons
+
+
+@lru_cache
+def tables():
+    from books import book_bundle, library
+    book=library._files()["phb"]
+    if book_bundle.is_bundle(book):
+        data=book_bundle.read(book)
+        spells={j:{name:meta[0] for name,meta in pool.items()} for j,pool in data["spell_entries"].items()}
+        weapons={k:dict(v) for k,v in data["weapons"].items()}
+    else:
+        spells,weapons=_tables_from_pdf(book)
     if "奇械师" in CLASS:
         # Only expose spells whose original PHB spell entry is available locally.
         listed="""酸液飞溅 创造篝火 舞光术 火焰箭 神导术 光亮术 法师之手 修复术 传讯术 毒气喷涌 魔法伎俩 冷冻射线 提升抗性 电爪 维生术 荆棘之鞭

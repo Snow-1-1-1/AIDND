@@ -1,7 +1,0 @@
-{
-  "unique_tables": 165,
-  "exact_row_checks": 3351,
-  "ambiguous_tables": 49,
-  "ambiguous_queries_deferred": 316,
-  "percentile_zero_checked": 44
-}
