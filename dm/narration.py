@@ -62,28 +62,43 @@ def scene_paragraphs(scene):
     return paragraphs
 
 
-def align_witnesses(draft):
+def align_witnesses(draft, *, allow_fallback=False):
     """Recover a literal span, keeping factual words, names and negations intact."""
     scene=draft.get("observations")
     if not isinstance(scene,str) or not isinstance(draft.get("memories"),list):return
     def significant(char):
         return char not in "，。！？、；：‘’“’,.!?;:的了" and not char.isspace()
-    for row in draft["memories"]:
+    paragraphs=scene_paragraphs(scene)
+    for row in draft["memories"][:]:
         if not isinstance(row,dict) or row.get("audience")!="hero" or row.get("kind")=="secret":continue
         quote=row.get("witness")
+        if isinstance(quote,str) and re.fullmatch(r"P[1-9]\d?",quote):
+            idx=int(quote[1:])-1
+            if idx<len(paragraphs):
+                row["witness"]=paragraphs[idx].strip()
+                continue
         if not isinstance(quote,str) or quote in scene:continue
         needle="".join(c for c in quote if significant(c))
-        if len(needle)<4 or any(c.isdigit() for c in needle):continue
-        matches=[]
-        for paragraph in scene_paragraphs(scene):
-            indices=[i for i,c in enumerate(paragraph) if significant(c)]
-            normalized="".join(paragraph[i] for i in indices)
-            start=normalized.find(needle)
-            if start>=0:
-                if normalized.find(needle,start+1)>=0:break
-                matches.append(paragraph[indices[start]:indices[start+len(needle)-1]+1])
-        else:
-            if len(matches)==1:row["witness"]=matches[0]
+        if len(needle)>=4 and not any(c.isdigit() for c in needle):
+            matches=[]
+            for paragraph in paragraphs:
+                indices=[i for i,c in enumerate(paragraph) if significant(c)]
+                normalized="".join(paragraph[i] for i in indices)
+                start=normalized.find(needle)
+                if start>=0:
+                    if normalized.find(needle,start+1)>=0:break
+                    matches.append(paragraph[indices[start]:indices[start+len(needle)-1]+1])
+            else:
+                if len(matches)==1:
+                    row["witness"]=matches[0]
+                    continue
+        if allow_fallback and row.get("kind")!="clue":
+            # On final attempt, preserve a valid scene rather than crashing on paraphrased memory witness.
+            terms={needle[i:i+2] for i in range(max(0,len(needle)-1))}
+            scored=[(sum(1 for t in terms if t in p),p) for p in paragraphs if len(p.strip())>=4]
+            best=max(scored,key=lambda x:x[0],default=(0,""))
+            if best[0]>=2:row["witness"]=best[1].strip()
+            else:draft["memories"].remove(row)
 
 
 def clean_scene_labels(draft):
@@ -534,7 +549,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
     if secrets:
         request["可复用的伏笔"]={"已有秘密名称":secrets,"登记":"发现新迹象时，clue.anchor 逐字取对应秘密名称。尚不清楚关系的现场发现可以记为 event。"}
     request["资料摘录"]=[h for h in ctx["资料摘录"] if h["kind"]=="campaign" and h in lens["资料摘录"] or h["id"] in plan.get("citations",[])]
-    sheet_fields=("name","class","race","level","subclass","background","hp","max_hp","temp_hp","status","conditions","concentration","slots","slot_max","xp","roleplay","inspiration","hands","armor","shield")
+    sheet_fields=("name","class","race","level","subclass","background","hp","max_hp","temp_hp","status","conditions","concentration","slots","slot_max","xp","inventory","roleplay","inspiration","hands","armor","shield")
     def _narrator_card(c):
         row={f:c.get(f) for f in sheet_fields if c.get(f) not in (None,"",[]) or f in ("name","hp","max_hp","status")}
         active_fx=list(dict.fromkeys(e["name"] for e in c.get("effects",[]) if isinstance(e,dict) and e.get("name")))
@@ -655,7 +670,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             if anchored_time is not None:draft["minutes"]=anchored_time
             if minimum and isinstance(draft.get("minutes",0),(int,float)):draft["minutes"]=max(draft.get("minutes",0),minimum)
             clean_scene_labels(draft)
-            align_witnesses(draft)
+            align_witnesses(draft, allow_fallback=attempt==2)
             attach_clues(draft,ctx,allow_observation=attempt==2,settled_spell_die=bool(attempt and plan.get("settled_spell_die")),
                          settled_assistance=attempt==2 and any(row.get("assisted_by") and not row.get("hidden") for row in rolls))
             journey_miles=_validate_scene(draft,ctx,state)

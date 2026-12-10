@@ -224,6 +224,16 @@ class GeneralInteractionRecoveryTests(unittest.TestCase):
         self.assertEqual(card["temp_hp"], 5)
         self.assertEqual(card["concentration"], "护盾术")
         self.assertIn("法师护甲", card["active_effects"])
+        self.assertIn("inventory", card)
+
+        # Final-attempt paraphrased event witness recovers safely without crashing valid scenes
+        paraphrased = {
+            "observations": "你摘下车辕旁的水囊喝了两口，凉水滑过喉咙。\n\n帮工指了指前头石桥，说桥那头就是通往凡达林的林间路。",
+            "memories": [{"kind": "event", "audience": "hero", "topic": "打听石桥", "text": "帮工说石桥过去通向凡达林", "source": "现场", "witness": "帮工指出前头石桥通往凡达林的林路"}],
+        }
+        narration.align_witnesses(paraphrased, allow_fallback=True)
+        narration._validate_scene(paraphrased, {**ctx, "世界档案": [], "资料摘录": []}, state)
+        self.assertIn(paraphrased["memories"][0]["witness"], paraphrased["observations"])
 
         # Original improvised scene with zero secrets/campaign sources downgrades unanchored clue on final attempt
         draft = {
