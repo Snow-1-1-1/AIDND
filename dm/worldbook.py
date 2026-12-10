@@ -230,6 +230,18 @@ storyline={"route":"主线或支线","id":"真正据以推进的本轮campaign�
 from adventures.opening import opening_request
 
 
+def _prior_interest(ctx, name, aliases=()):
+    profiles = ctx.get("主线与人物", {}).get("相关人物档案", {})
+    if name in profiles:
+        return profiles[name].get("利害档案")
+    wanted = {name, *(a for a in (aliases or ()) if isinstance(a, str) and a)}
+    for canon, entry in profiles.items():
+        known = {canon, *(entry.get("别名") or ())}
+        if wanted & known:
+            return entry.get("利害档案")
+    return None
+
+
 def validate(draft,ctx,*,last_attempt=False):
     updates=draft.get("npc_updates",[])
     if not isinstance(updates,list) or len(updates)>18:
@@ -255,27 +267,37 @@ def validate(draft,ctx,*,last_attempt=False):
                 row["source"]="现场"
             else:
                 raise ValueError("人物来源须为现场或本轮资料id")
-        kept_updates.append(row)
         if event:=row.get("interest"):
-            if not isinstance(event,dict) or row["name"] in interests:raise ValueError("每人每轮只记录一次利害变化")
-            interests.add(row["name"])
-            prior=ctx.get("主线与人物",{}).get("相关人物档案",{}).get(row["name"],{}).get("利害档案")
-            profile=interest_step(prior,event)
-            if profile["阶段"]==2 and not (isinstance(profile.get("劝退原话"),str) and (profile["劝退原话"] in draft.get("observations","") or prior and prior.get("劝退原话")==profile["劝退原话"])):
-                raise ValueError("请在正文里给出实际劝退或限度，并在interest.warning摘录原话")
-            if event.get("underhanded"):
-                secrets=[m for m in draft.get("memories",[]) if m.get("kind")=="secret" and m.get("actor")==row["name"]]
-                if profile["阶段"]!=3 or profile["手段"]!="灰色" or not any(
-                        len(set(m.get("evidence",[])))>=2 and len({c.get("witness") for c in draft.get("memories",[])
-                        if c.get("kind")=="clue" and c.get("anchor")==m.get("topic") and c.get("witness")})>=2 for m in secrets):
-                    raise ValueError("盘外招需要已经劝退、作风相符，并登记秘密及两条可查的不同线索")
+            try:
+                if not isinstance(event,dict) or row["name"] in interests:raise ValueError("每人每轮只记录一次利害变化")
+                prior=_prior_interest(ctx,row["name"],row.get("aliases"))
+                profile=interest_step(prior,event)
+                if profile["阶段"]==2 and not (isinstance(profile.get("劝退原话"),str) and (profile["劝退原话"] in draft.get("observations","") or prior and prior.get("劝退原话")==profile["劝退原话"])):
+                    raise ValueError("请在正文里给出实际劝退或限度，并在interest.warning摘录原话")
+                if event.get("underhanded"):
+                    secrets=[m for m in draft.get("memories",[]) if m.get("kind")=="secret" and m.get("actor")==row["name"]]
+                    if profile["阶段"]!=3 or profile["手段"]!="灰色" or not any(
+                            len(set(m.get("evidence",[])))>=2 and len({c.get("witness") for c in draft.get("memories",[])
+                            if c.get("kind")=="clue" and c.get("anchor")==m.get("topic") and c.get("witness")})>=2 for m in secrets):
+                        raise ValueError("盘外招需要已经劝退、作风相符，并登记秘密及两条可查的不同线索")
+                interests.add(row["name"])
+            except ValueError:
+                if last_attempt:
+                    row.pop("interest",None)
+                else:
+                    raise
+        kept_updates.append(row)
     if last_attempt:
         draft["npc_updates"]=kept_updates
-    for name in ctx.get("本轮利益交锋对象",()):
-        if not any(r.get("interest") and (r["name"]==name or name in r.get("aliases",[])) for r in updates):
-            raise ValueError(f"请为本轮实质互动的{name}保存性格、底线、作风、态度及利害变化")
+    if not last_attempt:
+        for name in ctx.get("本轮利益交锋对象",()):
+            if not any(r.get("interest") and (r["name"]==name or name in r.get("aliases",[])) for r in kept_updates):
+                raise ValueError(f"请为本轮实质互动的{name}保存性格、底线、作风、态度及利害变化")
     story=draft.get("storyline") or {}
     if not isinstance(story,dict) or story.get("route","主线") not in ("主线","支线"):
+        if last_attempt:
+            draft["storyline"]={"route":ctx.get("主线与人物",{}).get("当前路线","主线")}
+            return
         raise ValueError("路线无效")
     anchor=story.get("id")
     if not anchor:return
@@ -295,6 +317,9 @@ def validate(draft,ctx,*,last_attempt=False):
     else:
         raise ValueError('本轮未查到该 campaign 资料，若主线锚点未切换至新章节请将 storyline.id 置为空串 ""，或仅填写本轮资料摘录中的 campaign id：'+("、".join(sorted(available)) or "无"))
     if not isinstance(story.get("cause"),str) or not story["cause"].strip():
+        if last_attempt:
+            story["id"]=""
+            return
         raise ValueError("主线变化须关联已发生的原因")
 
 

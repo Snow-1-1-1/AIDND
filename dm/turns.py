@@ -465,7 +465,7 @@ def _run(action_id, text):
                 continue
             if (not ck.get("wager") and check_request.intent(text)!="current" and not rules_downtime.research.undertaking(text) and world.get("epoch",0)==0 and worldbook.recalling_terms(text,world.get("story")) and not state.get("combat",{}).get("active") and not ck.get("missing")):
                 plan,new_state,outcomes,rolls={"ops":[],"recap":True,"guidance":"复述已经约定的事实，保留玩家决定是否动身、接取或交付的权利。"},state,[],[]
-            elif ck.get("mode")=="交谈" and not narration.mechanical_request(text) and not spell_case.requested_spell(ctx,state) and not state.get("combat",{}).get("active") and not ck.get("missing"):
+            elif ck.get("mode")=="交谈" and not narration.mechanical_request(text) and not narration.continuation_needs_plan(text,recent) and not spell_case.requested_spell(ctx,state) and not state.get("combat",{}).get("active") and not ck.get("missing"):
                 plan,new_state,outcomes,rolls={"ops":[],"guidance":"仅叙述对话或普通观察。若需要检定、支出或选择，停在其前。"},state,[],[]
             else:
                 plan, new_state, outcomes, rolls = action_plans.apply_plan(ctx,state,ck["sources"],world=world)

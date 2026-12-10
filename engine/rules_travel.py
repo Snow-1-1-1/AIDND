@@ -26,7 +26,7 @@ TERRAIN="dmg:r84-1596"
 TRACK="dmg:r179-1146"
 RANGER="phb:r91-344"
 OP="travel"
-SCHEMA="""travel 是战斗外的陆上徒步行程。pace=快速/正常/慢速，hours 或 minutes 或 days 或 miles 四选一，使用所选时间栏。mode 默认 walk，迷失后可用 recover 主动花时间寻路，track 独立处理判迹；丢失踪迹后的重新搜索传 mode:retrack。destination 可为空，也可只作目标，途中任何分岔、危险或决定处可结束本段。已知路程可传 route_miles、route_quote（已给出的模组或以往主持已说出口的原句，含起终点及里数），没有依据就保留目的地为未抵达，不能把玩家自称的距离当事实。新目的地或绕行时先阐明路线。party 默认结伴的在世队员。terrain 用书中地名，difficult:true 表示困难地形。野外适当时机传 navigate:角色位，沿明确道路/河流填 road:true，无需另派 navigate 或做野外导航检定；有太阳或星星可见传 sky_visible:true，准确区域地图需用 map_item 填真实持有的物品。超过每日8小时默认就地停步，只有玩家决定强行军才传 push_on:true。慢步且有遮蔽时可传 stealth:true。tracking={actor,surface:雪地/草地/石地等,days_old,clues,obvious,no_signs,indoors}；可随 travel 分工追踪，单独首次判迹无需虚增时间。二次寻迹在户外花一小时、室内十分钟。旅行自己计时，不用另外 advance；采集通过 forage 记录，装载和饮食通过 provisions 入账。"""
+SCHEMA="""travel 是战斗外的陆上徒步行程。pace=快速/正常/慢速，hours 或 minutes 或 days 或 miles 四选一，使用所选时间栏。mode 默认 walk，迷失后可用 recover 主动花时间寻路，track 独立处理判迹；丢失踪迹后的重新搜索传 mode:retrack。destination 可为空，也可只作目标，途中任何分岔、危险或决定处可结束本段。已知路程可传 route_miles、route_quote（已给出的模组或以往主持已说出口的原句，含起终点及里数），没有依据就保留目的地为未抵达，不能把玩家自称的距离当事实。新目的地或绕行时先阐明路线。party 默认结伴的在世队员。terrain 用书中地名，difficult:true 表示困难地形。沿明确道路/商道/大路/官道/河流，或沿角色此前刚走过并已熟知的原路/小径往返时，必须填 road:true 且无需另派 navigate 或做野外导航检定；仅在无路荒野或陌生密林越野穿行时才派 navigate:角色位；有太阳或星星可见传 sky_visible:true，准确区域地图需用 map_item 填真实持有的物品。超过每日8小时默认就地停步，只有玩家决定强行军才传 push_on:true。慢步且有遮蔽时可传 stealth:true。tracking={actor,surface:雪地/草地/石地等,days_old,clues,obvious,no_signs,indoors}；可随 travel 分工追踪，单独首次判迹无需虚增时间。二次寻迹在户外花一小时、室内十分钟。旅行自己计时，不用另外 advance；采集通过 forage 记录，装载和饮食通过 provisions 入账。"""
 ALIASES={"森林":"森林","丛林":"森林","林地":"森林","密林":"森林","雪原":"极地","沙漠":"荒漠","山脉":"山地","山峦":"山地","田野":"农场","草地":"草原"}
 PACE_ALIAS={"快":"快速","快步":"快速","普通":"正常","常速":"正常","慢":"慢速","缓慢":"慢速"}
 REQUEST=re.compile(r"(?:继续|接着)赶|驾车去|旅行|远行|行军|赶路|赶往|徒步|步调|启程|上路|沿路|沿途|前往|一路向|出发去|动身去|步行|野外导航|辨认方向|寻路|追踪|循迹|搜寻踪迹|(?:沿|顺着|跟着).{0,12}(?:脚印|血迹|踪迹|走|前进)|(?:继续|接着|往前)(?:走|赶路|前进)|(?:走|跋涉|穿行).{0,6}(?:里|英里|小时|分钟|半天|一天)")
@@ -189,6 +189,14 @@ def _format_road_location(origin, destination, miles, campaign_id="lost_mine"):
     return f"{toward} {miles_txt}里处"
 
 
+def _format_lost_location(origin, campaign_id="lost_mine"):
+    origin = _clean_road_origin(origin, campaign_id)
+    cleaned = _MILESTONE.sub("", origin).strip() or origin
+    parts = [p.strip() for p in cleaned.split(" · ") if p.strip()]
+    base = parts[0] if parts and not _MILESTONE_SEG.match(parts[0]) and parts[0] != "冒险启程前" else "荒野"
+    return f"{base}附近 · 偏离原路线"
+
+
 def _same_corridor(goal, prev_goal):
     if not goal or not prev_goal:
         return False
@@ -279,12 +287,29 @@ def track(state,op,party,terrain,out,route,retry=False,ctx=None):
     return success,species if known else ""
 
 
+_KNOWN_ROAD_REQ = re.compile(
+    r"沿(?:着)?(?:大路|大道|商道|南道|公路|主道|主路|官道|大公路|原路)"
+    r"|(?:顺着?|走|回|踏上)(?:原路|大路|大道|商道|南道|官道|主道)"
+    r"|原路(?:返回|折返|回|走)"
+    r"|走回(?:大路|大道|商道|南道|原路)"
+    r"|出镇(?:南|北|东|西)行"
+)
+_OFFROAD_REQ = re.compile(r"荒野|密林|越野|穿林|钻林|抄近道|偏离|摸进去|摸过去|林子里|树林里|山林里|小径外")
+
+
+def _on_known_road(op, ctx):
+    if op.get("road") is False or op.get("magical_disorientation") or op.get("map_item"):
+        return False
+    req = (ctx or {}).get("request", "")
+    return bool(req and _KNOWN_ROAD_REQ.search(req) and not _OFFROAD_REQ.search(req))
+
+
 def navigate(state,op,party,terrain,pace,rangers,out,route,ctx=None):
     key=op.get("navigate")
     if not key:return
     checks.require(key in party,"导航员须为同行者。")
-    if op.get("road") or rangers and not op.get("magical_disorientation"):
-        out.append("沿明确路线前进。" if op.get("road") else "自然探索者带队，在偏好地形中保持方向。")
+    if op.get("road") or _on_known_road(op,ctx) or rangers and not op.get("magical_disorientation"):
+        out.append("沿明确路线前进。" if (op.get("road") or _on_known_road(op,ctx)) else "自然探索者带队，在偏好地形中保持方向。")
         return
     dcs,_=physical_dcs(library._ready)
     checks.require(terrain in dcs,"请用野外导航表能确定的实际陆上地形。")
@@ -517,7 +542,7 @@ def apply(state,op,out,sources,ctx=None):
             stopped="抵达目的地"
         if moved:
             if route.get("arrived"):route["location"]=route["destination"]
-            elif route.get("lost"):route["location"]=f"{route['origin']}附近 · 偏离原路线"
+            elif route.get("lost"):route["location"]=_format_lost_location(route["origin"],state.get("campaign_id","lost_mine"))
             else:
                 route["location"]=_format_road_location(route["origin"],route["destination"],route["miles"],state.get("campaign_id","lost_mine"))
             for k,c in state["party"].items():
