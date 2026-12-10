@@ -257,7 +257,7 @@ def apply_plan(ctx, state, sources, *, world=None):
                 raise ValueError("玩家正在安排休整期深入调查。使用 downtime/research；确实没有可核实的渠道时先说明前提，不给出调查结论。")
             if stop:=check_request.validate_plan(ctx,state,plan):return stop,state,[],[]
             rules_contests.require_plan(request,plan.get("ops",[]),state)
-            rules_group_checks.require_plan(request,plan.get("ops",[]))
+            rules_group_checks.require_plan(request,plan.get("ops",[]),state)
             rules_help.require_plan(request,plan.get("ops",[]),in_combat=state["combat"].get("active"))
             from dm import scene_position
             if scene_position.route_study(request) and any(o.get("op") in {"move","travel"} for o in plan.get("ops",[])):

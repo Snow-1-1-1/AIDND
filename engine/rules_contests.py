@@ -100,6 +100,7 @@ def require_plan(text,ops,state=None):
                        for step in ops[index+1:]):
                 raise ValueError("擒抱对抗胜出后须实际施加状态。在 contest 后添加 ruling，kind:condition，name:擒抱，when:success，target 为对手，origin 为擒抱者，source 引用已读的擒抱条文。")
     if not requested(text):return
+    if state is not None and len(rules_effects.all_units(state))<2:return
     if any(o.get("op")=="check" for o in ops) and not any(o.get("op")=="contest" for o in ops):
         raise ValueError("双方对同一结果竞争时要用 contest 比较实际检定总值，不能给两人独立设置 DC。")
 
@@ -121,7 +122,9 @@ def apply(state,op,out,context):
     a,b=participants(state,op);checks.require(a!=b,"对抗需要两个不同的参与者。")
     checks.require(isinstance(a,str) and isinstance(b,str),"对抗双方须是已登记的角色。")
     place=state.get("scene_location","")
+    units=rules_effects.all_units(state)
     for key,side in ((a,op),(b,other)):
+        checks.require(key in units,"对抗（contest）需要双方均为已登记的队伍或在场机制单位；若对手是未登记的叙事NPC，敌对冲突请先 spawn 并 start_combat，日常较量请改用主角自身的普通属性检定（check）。")
         card=checks.actor(state,key)
         checks.require(party_witnesses.present(card,place) and (not card.get("location") or card["location"]==place),
                   "对抗双方须在场且能参与这项活动。")

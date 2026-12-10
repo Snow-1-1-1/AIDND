@@ -768,7 +768,7 @@ async function discardPending() {
     const snapshot = await request("/api/pending/" + encodeURIComponent(pending.id),{method:"DELETE"});
     outstanding = null; storageSet("pending",null);
     accept(snapshot?.messages ? snapshot : await request("/api/game"));
-    $("#input").value = pending.text; storageSet("draft",pending.text);
+    $("#input").value = pending.text; storageSet("draft",pending.text); $("#input").focus();
   } catch (err) { error = err.message; }
   finally { busy = false; controls(); if (game && activePanel !== "chat") renderSheet(); }
 }

@@ -1,4 +1,5 @@
 """Assemble planner contracts from character sheets, indexed sources and active mechanics."""
+import re
 from engine import rules_feat_support, rules_feats, rules_dragonborn, rules_gnomes
 from books import library
 from engine import rules_conditions
@@ -285,7 +286,11 @@ def assemble(state=None,world=None,sources=()):
     matches=[choice.get("match",{}) for choice in world.get("operation_choices",()) if isinstance(choice,dict)]
     hostile_cast |= any(rules_spells.hostile_cast(match)
                         for match in matches)
-    declared_attack=any(match.get("op")=="attack" for match in matches) or any(verb in question for verb in ("我攻击","发起攻击","再砍","突袭他们"))
+    declared_attack=any(match.get("op")=="attack" for match in matches) or (
+        not re.search(r"如果|假如|能否|能不能|可不可以|要不要|是否|怎么|规则|[？?]",question) and bool(re.search(
+            r"我攻击|发起攻击|主动攻击|再砍|开打|动手打|先下手|杀了他|杀了她|杀了它|突袭他们|"
+            r"(?:拔剑|拔刀|挥剑|举剑|举斧|搭箭|放箭|一剑|一刀|一斧|一箭|一拳|一棒).{0,6}(?:砍|劈|刺|捅|射|打|砸|揍|杀)|"
+            r"(?:砍|劈|刺|捅|揍|射杀|击杀|打晕|击晕|偷袭|突袭)(?:他|她|它|这|那)",question)))
     if hostile_cast or declared_attack or "combat" in intents or state.get("combat",{}).get("active") or any(x in relevant for x in ("先攻","突袭","开战")):
         parts.append(BATTLE)
         if state.get("combat",{}).get("active"):

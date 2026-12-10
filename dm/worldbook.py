@@ -241,7 +241,7 @@ def validate(draft,ctx,*,last_attempt=False):
             raise ValueError("人物变更缺少人物名、事实或原因")
         if row["field"] not in ("身份","性格","目标","所在","关系","知识","承诺","变化"):
             raise ValueError("人物变更类别无效")
-        if row.get("source") in ("当面交谈","现场对话","本次亲历","现场交谈","当面听闻"):
+        if row.get("source") in ("当面交谈","现场对话","本次亲历","现场交谈","当面听闻","本轮现场","亲历","现场见证","现场目击","亲眼所见","对话","交谈"):
             row["source"]="现场"
         if row.get("source","现场") not in ids|{"现场"}: raise ValueError("人物来源须为现场或本轮资料id")
         if event:=row.get("interest"):

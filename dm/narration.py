@@ -144,7 +144,7 @@ def attach_clues(draft,ctx,allow_observation=False,settled_spell_die=False,settl
             if m.get("audience")=="hero" and isinstance(quote,str) and len(quote.strip())>=4 and quote in scene:
                 m.clear();m.update(kind="event",topic="检定时的亲历",text=quote,witness=quote,source="现场",audience="hero")
             else:rows.remove(m)
-        elif allow_observation and (known or sources) and m.get("audience")=="hero":
+        elif allow_observation and m.get("audience")=="hero":
             # A witnessed event survives on its own merits. No hidden causal
             # link is recorded without an actual known anchor.
             m["kind"]="event"
@@ -534,9 +534,14 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
     if secrets:
         request["可复用的伏笔"]={"已有秘密名称":secrets,"登记":"发现新迹象时，clue.anchor 逐字取对应秘密名称。尚不清楚关系的现场发现可以记为 event。"}
     request["资料摘录"]=[h for h in ctx["资料摘录"] if h["kind"]=="campaign" and h in lens["资料摘录"] or h["id"] in plan.get("citations",[])]
-    sheet_fields=("name","class","race","level","subclass","background","hp","max_hp","status","roleplay","inspiration","hands","armor","shield")
+    sheet_fields=("name","class","race","level","subclass","background","hp","max_hp","temp_hp","status","conditions","concentration","slots","slot_max","xp","roleplay","inspiration","hands","armor","shield")
+    def _narrator_card(c):
+        row={f:c.get(f) for f in sheet_fields if c.get(f) not in (None,"",[]) or f in ("name","hp","max_hp","status")}
+        active_fx=list(dict.fromkeys(e["name"] for e in c.get("effects",[]) if isinstance(e,dict) and e.get("name")))
+        if active_fx:row["active_effects"]=active_fx
+        return row
     request.update(规则意图=plan,公开结果=public,本次全部骰子=rolls,
-                   结算后队伍={k:{f:c.get(f) for f in sheet_fields} for k,c in state["party"].items()},
+                   结算后队伍={k:_narrator_card(c) for k,c in state["party"].items()},
                    结算后战局=state.get("combat"),现场探索法术=rules_exploration_magic.context(state,ctx.get("当前地点",state.get("scene_location",""))))
     if ground:=retrieval.visible_ground(state,state.get("scene_location") or ctx.get("当前地点")):
         request["结算后现场地面物件"]=ground

@@ -151,6 +151,7 @@ def source_op(state,op):
 def _unit(state,key,place,active=True):
     from engine import witnesses as party_witnesses
     checks.require(isinstance(key,str),"每位参与者都须有真实角色编号。")
+    checks.require(key in rules_effects.all_units(state),"团体检定（group_check）仅适用于已登记的队伍或在场机制单位；未登记的叙事NPC不能列入 members，请改用主角自身的普通属性检定（check）或纯叙事处理。")
     card=checks.actor(state,key)
     checks.require(party_witnesses.present(card,place) and (not card.get("location") or card["location"]==place)
               and card.get("presence","present")=="present",card["name"]+"当前无法在此参加团体检定。")
@@ -291,9 +292,10 @@ def apply(state,op,out,context):
     return "pending"
 
 
-def require_plan(text,ops):
+def require_plan(text,ops,state=None):
     if _individual_only(text) and any(o.get("op") in {"group_check","group_join"} for o in ops):
         raise ValueError("玩家选择各自行动或暂缓团体检定。分别处理当前任务与各自结果。")
+    if state is not None and len(rules_effects.all_units(state))<2:return
     if requested(text) and any(o.get("op") in {"check","contest"} for o in ops) and not any(o.get("op") in {"group_check","group_join"} for o in ops):
         raise ValueError("玩家描述全队面对同一结果。请用 group_check 为每位实际参与者检定，并按至少半数成功结算。")
 
