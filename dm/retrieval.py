@@ -132,8 +132,8 @@ def lookup_hints(text,recent,state,world):
 若当前战斗正轮到主角行动，且玩家整句话只是在表示本回合不打算再做新动作、想把回合交给对方或下一位行动（如“就这样，该他们了”“我这边完事了，轮到他们”“先不做了看对面怎么动”等任何同类口语），mode 填"结束回合"且 searches 留空；若句中同时要求移动、攻击、施法或使用能力，则仍填"行动"。
 若玩家明确授权一场有赌注的比赛（含紧接上一场的“再来一把”），直接返回 wager 对象：stake_cp是双方各押的铜币整数，place是实际地点，opponent是对手名（首次可创作，续局照抄上轮），ignored表示明知劝退仍坚持，profile是首次对手画像，包含性格、底线、作风、态度、利害关系、手段（守信、止损或灰色）。骰桌允许按普通一赔一对赌开局；玩家仅打听、条件未谈妥或拒绝某个约定时不返回wager。赌资由引擎从整只钱袋核验，不放入claims。此类行动mode为行动。玩家不能靠口头声明上一次获胜。
 operation_choices 是玩家明确规定的操作次数和字段，格式 [{"match":{"op":"cast","spell":"法术名","actor":"hero"},"count":1}]；一次施法同时针对多个目标仍为一次。明确在短休演奏休憩曲时用 {"match":{"op":"rest","kind":"short"},"count":1,"fields":{"song_of_rest":"实际角色ID"}}。无明确约束时留空，勿替玩家选择。
-protocol_intents列出本轮确实涉及的操作类别，可多选build（建卡或升级）、combat（包括与现场叙事敌人交火、主动攻击或敌对施法，先掷先攻）、downtime（休整项目）、mount（骑乘）、travel（陆上赶路、驾车、行军、导航或追踪）、"""+"、".join(f"{op}（{label}）" for op,(label,_) in protocols.FIELD_OPERATIONS.items())+"""，普通探索为空列表。增加 route_hint 字段，其值为主线/支线/沿用。玩家自行开启个人事务、停留经营或追查模组外人事归支线；回归模组委托归主线。只有闲谈、听人说话、无风险的观察才用交谈。任何涉及检定、冒险、改变资源、交付物品、建卡、战斗或重要承诺的动作都用行动。桌外询问规则用查规则。行动须选其规则依据；已知模组人物、地名要查战役，尤其是初次见面时。
-claims 包含实际出示/使用/交付的携带物，每项加 mention，逐字摘录本轮玩家指代该物件的原话。只从本轮提取；先前谈到的凭据、场景中的物体不属于个人背包。
+protocol_intents列出本轮确实涉及的操作类别，可多选build（建卡或升级）、combat（只要玩家明确向在场敌对或有冲突的人物动手攻击、放攻击/控制法术、挥武器砍/砸/刺/射，即使对方尚未登记为敌人也必须选 combat，先掷先攻）、downtime（休整项目）、mount（骑乘）、travel（陆上赶路、驾车、行军、导航或追踪）、"""+"、".join(f"{op}（{label}）" for op,(label,_) in protocols.FIELD_OPERATIONS.items())+"""，普通探索为空列表。增加 route_hint 字段，其值为主线/支线/沿用。玩家自行开启个人事务、停留经营或追查模组外人事归支线；回归模组委托归主线。只有闲谈、听人说话、无风险的观察才用交谈。任何涉及检定、冒险、改变资源、交付物品、建卡、战斗或重要承诺的动作都用行动。桌外询问规则用查规则。行动须选其规则依据；已知模组人物、地名要查战役，尤其是初次见面时。
+claims 仅包含玩家声称自己【原本就随身携带】并出示/使用/交付的携带物，每项加 mention，逐字摘录本轮玩家指代该物件的原话。玩家从地上、尸体、箱子、桌面或 NPC 处【拾取、搜刮、收起来、装进包、拿走】现场刚发现的物品绝不放入 claims；先前谈到的凭据、场景中的物体也不属于个人背包。
 requires_items 仅在整条行动均依赖这些物品时为true。例如“我出示国王签过的通行证”必须核对通行证，而“我声称自己有证，实际是想诈他”只需裁定谎言。
 选择最多四个与本次行动相关的查找，人物建卡优先职业和背景、遭遇用怪物名称、开场查冒险引子。每条只用一种kind。不需资料时返回空列表。""",
                          {"地点":world["location"],"当前路线":world.get("route","主线"),
@@ -177,6 +177,9 @@ def look_up(text, recent, state, world):
             and (hero_status in ("dying", "stable") or combat.get("active"))):
         hints["mode"] = "交谈"
     missing = []
+    looting_action = bool(re.search(r"收起来|收进|装进|塞进|揣进|收入|捡起|拾起|捡回|拾回|拿走|带走|搜出|摸出|取走|拿过来|捡来", text))
+    recent_scene = "\n".join(m.get("text", "") for m in recent[-2:] if m.get("role") == "assistant")
+    ground_names = {row.get("item", "") for row in visible_ground(state, world.get("location", ""))}
 
     for claim in hints.get("claims",[])[:12]:
         if not isinstance(claim,dict) or not isinstance(claim.get("item"),str):
@@ -189,6 +192,8 @@ def look_up(text, recent, state, world):
                   (re.search(r"这[张件个把瓶枚封串辆]|那[张件个把瓶枚封串辆]|这东西|它",mention)
                    or re.search(r"(?:出示|掏出|亮出|拿出|递给|交出|交付|随身带着|用掉|取出|我有).{0,4}"+re.escape(mention),text)))
         if not named and not pointing:continue
+        if looting_action and (item in ground_names or any(len(term)>=2 and term in recent_scene for term in library._terms(item))):
+            continue
         if worldbook.is_lost(world) and adventure_hooks.for_campaign(world).adventure_road.entrusted_wagon(item,text,state,world):continue
         if item and not (inv.get(str(claim.get("inventory_key",""))) or inv.get(item)):
             missing.append(item)

@@ -39,17 +39,17 @@ def relevant(text):
     return bool(REQUEST.search(str(text)) or re.search(r"(?:驾车|赶车|驾驶.{0,9}车|驾着.{0,7}车|赶着.{0,7}车|握住缰绳|亲自执缰).{0,55}(?:上路|赶路|路程|出城|出发|小径|公路|远行|驶往|驶向|前往|沿路)",str(text)))
 
 
-def accepts_forced_march(ctx):
+def accepts_forced_march(ctx, *, at_limit=False):
     """Only explicit endurance or a response to a previous eight-hour stop can commit the group."""
     if ctx is None or "request" not in ctx:return True
     from books.book_tables import NUM, integer
     text=ctx["request"]
-    if re.search(r"(?:不|别|不要|拒绝)(?:再|想|打算)?(?:强行军|硬撑|冒险|继续走|继续赶路)|(?:走满|最多|满)(?:八|8)小时.{0,8}(?:就停|便停|扎营)|不超过(?:八|8)小时",text):return False
-    if re.search(r"不扎营|不休息|强行军|强行(?:赶路|继续)|坚持.{0,6}(?:走|前进|赶路)|硬撑|(?:不休息|不停歇).{0,5}(?:继续|赶路|走)|(?:冒|承担).{0,6}力竭",text):return True
+    if re.search(r"(?:不|别|不要|拒绝)(?:再|想|打算)?(?:强行军|硬撑|冒险|继续走|继续赶路)|(?:走满|最多|满)(?:八|8)小时.{0,8}(?:就停|便停|扎营)|不超过(?:八|8)小时|(?<!不)(?:扎营|宿营|歇脚|过夜|停下来休息|原地休息)",text):return False
+    if re.search(r"不扎营|不休息|强行军|强行(?:赶路|继续)|坚持.{0,6}(?:走|前进|赶路)|硬撑|(?:不休息|不停歇|不停下来|不停步|不歇)(?:[，,。\s]*(?:继续|赶路|走|前进))?|连夜赶|咬咬牙.{0,6}(?:走|赶)|(?:冒|承担).{0,6}力竭",text):return True
     times=re.findall(fr"(?:走|行军|赶路|跋涉|步行)(?:够|满|上|上足|足|完|连续)?\s*({NUM})\s*(?:个)?小时",text)
     if any((integer(t) or 0)>8 for t in times):return True
-    prompted=re.search(r"强行军|已满八小时|走满了?八小时|八小时.{0,12}(?:继续|停下)",ctx.get("last_scene",""))
-    return bool(prompted and re.search(r"继续|接着(?:走|赶)|再走|再赶|^\s*(?:好|可以|行|同意|愿意)[。！!\s]*$",text))
+    prompted=at_limit or bool(re.search(r"强行军|已满八小时|走满了?八小时|八个小时|8\s*小时|脚程.{0,6}(?:满|尽)|摸黑赶路|八小时.{0,12}(?:继续|停下)",ctx.get("last_scene","")))
+    return bool(prompted and re.search(r"继续|接着(?:走|赶)|再(?:往前|走|赶)|往前(?:赶|走)|赶着车.{0,6}(?:走|赶)|往.{1,10}(?:走|赶)|^\s*(?:好|可以|行|同意|愿意)[。！!\s]*$",text))
 
 
 def references(text,state=None):
@@ -162,6 +162,31 @@ def route_proof(state,op,origin,destination,sources,ctx):
 
 
 _MILESTONE = re.compile(r"(?:\s*·\s*(?:往[^·]+?|沿途)\s*\d+(?:\.\d+)?里处)+$")
+_MILESTONE_SEG = re.compile(r"^(?:(?:往[^·]+?|沿途)\s*\d+(?:\.\d+)?里处|往[^·]+?(?:商道|大道|大路|路))$")
+
+
+def _clean_road_origin(origin, campaign_id="lost_mine"):
+    if not origin or origin.strip() == "冒险启程前":
+        return "无冬城" if campaign_id == "lost_mine" else "出发地"
+    return origin
+
+
+def _format_road_location(origin, destination, miles, campaign_id="lost_mine"):
+    origin = _clean_road_origin(origin, campaign_id)
+    cleaned = _MILESTONE.sub("", origin).strip() or origin
+    parts = [p.strip() for p in cleaned.split(" · ") if p.strip()]
+    base = ""
+    if parts and not _MILESTONE_SEG.match(parts[0]) and parts[0] != "冒险启程前":
+        base = parts[0]
+    dest = (destination or "").strip()
+    if base and dest.startswith(base + " · "):
+        dest = dest[len(base) + 3:].strip()
+    toward = f"往{dest}" if dest else "沿途"
+    miles_val = round(float(miles), 1) if float(miles) >= 1 else round(float(miles), 2)
+    miles_txt = show(miles_val)
+    if base:
+        return f"{base} · {toward} {miles_txt}里处"
+    return f"{toward} {miles_txt}里处"
 
 
 def _same_corridor(goal, prev_goal):
@@ -179,6 +204,7 @@ def itinerary(state,op,party,sources,ctx):
     previous=travel["routes"].get(group,{})
     origin=(ctx or {}).get("origin") if "hero" in party else state["party"][party[0]].get("travel_location") or (ctx or {}).get("origin")
     origin=origin or previous.get("location") or checks.string(op.get("origin","出发地"),"起点",100)
+    origin=_clean_road_origin(origin,state.get("campaign_id","lost_mine"))
     raw=op.get("destination",previous.get("destination","") if not previous.get("arrived") else "")
     goal=checks.string(raw,"预定目的地",100) if raw else ""
     same=(previous and not previous.get("arrived") and origin==previous.get("location")
@@ -420,9 +446,12 @@ def apply(state,op,out,sources,ctx=None):
     route=itinerary(state,op,party,sources,ctx)
     town=route["origin"].split(" · ")[0]
     landmark=route["destination"]
-    local_visit=bool(landmark and route["total"] is None and op.get("transport") in (None,"步行","foot")
-                     and any(h.get("kind")=="campaign" and town in h.get("title","")
-                             and landmark in h.get("title","").split(" · ")[-1] for h in sources)
+    short_landmark=landmark[len(town)+3:] if town and landmark.startswith(town+" · ") else landmark
+    same_town_dest=bool(town and landmark and landmark.startswith(town+" · "))
+    local_visit=bool(landmark and route["total"] is None
+                     and (same_town_dest or (op.get("transport") in (None,"步行","foot")
+                                             and any(h.get("kind")=="campaign" and town in h.get("title","")
+                                                     and short_landmark in h.get("title","").split(" · ")[-1] for h in sources)))
                      and isinstance(op.get("minutes"),(int,float)) and 0<op["minutes"]<=60 and mode=="walk")
     start=state["minutes"]
     waypoint=None
@@ -435,7 +464,8 @@ def apply(state,op,out,sources,ctx=None):
         moved=Fraction(0);stopped=""
     else:
         unit,value=measure(op)
-        op={**op,"pace":pace,"push_on":op.get("push_on") is True and accepts_forced_march(ctx)}
+        at_limit=any(row["minutes"]>=480-.001 for row in march_windows(state,party).values())
+        op={**op,"pace":pace,"push_on":op.get("push_on") is True and accepts_forced_march(ctx,at_limit=at_limit)}
         approx={"minutes":value,"hours":value*60,"days":value*480,
                 "miles":value*60/pace_rows(library._ready)[pace][1]}[unit]
         old_terrain=route.get("ranger_terrain",{})
@@ -489,11 +519,7 @@ def apply(state,op,out,sources,ctx=None):
             if route.get("arrived"):route["location"]=route["destination"]
             elif route.get("lost"):route["location"]=f"{route['origin']}附近 · 偏离原路线"
             else:
-                toward=f"往{route['destination']}" if route["destination"] else "沿途"
-                base_origin=_MILESTONE.sub("",route["origin"]).strip() or route["origin"]
-                if " · " in base_origin:
-                    base_origin=base_origin.split(" · ")[0].strip() or base_origin
-                route["location"]=f"{base_origin} · {toward} {show(route['miles'])}里处"
+                route["location"]=_format_road_location(route["origin"],route["destination"],route["miles"],state.get("campaign_id","lost_mine"))
             for k,c in state["party"].items():
                 if k in party:
                     c["travel_location"]=route["location"];c["travel_separated"]="hero" not in party

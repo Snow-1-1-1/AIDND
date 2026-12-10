@@ -174,12 +174,19 @@ def start(action_id, text):
         db.execute("INSERT INTO turns(id,input,stage,started_ms) VALUES(?,?,'new',?)",(action_id,text,time.time_ns()//1_000_000))
 
 
-def cancel(action_id):
+def cancel(action_id, *, force=False):
     with connection() as db:
         db.execute("BEGIN IMMEDIATE")
         row=db.execute("SELECT * FROM turns WHERE id=?",(action_id,)).fetchone()
-        if row is None or not can_discard(row,*game(db)):
-            raise Conflict("行动已开始结算，请继续该回合。")
+        if row is None or row["stage"]=="done":
+            raise Conflict("待完成的行动不存在或已结束。")
+        if not force and not can_discard(row,*game(db)):
+            age_ms=(time.time_ns()//1_000_000)-(row["started_ms"] or 0)
+            failed=db.execute("SELECT count(*) FROM api_calls WHERE turn_id=? AND ok=0",(action_id,)).fetchone()[0]
+            ck=json.loads(row["checkpoint"]) if row["checkpoint"] else {}
+            only_hidden=all(isinstance(r,dict) and r.get("hidden") for r in ck.get("rolls",[]))
+            if not (failed>=2 and (only_hidden or age_ms>=60_000)):
+                raise Conflict("行动已开始结算，请继续该回合（若已超时卡死可强制放弃）。")
         db.execute("DELETE FROM turns WHERE id=?",(action_id,))
 
 

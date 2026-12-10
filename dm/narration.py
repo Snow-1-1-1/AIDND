@@ -92,13 +92,18 @@ def align_witnesses(draft, *, allow_fallback=False):
                 if len(matches)==1:
                     row["witness"]=matches[0]
                     continue
-        if allow_fallback and row.get("kind")!="clue":
+        if allow_fallback:
             # On final attempt, preserve a valid scene rather than crashing on paraphrased memory witness.
             terms={needle[i:i+2] for i in range(max(0,len(needle)-1))}
             scored=[(sum(1 for t in terms if t in p),p) for p in paragraphs if len(p.strip())>=4]
             best=max(scored,key=lambda x:x[0],default=(0,""))
-            if best[0]>=2:row["witness"]=best[1].strip()
-            else:draft["memories"].remove(row)
+            if best[0]>=2:
+                row["witness"]=best[1].strip()
+                if row.get("kind")=="clue":
+                    row["kind"]="event"
+                    row.pop("anchor",None)
+            else:
+                draft["memories"].remove(row)
 
 
 def clean_scene_labels(draft):
@@ -166,7 +171,7 @@ def attach_clues(draft,ctx,allow_observation=False,settled_spell_die=False,settl
             m.pop("anchor",None)
 
 
-def _validate_scene(draft, ctx, state=None):
+def _validate_scene(draft, ctx, state=None, *, last_attempt=False):
     scene = draft.get("observations")
     if not isinstance(scene,str) or not scene.strip():
         raise ValueError("请写出最终可见的完整场景")
@@ -188,22 +193,30 @@ def _validate_scene(draft, ctx, state=None):
     scene_position.validate(draft,ctx,state)
     rows = draft.get("memories",[])
     if not isinstance(rows,list) or len(rows)>24:
-        raise ValueError("每轮须提供最多24条新增记录")
+        if last_attempt:
+            rows = draft["memories"] = rows[:24] if isinstance(rows,list) else []
+        else:
+            raise ValueError("每轮须提供最多24条新增记录")
     anchors = {m["topic"] for m in ctx["世界档案"] if m["kind"]=="secret"}
     established={m["topic"]:m for m in ctx["世界档案"] if m["kind"]=="secret"}
     established.update(ctx.get("_prior_secrets",{}))
     anchors.update(m["id"] for m in ctx["资料摘录"] if m["kind"]=="campaign")
-    for m in rows:
+    kept=[]
+    for m in list(rows):
         if not isinstance(m,dict) or not all(isinstance(m.get(k),str) and m[k].strip() for k in ("kind","topic","text","source")):
+            if last_attempt:continue
             raise ValueError("每条记录都需要类别、主题、事实和来源")
         if m["kind"]=="secret":
             previous=established.get(m["topic"])
             if previous and any(previous.get(k) is not None and previous[k]!=m.get(k) for k in ("text","actor","motive","evidence")):
+                if last_attempt:continue
                 raise ValueError(f"已有伏笔「{m['topic']}」的幕后事实已经发生，请沿用其原始行动者和原因；本次新线索引用原主题即可。已登记事实："+str(previous.get("text",""))[:290])
             if not all(isinstance(m.get(k),str) and m[k].strip() for k in ("actor","motive")):
+                if last_attempt:continue
                 raise ValueError("原创秘密缺少幕后行动者或动机")
             paths = m.get("evidence")
             if not isinstance(paths,list) or len(paths)<2 or not all(isinstance(s,str) and s.strip() for s in paths) or len(set(paths))<2:
+                if last_attempt:continue
                 raise ValueError("秘密须给出两个具体可调查的独立证据")
             anchors.add(m["topic"])
             established[m["topic"]]=m
@@ -215,10 +228,22 @@ def _validate_scene(draft, ctx, state=None):
                 if idx<len(paragraphs):
                     quote=m["witness"]=paragraphs[idx].strip()
             if not isinstance(quote,str) or len(quote.strip())<4 or quote.strip() not in scene:
+                if last_attempt:continue
                 raise ValueError("公开记录的witness须从最终场景逐字引用，请核对或删除未发生的记录")
-    for m in rows:
+        kept.append(m)
+    final_rows=[]
+    for m in kept:
         if m["kind"]=="clue" and m.get("anchor") not in anchors and m.get("anchor") not in established:
+            if last_attempt:
+                if m.get("audience")=="hero" and isinstance(m.get("witness"),str) and m["witness"].strip() in scene:
+                    m["kind"]="event"
+                    m.pop("anchor",None)
+                    final_rows.append(m)
+                continue
             raise ValueError("线索必须指向已有秘密、新建的完整秘密或本轮实际查到的模组资料id。请在 anchor 逐字使用对应主题或资料id。现有："+"、".join(sorted(anchors)[:32]))
+        final_rows.append(m)
+    if last_attempt:
+        draft["memories"]=final_rows
     duration = draft.get("minutes",0)
     if not isinstance(duration,(float,int)) or not 0<=duration<=525600:
         raise ValueError("请按实际经过填写非负分钟数")
@@ -255,7 +280,9 @@ def mechanical_request(text):
     if rules_travel.relevant(text) or rules_supplies.REQUEST.search(text):return True
     from engine import oath_atonement
     if oath_atonement.action_request(text):return True
-    return bool(re.search(r"买|卖|购|收购|付款|交钱|成交|交易|金币|施放|施展|施法|释放|攻击|射击|掷骰|休息|长休|短休|升级|装备|建卡|创建|治疗|领取|捡|拾|接过|收下|拿起|装进背包|放进背包|消耗|售出",text))
+    from engine import protocols
+    if protocols.is_hostile_declaration(text):return True
+    return bool(re.search(r"买|卖|购|收购|付款|交钱|成交|交易|金币|施放|施展|施法|释放|攻击|射击|掷骰|休息|长休|短休|升级|装备|建卡|创建|治疗|领取|捡|拾|接过|收下|收起来|拿起|装进包|装进背包|放进背包|消耗|售出",text))
 
 
 def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=None, hearing=None, journey_miles=None):
@@ -686,7 +713,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             align_witnesses(draft, allow_fallback=attempt==2)
             attach_clues(draft,ctx,allow_observation=attempt==2,settled_spell_die=bool(attempt and plan.get("settled_spell_die")),
                          settled_assistance=attempt==2 and any(row.get("assisted_by") and not row.get("hidden") for row in rolls))
-            journey_miles=_validate_scene(draft,ctx,state)
+            journey_miles=_validate_scene(draft,ctx,state,last_attempt=attempt==2)
             spell_material_story.validate(draft,material_uses)
             rules_mobility.verify_scene(draft,state,ops)
             rules_stabilizing.verify_scene(draft,state,ops)
@@ -776,11 +803,12 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         summary=_plain_prose_fallback(lines,state,ctx["当前地点"])
         return {"observations":summary,"minutes":0,
                 "location":ctx["当前地点"],"memories":[],"canonical_scene":True}
-    raise InvalidScene("场景与记录未能对齐，可重试本轮。"+request.get("修正要求",""))
+    raise InvalidScene("场景与记录未能对齐，请重试本回合或换种说法。")
 
 
 def _plain_prose_fallback(lines, state, location):
     """Turn raw engine receipts into readable Chinese prose if all narration retries fail."""
+    from view import plain_receipts
     clean=[]
     combat_opened=any("加入场景" in s or "先攻：" in s for s in lines)
     joined_names=[]
@@ -791,13 +819,20 @@ def _plain_prose_fallback(lines, state, location):
         if "先攻：" in line or line.startswith(("轮到","第 ")) and line.endswith("。"):
             continue
         if re.search(r"移动[\d.]+尺",line):
-            who=re.sub(r"移动.*$","",line).strip()
-            if who:clean.append(f"{who}抢先挪动位置，逼近到交手范围。")
+            who=re.sub(r"被?移动.*$","",line).strip()
+            if who==hero_name:
+                clean.append("你迈步拉近距离，逼近到交手范围。")
+            elif who:
+                clean.append(f"{who}挪动位置，逼近到交手范围。")
             continue
         if m:=re.match(r"^(.+?)以(.+?)攻击(.+?)：.+?(成功|失败|命中目标|未命中目标)$",line):
             atk,weapon,tgt,res=m.groups()
+            hit=res in ("成功","命中目标")
             tgt_label="你" if tgt==hero_name else tgt
-            clean.append(f"{atk}抢先用{weapon}朝{tgt_label}发动袭击，{'正中目标' if res in ('成功','命中目标') else '擦身落空'}。")
+            if atk==hero_name:
+                clean.append(f"你挥起{weapon}朝{tgt_label}攻去，{'正中目标' if hit else '未能命中'}。")
+            else:
+                clean.append(f"{atk}用{weapon}朝{tgt_label}发动袭击，{'正中目标' if hit else '擦身落空'}。")
             continue
         if re.match(r"^.+?：\d+d\d+",line):
             continue
@@ -806,7 +841,7 @@ def _plain_prose_fallback(lines, state, location):
             tgt_label="你" if tgt==hero_name else tgt
             clean.append(f"{tgt_label}硬吃下这一下（受创 {dmg} 点，眼下还剩 {rem} 点生命）。")
             continue
-        clean.append(line)
+        clean.append(plain_receipts.format_line(line))
     parts=[]
     if combat_opened:
         foes="、".join(dict.fromkeys(joined_names))

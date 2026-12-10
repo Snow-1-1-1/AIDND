@@ -233,17 +233,29 @@ from adventures.opening import opening_request
 def validate(draft,ctx,*,last_attempt=False):
     updates=draft.get("npc_updates",[])
     if not isinstance(updates,list) or len(updates)>18:
-        raise ValueError("人物变更须少于19项")
+        if last_attempt:
+            updates=draft["npc_updates"]=updates[:18] if isinstance(updates,list) else []
+        else:
+            raise ValueError("人物变更须少于19项")
     ids={h["id"] for h in ctx["资料摘录"]}
     interests=set()
-    for row in updates:
+    kept_updates=[]
+    for row in list(updates):
         if not isinstance(row,dict) or any(not isinstance(row.get(k),str) or not row[k].strip() for k in ("name","field","fact","cause")):
+            if last_attempt:continue
             raise ValueError("人物变更缺少人物名、事实或原因")
         if row["field"] not in ("身份","性格","目标","所在","关系","知识","承诺","变化"):
+            if last_attempt:continue
             raise ValueError("人物变更类别无效")
-        if row.get("source") in ("当面交谈","现场对话","本次亲历","现场交谈","当面听闻","本轮现场","亲历","现场见证","现场目击","亲眼所见","对话","交谈"):
+        src=row.get("source","现场")
+        if src in ("当面交谈","现场对话","本次亲历","现场交谈","当面听闻","本轮现场","亲历","现场见证","现场目击","亲眼所见","对话","交谈","传闻","打听","镇民传闻","酒馆传闻","NPC陈述"):
             row["source"]="现场"
-        if row.get("source","现场") not in ids|{"现场"}: raise ValueError("人物来源须为现场或本轮资料id")
+        elif src not in ids|{"现场"}:
+            if last_attempt or (isinstance(src,str) and not re.match(r"^(?:phb|dmg|campaign|monster|xge|tce|ftd|bgg|mpmm|scag|sac):",src)):
+                row["source"]="现场"
+            else:
+                raise ValueError("人物来源须为现场或本轮资料id")
+        kept_updates.append(row)
         if event:=row.get("interest"):
             if not isinstance(event,dict) or row["name"] in interests:raise ValueError("每人每轮只记录一次利害变化")
             interests.add(row["name"])
@@ -257,6 +269,8 @@ def validate(draft,ctx,*,last_attempt=False):
                         len(set(m.get("evidence",[])))>=2 and len({c.get("witness") for c in draft.get("memories",[])
                         if c.get("kind")=="clue" and c.get("anchor")==m.get("topic") and c.get("witness")})>=2 for m in secrets):
                     raise ValueError("盘外招需要已经劝退、作风相符，并登记秘密及两条可查的不同线索")
+    if last_attempt:
+        draft["npc_updates"]=kept_updates
     for name in ctx.get("本轮利益交锋对象",()):
         if not any(r.get("interest") and (r["name"]==name or name in r.get("aliases",[])) for r in updates):
             raise ValueError(f"请为本轮实质互动的{name}保存性格、底线、作风、态度及利害变化")

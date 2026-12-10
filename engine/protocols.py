@@ -181,6 +181,27 @@ def field_contracts(state, ctx):
 
 
 
+def is_hostile_declaration(question, operation_choices=()):
+    """Detect explicit hostile spellcasting or physical attacks in natural Chinese."""
+    from engine import rules_spells
+    matches=[choice.get("match",{}) for choice in (operation_choices or ()) if isinstance(choice,dict)]
+    if any(match.get("op")=="attack" or rules_spells.hostile_cast(match) for match in matches):
+        return True
+    if not isinstance(question,str) or not question.strip():
+        return False
+    if re.search(r"如果|假如|能否|能不能|可不可以|要不要|是否|怎么|规则|[？?]",question):
+        return False
+    cleaned=re.sub(r"打听|打招呼|打开|打算|打量|打扫|打水|打赌|打猎|打趣|打岔|打断|放下|放好|放进|放回|放在","",question)
+    hostile_cast=any(name in cleaned for name in rules_spells.HOSTILE_SPELLS) and bool(re.search(r"释放|施展|施放|使用|放|打|射|轰",cleaned))
+    if hostile_cast:
+        return True
+    return bool(re.search(
+        r"我攻击|发起攻击|主动攻击|再砍|开打|动手打|先下手|杀了他|杀了她|杀了它|突袭他们|"
+        r"(?:拔剑|拔刀|挥剑|举剑|举斧|抡起|挥起|挥动|举起|端起|搭箭|放箭|抬手|一剑|一刀|一斧|一棍|一枪|一箭|一拳|一脚|一棒).{0,10}(?:砍|劈|刺|捅|射|打|砸|揍|敲|拍|抡|轰|杀|撞|放)|"
+        r"(?:再朝|朝).{0,8}(?:放一发|打一发|射一发|轰一发|开一箭|来一发)|"
+        r"(?:砍|劈|刺|捅|砸|敲|揍|轰|射杀|击杀|打晕|击晕|偷袭|突袭|撞向|扑向|冲上去打)(?:他|她|它|这|那|对方|他们|它们)",cleaned))
+
+
 def assemble(state=None,world=None,sources=()):
     state=state or {}
     world=world or {}
@@ -281,17 +302,8 @@ def assemble(state=None,world=None,sources=()):
     if "downtime" in intents:parts.append(rules_downtime.SCHEMA)
     if any(light.get("name")==exploration_magic.dancing.NAME for light in state.get("light_sources",[])):
         parts.append(exploration_magic.dancing.SCHEMA)
-    from engine import rules_spells
-    hostile_cast=any(name in question for name in rules_spells.HOSTILE_SPELLS) and any(verb in question for verb in ("释放","施展","施放","使用"))
-    matches=[choice.get("match",{}) for choice in world.get("operation_choices",()) if isinstance(choice,dict)]
-    hostile_cast |= any(rules_spells.hostile_cast(match)
-                        for match in matches)
-    declared_attack=any(match.get("op")=="attack" for match in matches) or (
-        not re.search(r"如果|假如|能否|能不能|可不可以|要不要|是否|怎么|规则|[？?]",question) and bool(re.search(
-            r"我攻击|发起攻击|主动攻击|再砍|开打|动手打|先下手|杀了他|杀了她|杀了它|突袭他们|"
-            r"(?:拔剑|拔刀|挥剑|举剑|举斧|搭箭|放箭|一剑|一刀|一斧|一箭|一拳|一棒).{0,6}(?:砍|劈|刺|捅|射|打|砸|揍|杀)|"
-            r"(?:砍|劈|刺|捅|揍|射杀|击杀|打晕|击晕|偷袭|突袭)(?:他|她|它|这|那)",question)))
-    if hostile_cast or declared_attack or "combat" in intents or state.get("combat",{}).get("active") or any(x in relevant for x in ("先攻","突袭","开战")):
+    hostile_declared=is_hostile_declaration(question,world.get("operation_choices",()))
+    if hostile_declared or "combat" in intents or state.get("combat",{}).get("active") or any(x in relevant for x in ("先攻","突袭","开战")):
         parts.append(BATTLE)
         if state.get("combat",{}).get("active"):
             parts.append(scene_objects.SCHEMA)

@@ -141,7 +141,8 @@ function controls() {
     const buttons = element("span", "notice-actions");
     if (pending && game) {
       addButton(buttons, "继续此回合", () => submitTurn(pending));
-      if (game.pending?.can_discard) addButton(buttons, "撤回本次行动", discardPending, true);
+      if (game.pending?.can_discard) addButton(buttons, "撤回本次行动", () => discardPending(false), true);
+      else addButton(buttons, "强制放弃卡住回合", () => discardPending(true), true);
     } else {
       addButton(buttons, "重新读取", loadGame);
     }
@@ -776,12 +777,15 @@ async function submitTurn(turn) {
     } catch { /* Preserve the action UUID while the local service is offline. */ }
   } finally { progress.stop(); busy = false; controls(); if (game && activePanel !== "chat") renderSheet(); if (!readPending()) $("#input").focus(); }
 }
-async function discardPending() {
-  if (busy || !game.pending?.can_discard) return;
+async function discardPending(force = false) {
+  if (busy || !game?.pending) return;
+  if (!force && !game.pending.can_discard) return;
+  if (force && !window.confirm("该回合已进入结算阶段但卡住了，强制放弃将清除这一未完成回合且不改动存档。确定放弃吗？")) return;
   busy = true; error = ""; controls();
   try {
     const pending = game.pending;
-    const snapshot = await request("/api/pending/" + encodeURIComponent(pending.id),{method:"DELETE"});
+    const qs = force ? "?force=true" : "";
+    const snapshot = await request("/api/pending/" + encodeURIComponent(pending.id) + qs,{method:"DELETE"});
     outstanding = null; storageSet("pending",null);
     accept(snapshot?.messages ? snapshot : await request("/api/game"));
     $("#input").value = pending.text; storageSet("draft",pending.text); $("#input").focus();

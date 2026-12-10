@@ -412,7 +412,9 @@ def apply_plan(ctx, state, sources, *, world=None):
                         {"玩家":ctx["输入"],"行动":bespoke,"证据":proof,"据以裁定的全文":[h["text"][:5000] for h in sources if h["id"] in {o.get("source") for o in bespoke}],"队伍":ctx["权威角色与战局"]["party"]},
                         temperature=0,stage="特殊条文核验",max_tokens=380)
                     if verdict.get("ok") is not True:raise ValueError(str(verdict.get("issue","规则依据不足")))
-            if not state.get("combat",{}).get("active") and "combat" in ctx.get("protocol_intents",()) and not any(o.get("op")=="start_combat" for o in plan["ops"]):
+            from engine import protocols
+            combat_needed = "combat" in ctx.get("protocol_intents",()) or protocols.is_hostile_declaration(request,ctx.get("operation_choices"))
+            if not state.get("combat",{}).get("active") and combat_needed and not any(o.get("op")=="start_combat" for o in plan["ops"]):
                 hostile=any(op.get("op")=="attack" or rules_spells.hostile_cast(op) for op in plan["ops"])
                 omitted=(not plan["ops"] and not plan.get("unrolled") and not plan.get("declined_spell")
                          and narration.mechanical_request(request))
@@ -517,7 +519,8 @@ def apply_plan(ctx, state, sources, *, world=None):
                 budget=state.get("combat",{}).get("budgets",{}).get(exc.actor,{})
                 if budget:
                     extras=[]
-                    if budget.get("feet",0)>0:extras.append(f"再移动最多 {budget['feet']} 尺")
+                    from engine import scene_coordinates as geo
+                    if budget.get("feet",0)>0:extras.append(f"再移动最多 {geo.format_feet(budget['feet'])} 尺")
                     if budget.get("bonus",0)>0:extras.append("用一次快速附赠行动")
                     extra_txt=("还可以"+"、".join(extras)+"，或者") if extras else "可以"
                     hint=f" 你{extra_txt}直接说「过」「就这样」或「结束回合」让下一位行动。"
@@ -539,6 +542,12 @@ def apply_plan(ctx, state, sources, *, world=None):
             if missing_checks>=2:return check_request.paused(),state,[],[]
             feedback=str(exc)
         except (KeyError, TypeError, ValueError) as exc:
+            if "每24小时可受益于一次长休" in str(exc):
+                return {
+                    "ops": [],
+                    "unrolled": "你距上次长休还没满 24 小时，眼下不能再次享受长休恢复。你可以先原地短休一小时喘口气、就地扎营过夜等到明早再长休，或者继续赶路——你打算怎么安排？",
+                    "reply_options": ["先短休一小时", "就地扎营过夜到明早", "继续赶路"],
+                }, state, [], []
             if "尚未准备法术" in str(exc):
                 from dm import spell_case
                 hero_cast = next((o.get("spell") for o in locals().get("plan",{}).get("ops",[]) if isinstance(o,dict) and o.get("op")=="cast" and o.get("actor","hero")=="hero"), None)

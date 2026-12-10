@@ -1,4 +1,5 @@
 """Local browser interface. Run with start.ps1."""
+import re
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -99,6 +100,25 @@ def turn_progress(action_id: UUID):
     return progress
 
 
+_INTERNAL_ERROR_RE = re.compile(
+    r"(?:phb|dmg|campaign|monster|xge|tce|ftd|bgg|mpmm|scag|sac):[A-Za-z0-9_:-]+|"
+    r"引文必须逐字|引用未逐字匹配|witness|资料\s*id|人物来源须为现场|"
+    r"ops\s*需要|Traceback|NoneType|\{'op':|cast\.targets|object\.holder|"
+    r"没有此豁免动作|位移需要有效战场位置|角色编号不存在|-10000|positions\[|coords"
+)
+
+
+def _safe_model_error(exc):
+    raw = re.sub(r"\s+", " ", str(exc or "")).strip()
+    if not raw:
+        return "主持人刚才处理这一轮时卡住了，存档未受影响。请重试本回合或换种说法再试一次。"
+    if "连接或响应格式异常" in raw or "超时" in raw:
+        return "主持人连线暂时超时，存档未受影响。请点击「继续此回合」重试，若反复超时可强制放弃本回合后重新输入。"
+    if _INTERNAL_ERROR_RE.search(raw):
+        return "主持人刚才核对本轮细节时没能对齐，没有改动你的存档。请重试或换一种说法再试一次。"
+    return raw[:180]
+
+
 @app.post("/api/turn")
 def turn(turn: Turn):
     text = turn.text.strip()
@@ -114,17 +134,17 @@ def turn(turn: Turn):
     except deepseek.AccountError as exc:
         raise HTTPException(exc.status_code,str(exc)) from exc
     except (deepseek.ModelError, ValueError) as exc:
-        raise HTTPException(502,str(exc)) from exc
+        raise HTTPException(502,_safe_model_error(exc)) from exc
     finally:
         turn_lock.release()
 
 
 @app.delete("/api/pending/{action_id}")
-def discard(action_id: UUID):
+def discard(action_id: UUID, force: bool = False):
     if not turn_lock.acquire(blocking=False):
         raise HTTPException(409,"DM 正在结算，请稍候。")
     try:
-        campaign.cancel(str(action_id))
+        campaign.cancel(str(action_id), force=force)
         return campaign.snapshot()
     except campaign.Conflict as exc:
         raise HTTPException(409,str(exc)) from exc
@@ -157,7 +177,7 @@ def table_call(save,operation,*args):
     except ValueError as exc:raise HTTPException(422,str(exc)) from exc
     except campaign.Conflict as exc:raise HTTPException(409,str(exc)) from exc
     except deepseek.AccountError as exc:raise HTTPException(exc.status_code,str(exc)) from exc
-    except deepseek.ModelError as exc:raise HTTPException(502,str(exc)) from exc
+    except deepseek.ModelError as exc:raise HTTPException(502,_safe_model_error(exc)) from exc
 
 
 class DifficultySetting(BaseModel):
@@ -209,8 +229,8 @@ def table_progress(save:str,action_id:UUID):
 
 
 @app.delete("/api/tables/{save}/pending/{action_id}")
-def table_cancel(save:str,action_id:UUID):
-    return table_call(save,"cancel",str(action_id))
+def table_cancel(save:str,action_id:UUID,force:bool=False):
+    return table_call(save,"cancel",str(action_id),force)
 
 
 @app.post("/api/tables/{save}/rewind")

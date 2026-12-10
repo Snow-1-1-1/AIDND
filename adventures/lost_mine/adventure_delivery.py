@@ -17,7 +17,7 @@ EMPLOYER = "刚铎·寻岩者"
 SITE_KEY = "barthen-consignment"
 STORE = r"(?:艾尔玛[·・]?巴森|巴森(?:的)?(?:补给(?:贸易)?(?:店|站)?|商行|贸易站|店铺|店)?)"
 WAGON = r"(?:(?:刚铎(?:托付|委托)?|受托|原来|委托)的)?(?:(?:这辆|那辆|这台)?(?:四轮货车|货车|牛车)(?:(?:及其|以及|和车上的|和|与|连同|上的)(?:受托的)?(?:补给品?|货物|物资))?|(?:这批|那车|整车|车上的)?(?:补给品?|货物|物资))"
-HANDOVER = re.compile(r"(?:交货|交付|交还|交接|卸货|移交|交给|送交|把.{0,28}送给)")
+HANDOVER = re.compile(r"(?:交货|交付|交还|交接|卸货|移交|交给|送交|把.{0,28}送给|结账|结算|清点|验货|核对|对得上|收货|签收|领钱|拿钱|领报酬|收钱|工钱|货单|搬货|进铺子拿|交给店主|交给你)")
 SCHEMA = "在凡达林的巴森补给店真实交付刚铎的受托货车及完整补给，用 barthen_delivery，不要用 item 另发金币。卖家巴森经营市价每件25金币以内的普通冒险用品，不售武器或护甲。"
 
 
@@ -62,6 +62,16 @@ def restore(state, here):
         last = state.get("travel", {}).get("hero_last", {})
         if last.get("location") in {road.SITE, road.BACK} and last.get("party") and isinstance(site.get("wagon"), bool):
             record = register(state, last["party"], here, site["wagon"])
+    if record is None and shop_location(here) and not site.get("robbed"):
+        travel = state.get("travel", {})
+        drove_wagon = any(
+            isinstance(leg, dict) and leg.get("transport") in {"货车", "牛车", "四轮货车"}
+            for leg in (travel.get("hero_last"), travel.get("last"))
+        ) or bool(state.get("road_journey"))
+        if drove_wagon:
+            escorts = _party(state, here) or (["hero"] if "hero" in state.get("party", {}) else [])
+            if escorts:
+                record = register(state, escorts, here, True, at_bend=False)
     if record and site.get("robbed") and record["custody"] == "escorting" and record["location"] in {road.SITE, road.BACK}:
         record.update(custody="stolen", cargo="missing", location="")
     return record
@@ -124,7 +134,9 @@ def guard_plan(state, ops, ctx):
     coins = {"金币", "银币", "铜币", "铂金币", "银金币"}
     for op in ops:
         if op.get("op") == "barthen_delivery":
-            if not HANDOVER.search(request) or re.search("声称|谎称|假装|假如|如果|听说|有没有|[？?]", request):
+            recent_dm = "\n".join(m.get("text", "") for m in (ctx.get("近期对话") or [])[-2:] if m.get("role") == "assistant")
+            counter_ready = bool(re.search(r"结账|十枚金币|签收|核对|货单|收货|补给", recent_dm) and re.search(r"好|行|可以|走吧|进铺子|对得上|拿钱|领钱|结账|同意|没问题", request))
+            if (not HANDOVER.search(request) and not counter_ready) or re.search("声称|谎称|假装|假如|如果|听说|有没有|不交|先不交|暂不交|[？?]", request):
                 raise ValueError("巴森的交货登记需要玩家表明确实把车货移交给店主。")
         if (op.get("op") == "item" and op.get("item") in coins and isinstance(op.get("quantity"), int) and op["quantity"] > 0 and
                 (re.search(reward, str(op.get("reason", ""))) or re.search(reward, request))):

@@ -106,7 +106,7 @@ def _execute(table,operation,args):
         if operation=="turn":return turns.run(*args)
         if operation=="snapshot":return projection.snapshot()
         if operation=="cancel":
-            persistence.cancel(*args);return projection.snapshot()
+            persistence.cancel(args[0],force=bool(args[1]) if len(args)>1 else False);return projection.snapshot()
         if operation=="rewind":
             info=snapshots.rewind();return {**info,"snapshot":projection.snapshot()}
         if operation=="reference":return reference_service.get_reference(*args)
