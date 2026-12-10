@@ -71,9 +71,9 @@ def format_line(line):
         return _clean_hp_terms(f"{actor.strip()}（生死判定{note or ''}）：投出 {total}（需 {dc}），{verdict}{tail}")
 
     if m := _ATTACK_DC.match(text):
-        actor, weapon, target, total, dc, result, tail = m.groups()
+        actor, weapon, target, total, _dc, result, tail = m.groups()
         verdict = f"命中{target.strip()}" if result == "成功" else f"未命中{target.strip()}"
-        return _clean_hp_terms(f"{actor.strip()} · {weapon.strip()}（命中判定）：投出 {total}（需 {dc}），{verdict}{tail}")
+        return _clean_hp_terms(f"{actor.strip()} · {weapon.strip()}（命中判定）：投出 {total}，{verdict}{tail}")
 
     if m := _ATTACK_HIT.match(text):
         actor, weapon, target, total, hit, tail = m.groups()

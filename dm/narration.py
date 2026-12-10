@@ -794,10 +794,10 @@ def _plain_prose_fallback(lines, state, location):
             who=re.sub(r"移动.*$","",line).strip()
             if who:clean.append(f"{who}抢先挪动位置，逼近到交手范围。")
             continue
-        if m:=re.match(r"^(.+?)以(.+?)攻击(.+?)：.+?(成功|失败)$",line):
+        if m:=re.match(r"^(.+?)以(.+?)攻击(.+?)：.+?(成功|失败|命中目标|未命中目标)$",line):
             atk,weapon,tgt,res=m.groups()
             tgt_label="你" if tgt==hero_name else tgt
-            clean.append(f"{atk}抢先用{weapon}朝{tgt_label}发动袭击，{'正中目标' if res=='成功' else '擦身落空'}。")
+            clean.append(f"{atk}抢先用{weapon}朝{tgt_label}发动袭击，{'正中目标' if res in ('成功','命中目标') else '擦身落空'}。")
             continue
         if re.match(r"^.+?：\d+d\d+",line):
             continue

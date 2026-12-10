@@ -332,13 +332,26 @@ class CombatAndDyingFlowTests(unittest.TestCase):
         self.assertIn("冷冻射线（命中判定）：投出 24，命中目标", formatted[3])
         self.assertIn("冷冻射线（伤害判定）：造成 5 点伤害", formatted[4])
         self.assertEqual(formatted[5], "来袭地精乙移动 20 尺。")
-        self.assertIn("短弓（命中判定）：投出 22（需 12），命中艾德温·斯托姆", formatted[6])
+        self.assertIn("短弓（命中判定）：投出 22，命中艾德温·斯托姆", formatted[6])
+        self.assertNotIn("需 12", formatted[6])
         self.assertIn("短弓（伤害判定）：造成 7 点伤害", formatted[7])
         self.assertEqual(formatted[8], "艾德温·斯托姆 受到 7 点伤害，剩余生命 1。")
         self.assertIn("艾德温·斯托姆（生死判定）：投出 17（需 10），撑住（成功 1/3，恶化 0/3）", formatted[9])
         for line in formatted:
-            for jargon in ("d20 [", "1d6+2", "1d8", "目标 12", "目标 10", "剩余 HP", "20.0尺", "PHB 第271页"):
+            for jargon in ("d20 [", "1d6+2", "1d8", "目标 12", "需 12", "目标 10", "剩余 HP", "20.0尺", "PHB 第271页"):
                 self.assertNotIn(jargon, line, formatted)
+
+        # Live attack rolls from checks.d20 never expose target AC in text (any attacker vs any target)
+        s = rules.initial()
+        make(s, "法师", name="艾德温·斯托姆")
+        rules.apply(s, [
+            {"op": "spawn", "id": "g1", "monster": "地精", "name": "报信地精"},
+            {"op": "start_combat", "actors": ["hero", "g1"], "positions": {"hero": [0, 0, 0], "g1": [20, 0, 0]}},
+        ])
+        s["combat"]["index"] = s["combat"]["order"].index("g1")
+        atk_out = rules.apply(s, [{"op": "attack", "actor": "g1", "target": "hero", "weapon": "短弓"}])
+        self.assertFalse(any("目标 " in line for line in atk_out), atk_out)
+        self.assertTrue(any("命中目标" in line or "未命中目标" in line for line in atk_out), atk_out)
 
     def test_travel_milestone_conciseness_zero_mile_and_obvious_tracking(self):
         s = rules.initial()
