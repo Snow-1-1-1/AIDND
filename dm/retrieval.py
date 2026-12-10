@@ -144,6 +144,21 @@ def look_up(text, recent, state, world):
     personal_ward=simple_cast.parse(text)
     if personal_ward:hints["mode"]="行动"
     if rules_downtime.research.undertaking(text):hints["mode"]="行动"
+    from books import handbook as books_handbook
+    from engine import characters as eng_characters
+    for choice in hints.get("operation_choices") or []:
+        if isinstance(choice, dict):
+            for section in ("match", "fields"):
+                box = choice.get(section)
+                if isinstance(box, dict) and isinstance(box.get("spell"), str) and box["spell"].strip():
+                    box["spell"] = books_handbook.resolve_spell_name(box["spell"], eng_characters.SPELL_ALIAS)
+    from dm import handbook_service
+    hero_status = (state.get("party", {}).get("hero") or {}).get("status")
+    if (hints.get("mode") == "查规则"
+            and not text.startswith(("查规则","查手册","规则咨询","查条文","查看原文","只看原文","打开原文"))
+            and not handbook_service.consultation(text)
+            and (hero_status in ("dying", "stable") or state.get("combat", {}).get("active"))):
+        hints["mode"] = "交谈"
     missing = []
 
     for claim in hints.get("claims",[])[:12]:

@@ -806,40 +806,8 @@ def _valid_name(value):
     return bool(clean and NAME.fullmatch(clean) and any(ch.isalpha() for ch in clean) and not _NAME_PLACEHOLDER.search(clean))
 
 
-@lru_cache(maxsize=2)
-def _english_spell_map(signature):
-    from books.catalog import spell_details
-    known=set(spell_details().keys())
-    mapping={}
-    with closing(sqlite3.connect(library.DB)) as db:
-        rows=db.execute("SELECT name FROM records WHERE kind='phb' AND start BETWEEN 211 AND 289")
-        for (title,) in rows:
-            m=re.match(r"^([\u3400-\u9fff·/]+)\s*([A-Za-z][A-Za-z'’/\- ]*?)\s+(?:\d+环|戏法|防护|咒法|预言|附魔|塑能|幻术|死灵|变化)",title)
-            if not m:continue
-            cn=characters.SPELL_ALIAS.get(m[1],m[1])
-            if cn in known:
-                eng=re.sub(r"\s+"," ",m[2].replace("’","'")).strip().lower()
-                mapping[eng]=cn
-    return mapping
-
-
 def _resolve_spell_name(value):
-    if not isinstance(value,str):return ""
-    clean=value.strip().strip("「」《》“”\"'")
-    if not clean:return ""
-    from books.catalog import spell_details
-    known=spell_details()
-    if clean in known:return clean
-    if clean in characters.SPELL_ALIAS:return characters.SPELL_ALIAS[clean]
-    base=re.split(r"[（(]",clean,maxsplit=1)[0].strip()
-    if base in known:return base
-    if base in characters.SPELL_ALIAS:return characters.SPELL_ALIAS[base]
-    library.prepare()
-    eng_map=_english_spell_map(library._ready)
-    for phrase in re.findall(r"[A-Za-z][A-Za-z'’/\- ]*",clean):
-        key=re.sub(r"\s+"," ",phrase.replace("’","'")).strip().lower()
-        if key in eng_map:return eng_map[key]
-    return clean
+    return handbook.resolve_spell_name(value,characters.SPELL_ALIAS)
 
 
 def _canonical_ancestry(race,value):
@@ -962,7 +930,7 @@ def _expand_choice_text(text,race):
     if re.search(r"[A-Za-z]{4,}",expanded):
         library.prepare()
         low=expanded.lower()
-        for eng,cn in _english_spell_map(library._ready).items():
+        for eng,cn in handbook.english_spell_map(library._ready).items():
             if eng in low:expanded+=" "+cn
     return expanded
 

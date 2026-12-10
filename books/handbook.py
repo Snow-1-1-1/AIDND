@@ -26,6 +26,44 @@ def spell_references(text, limit=5):
     return [h for sid in list(sources)[:limit] if (h:=library.read(sid))]
 
 
+@lru_cache(maxsize=2)
+def english_spell_map(signature):
+    from books.catalog import spell_details
+    known=set(spell_details().keys())
+    mapping={}
+    with closing(sqlite3.connect(library.DB)) as db:
+        rows=db.execute("SELECT name FROM records WHERE kind='phb' AND start BETWEEN 211 AND 289")
+        for (title,) in rows:
+            m=re.match(r"^([\u3400-\u9fff·/]+)\s*([A-Za-z][A-Za-z'’/\- ]*?)\s+(?:\d+环|戏法|防护|咒法|预言|附魔|塑能|幻术|死灵|变化)",title)
+            if not m:continue
+            cn=m[1]
+            if cn in known:
+                eng=re.sub(r"\s+"," ",m[2].replace("’","'")).strip().lower()
+                mapping[eng]=cn
+    return mapping
+
+
+def resolve_spell_name(value, aliases=None):
+    """Resolve Chinese, alias, glossed, or English PHB spell names to canonical Chinese."""
+    if not isinstance(value,str):return ""
+    clean=value.strip().strip("「」《》“”\"'")
+    if not clean:return ""
+    from books.catalog import spell_details
+    known=spell_details()
+    alias_map=aliases or {}
+    if clean in known:return clean
+    if clean in alias_map:return alias_map[clean]
+    base=re.split(r"[（(]",clean,maxsplit=1)[0].strip()
+    if base in known:return base
+    if base in alias_map:return alias_map[base]
+    library.prepare()
+    eng_map=english_spell_map(library._ready)
+    for phrase in re.findall(r"[A-Za-z][A-Za-z'’/\- ]*",clean):
+        key=re.sub(r"\s+"," ",phrase.replace("’","'")).strip().lower()
+        if key in eng_map:return eng_map[key]
+    return clean
+
+
 def proof(raw, hits):
     by_id = {h["id"]:h for h in hits}
     result=[]

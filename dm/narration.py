@@ -41,7 +41,7 @@ from dm import retrieval
 
 MEMORY_SCHEMA = """你在桌边直接主持。先写当前主角实际读到的完整场景，再从这段原文记下本轮信息。返回 JSON：
 {"observations":"最终呈现给玩家的自然中文。通常1至3段。交代已发生的动作、能察觉的结果，停在玩家的下一个选择。NPC可说话。只陈述主角知道什么，不替主角作答、猜测内心或决定下一步。",
- "location":"本轮结束地点","minutes":0,
+ "location":"本轮结束地点（保持简明 1 至 3 层，例如「凡达林南道 · 货车旁」，勿把历次地点前缀不断叠加变长）","minutes":0,
  "offers":[{"actor":"hero","side":"buy或sell（从队员视角）","merchant":"商人名","item":"手册物品名","lots":1,"amount_cp":40,"witness":"商人公开报出物品与总价的原句"}],
  "memories":[{"kind":"event|npc|thread|secret|clue|ruling","topic":"稳定主题","text":"一个新增事实","source":"由来",
  "audience":"hero或dm","witness":"公开记录必填，从observations逐字复制能独立理解的连续的一两句话","anchor":"原创线索对应秘密topic，模组线索写实际资料id，其余省略"}]}
@@ -52,7 +52,7 @@ MEMORY_SCHEMA = """你在桌边直接主持。先写当前主角实际读到的�
 {"kind":"secret","topic":"稳定秘密代号","audience":"dm","text":"已确定且能够解释迹象的隐蔽真相","source":"原创主持设定","actor":"造成迹象的具体人、团体或事物","motive":"为何这样做或发生的机制","evidence":["实际能查证的独立证据一","实际能查证的独立证据二"]}。
 秘密应能回答谁做了什么、为什么、从哪里还可佐证，真相一经创建不改写。允许玩家提出未列出的合理取证办法。不得在公开信息中透露尚未查到的幕后设定。NPC自己知道的事须有证据或来源。
 私下进展记为thread，给出行动者、条件与经过时间。过去的承诺会继续影响人物。新建 ruling 记录当桌裁定和出处。minutes 填本轮具体经过时间（含已结算休息，不重复累加）。已入账的成交与花费已经发生，正文须按实际结果描述。只叙述已结算的数值与行动。若玩家明确休养或等待数天/数晚并已演出完成，场景时间要算足中间的昼夜；单次长休的8小时只占这段时间的一部分。不要把守卫看不见的行动或暗骰细节说给玩家。
-若规则意图中标出了可见风险，只需按情境自然融入叙事描写即可，不必单独另起系统提示段。天色、日照、早晚与昼夜描写须严格符合「当前世界时间」及本轮实际经过时间，不得与当前时辰矛盾。"""
+若规则意图中标出了可见风险，只需按情境自然融入叙事描写即可，不必单独另起系统提示段。天色、日照、早晚与昼夜描写须严格符合「当前世界时间」及本轮实际经过时间，不得与当前时辰矛盾（例如 20:30 属刚入夜，除非本轮确实推进了数小时，否则不要写成子夜/半夜）。"""
 
 
 def scene_paragraphs(scene):
@@ -275,7 +275,7 @@ def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=No
                     raise ValueError("个人听闻只确认各人是否听见雷声。删去缺少现场依据的方位或震感："+detail[0])
     elapsed = max(0,state.get("minutes",0)-before.get("minutes",0))
     guide="""你核对游戏的最终叙述和记账。仅返回 JSON {"ok":true,"issues":""} 或 {"ok":false,"issues":"直接指出具体矛盾，以及应按何种已发生的事实修订"}。
-引擎结算具有权威。尚未实际执行攻击或敌对施法时，不得宣告命中、法术喷发、伤害或击倒；开战仅掷先攻时，停在双方就位。本轮没有trade或item操作时，本轮场景不得叙述钱货已交付、物品已经到手；没有cast等相应操作时不能叙述本轮实际施法。可呈现未完成的前置条件。核对文本中声称的剩余背包数量与结算后行囊。provisions 是实物装载与饮食，travel.forage 仅发现当地食水；按实际扣除与分配区分现场存量、容器内水量和每人已摄入量。检查物品名称与数量、成交价（1金币=10银币=100铜币）、是否已完成、法术/生命/休息/死亡状态、行动与检定成败。已入账的成交不能叙成还在还价或让玩家再决定；不得把失败写成成功、把未花费写成已经花费。不需要在正文逐项重复引擎的数值。
+引擎结算具有权威。「已发生的权威结算」既含玩家动作，也含先攻决出后敌方或同伴在非玩家回合中已实际执行的移动、攻击、施法与伤害——凡已出现在「已发生的权威结算」里的行动与伤害，正文必须如实描写，不得仅因「执行的动作」里只有 start_combat 而误判矛盾。若玩家先攻落后于敌方而被抢先行动或击倒，允许描写玩家起势、抬手准备或动作被打断（只要明确未完成施法、未产生法术效果或伤害即可），不要对此类起势描写判矛盾。只有在「已发生的权威结算」里确实未发生任何攻击或敌对施法时，才不得宣告命中、法术喷发、伤害或击倒、应停在双方就位。本轮没有trade或item操作时，本轮场景不得叙述钱货已交付、物品已经到手；没有cast等相应操作时不能叙述本轮实际施法。可呈现未完成的前置条件。核对文本中声称的剩余背包数量与结算后行囊。provisions 是实物装载与饮食，travel.forage 仅发现当地食水；按实际扣除与分配区分现场存量、容器内水量和每人已摄入量。检查物品名称与数量、成交价（1金币=10银币=100铜币）、是否已完成、法术/生命/休息/死亡状态、行动与检定成败。已入账的成交不能叙成还在还价或让玩家再决定；不得把失败写成成功、把未花费写成已经花费。不需要在正文逐项重复引擎的数值。
 检查实际经过的时间。赴约最低分钟若为正，表示玩家明确从上次现场等到次日，本轮合计包含两次会面之间的整段时间。传入的引擎耗时是本轮最低耗时，minutes是场景本轮合计；最终用两者较大值。如果行动用了更长的剧情时间，minutes必须充分包括整段。明确在旅店住了两晚后到了第三天，不可能只过去8小时；住若干晚需要跨相邻夜晚。不把过去传闻、未来期限或尚未做的计划算在本轮内。若等待被事件提前打断，则只计实际经过的时间。同时核对正文的天色、日照、早晚与昼夜描写是否与「本轮开始世界时间」「本轮结束世界时间」相符，不得把清晨写成日落或把白昼写成深夜。
 逐项核对保管承诺，逐句查正文、对白及对昨夜的追述。人物自称“一夜没动”不能抵消随后描述的触摸或重新收放。承诺不碰的物件不能凭手感获得新线索；留在原处和不触碰是两个独立条件。玩家回访问变化时，若承诺物品留在原处，场景却取出、转交或挪动，须指出原句并要求改写；允许观察、打开容器或玩家明确授权的移动。隔柜听声和看见朝外表面的痕迹都可直接发生，不能仅因观察距离近就推断曾触碰。
 若传入辨认依据，核对正文及拟写入的记忆。成功可以凭知识认出原文指定的对象；新增可复查的身份证据（例如铭文、家徽、署名）须在现场原文或此前已见事实中有依据。检定只揭示身份或传说；不能顺带确认原文没有的可调查痕迹，或替既有现象补设成因（如地基被暗中撬动），除非此前事实已记载该变化。失败时保留未辨认的信息。氛围描写和人物感想不需要逐字对应。
@@ -533,6 +533,12 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         request["施法边界"]="本轮未执行新施法。不得把玩家意图演成法术喷发、命中或伤害；既有效果仅按已结算结果描写。"
     if hero:=state["party"].get("hero"):
         request["第二人称视角"]=f"本轮的「你」就是{hero['name']}。"
+        if hero.get("status") in ("dying","stable") or hero.get("hp",1)<=2:
+            request["危急状态推进"]=(
+                f"{hero['name']}当前状态为 {hero.get('status')}（生命 {hero.get('hp')}/{hero.get('max_hp')}，状态栏：{hero.get('conditions') or '无'}）。"
+                "严禁与上一轮逐字复读相同描写；若角色已恢复至 1 点以上生命且状态为 alive，说明意识已恢复、可重新开口或挣扎行动；"
+                "若仍濒死/重伤，每轮须让同伴急救、敌人逼近/喊话或伤势变化推动局势向前。"
+            )
     if shared:=ctx.get("权威角色与战局",{}).get("仅当前交谈对象亲历的双方私语"):
         request["当前交谈对象可以回忆的双方私语"]=shared
         if acoustic:=ctx["权威角色与战局"].get("沉默术对本轮对白的影响"):
@@ -760,10 +766,51 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         if not lines and isinstance(guidance,str):
             witnessed=[m.get("text","") for m in retrieval.witnessed_memories(ctx)]
             lines=[line for line in witnessed if line and line in guidance]
-        summary=" ".join(dict.fromkeys(lines))
-        return {"observations":(summary or f"你仍在{ctx['当前地点']}。")+" 你接下来怎么做？","minutes":0,
+        summary=_plain_prose_fallback(lines,state,ctx["当前地点"])
+        return {"observations":summary,"minutes":0,
                 "location":ctx["当前地点"],"memories":[],"canonical_scene":True}
     raise InvalidScene("场景与记录未能对齐，可重试本轮。"+request.get("修正要求",""))
+
+
+def _plain_prose_fallback(lines, state, location):
+    """Turn raw engine receipts into readable Chinese prose if all narration retries fail."""
+    clean=[]
+    combat_opened=any("加入场景" in s or "先攻：" in s for s in lines)
+    joined_names=[]
+    hero_name=(state.get("party",{}).get("hero") or {}).get("name","你")
+    for line in dict.fromkeys(lines):
+        if m:=re.match(r"^(.+?)加入场景。?$",line):
+            joined_names.append(m[1]);continue
+        if "先攻：" in line or line.startswith(("轮到","第 ")) and line.endswith("。"):
+            continue
+        if re.search(r"移动[\d.]+尺",line):
+            who=re.sub(r"移动.*$","",line).strip()
+            if who:clean.append(f"{who}抢先挪动位置，逼近到交手范围。")
+            continue
+        if m:=re.match(r"^(.+?)以(.+?)攻击(.+?)：.+?(成功|失败)$",line):
+            atk,weapon,tgt,res=m.groups()
+            tgt_label="你" if tgt==hero_name else tgt
+            clean.append(f"{atk}抢先用{weapon}朝{tgt_label}发动袭击，{'正中目标' if res=='成功' else '擦身落空'}。")
+            continue
+        if re.match(r"^.+?：\d+d\d+",line):
+            continue
+        if m:=re.match(r"^(.+?)\s*受到\s*(\d+)\s*点伤害，剩余\s*HP\s*(\d+)。?$",line):
+            tgt,dmg,rem=m.groups()
+            tgt_label="你" if tgt==hero_name else tgt
+            clean.append(f"{tgt_label}硬吃下这一下（受创 {dmg} 点，眼下还剩 {rem} 点生命）。")
+            continue
+        clean.append(line)
+    parts=[]
+    if combat_opened:
+        foes="、".join(dict.fromkeys(joined_names))
+        parts.append(f"局势骤然翻脸，{foes or '暗处的敌人'}现身逼近，战斗当场爆发。")
+    parts.extend(dict.fromkeys(clean))
+    combat=state.get("combat",{})
+    if combat.get("active") and combat.get("order") and combat["order"][combat["index"]]=="hero":
+        parts.append("现在轮到你出手了，你打算怎么应对？")
+    elif not parts:
+        parts.append(f"你仍在{location}，局势紧绷，眼下由你决定下一步。")
+    return "\n\n".join(parts)
 
 
 def remember(world, draft, engine_minutes, action_id, *, outcomes=None):

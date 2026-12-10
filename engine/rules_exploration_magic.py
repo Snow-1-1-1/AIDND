@@ -101,15 +101,53 @@ def active(state,key,spell):
     return any(e["name"]==spell and e.get("until",0)>state["minutes"] for e in checks.actor(state,key).get("effects",[]))
 
 
+_SMALL_LIGHT_ITEMS = (
+    "石子","小石头","石块","火把","硬币","铜币","匕首","木盒","钥匙",
+    "长棍","法杖","短剑","长剑","细剑","刺剑","盾牌","木盾","提灯","挂坠","徽记","法器","短弓","轻弩","短斧","手斧",
+)
+
+
+def _resolve_holder(state, caster, holder, item_name):
+    if not holder:
+        return None
+    units = rules_effects.all_units(state)
+    if holder in units:
+        return holder
+    for uid, card in units.items():
+        if card.get("name") == holder:
+            return uid
+    if holder == item_name:
+        if checks.actor(state, caster).get("inventory", {}).get(item_name, 0) > 0:
+            return caster
+        return None
+    return holder
+
+
 def normalize(state,op,key,spell):
-    """Accept historical scene_subject and commonly named small, physical targets."""
-    if spell==dancing.NAME or spell not in LIGHT or op.get("object"):return op
+    """Accept historical scene_subject, single non-unit targets, and commonly named small physical objects."""
+    if spell==dancing.NAME or spell not in LIGHT:return op
+    existing = op.get("object")
+    if isinstance(existing, dict):
+        obj = dict(existing)
+        item_name = obj.get("name")
+        if obj.get("holder"):
+            obj["holder"] = _resolve_holder(state, key, obj["holder"], item_name)
+            if obj["holder"] is None:
+                obj.pop("holder", None)
+        if spell=="光亮术" and obj.get("extent") is None and isinstance(item_name, str) and any(item_name.endswith(s) for s in _SMALL_LIGHT_ITEMS):
+            obj["extent"] = 1
+        return {**op, "object": obj}
     name=op.get("scene_subject") or op.get("target")
+    targets=op.get("targets")
+    if not name and isinstance(targets, list) and len(targets)==1 and isinstance(targets[0], str):
+        name=targets[0]
     if not isinstance(name,str) or name in rules_effects.all_units(state):return op
     obj={"name":name}
-    if name in checks.actor(state,key).get("inventory",{}):obj["holder"]=key
-    if spell=="光亮术" and any(name.endswith(s) for s in ("石子","小石头","石块","火把","硬币","铜币","匕首","木盒","钥匙")):obj["extent"]=1
-    return {**op,"target":None,"object":obj}
+    if checks.actor(state,key).get("inventory",{}).get(name,0)>0:obj["holder"]=key
+    if spell=="光亮术" and any(name.endswith(s) for s in _SMALL_LIGHT_ITEMS):obj["extent"]=1
+    cleaned={**op,"target":None,"object":obj}
+    if targets and name in targets:cleaned.pop("targets",None)
+    return cleaned
 
 
 def source_object(state,caster,data,point):
@@ -121,7 +159,11 @@ def source_object(state,caster,data,point):
     name=checks.string(data.get("name"),"被施法的物件名称")
     holder=data.get("holder");loc=state.get("scene_location","")
     if holder:
-        unit=checks.actor(state,holder)
+        holder=_resolve_holder(state,caster,holder,name)
+    if holder:
+        units=rules_effects.all_units(state)
+        checks.require(holder in units,"object.holder 须填角色槽位编号（如 hero 或 companion）；若对现场环境物体施法请省略 holder。")
+        unit=units[holder]
         # Creatures from the local monster book can carry an item in the
         # stat block even when they have no player-style inventory ledger.
         inventory=unit.get("inventory",{})
@@ -132,7 +174,7 @@ def source_object(state,caster,data,point):
             raw=(entry(f"monster:L{m[1]}:1") or {}).get("text","") if m else ""
             gear=next((line for line in raw.splitlines() if "**装备**" in line),"")
             checks.require(name in gear or any(x.get("name")==name for x in unit.get("attacks",[])),"没有该敌人正持有该物品的依据")
-        else:checks.require(inventory.get(name,0)>0,"持有者的背包没有该物件")
+        else:checks.require(inventory.get(name,0)>0,f"持有者的背包中没有「{name}」；若对现场环境物体（如石头、树枝、货车）施法请省略 holder，若对随身物品施法请使用背包已有物品名，或改用舞光术。")
         loc=place(state,holder,loc);point=pos(state,holder)
     candidates=[obj for obj in objects.values() if not obj.get("minor_custody") and obj["name"]==name and obj.get("holder")==holder and
                 (holder and obj.get("holder_uid")==unit["id"] or not holder and obj["place"]==loc and obj["point"]==point)]

@@ -422,7 +422,9 @@ def walk_spatial(state,key,start,end,out,step_cost,extra_terrain,*,forced=False,
 
 def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
     combat=state["combat"];c=checks.actor(state,key)
-    checks.require(combat.get("active") and key in combat["positions"],"位移需要有效战场位置")
+    if not combat.get("active"):
+        raise ValueError("当前不在战棋战斗中，无需提交 move 操作；非战斗下的走动、退回或调整站位请返回空 ops，由叙事直接演出。")
+    checks.require(key in combat["positions"],"位移需要有效战场位置")
     budget=initiative.turn_budget(state,key);current=combat["positions"][key]
     end=geo.destination(current,op,combat["positions"])
     x,y,z=geo.to_xyz(end)

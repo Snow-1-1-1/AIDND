@@ -620,3 +620,48 @@ def difficulty_setting(text,state):
         if label in text:
             set_mode(state,mode)
             return f"本桌战斗难度已设为「{label}」。"
+
+
+_END_TURN_EXPLICIT = re.compile(
+    r"^(?:(?:好的?|行|嗯|那|那就)[，,\s]*)?"
+    r"(?:我(?:这(?:一下|一轮|回合)?)?)?"
+    r"(?:结束(?:我的|本)?回合|回合结束|过(?:了|吧)?|跳过(?:本回合|回合)?|先这样|就这样(?:吧)?|打完了|出完手了|没别的(?:动作|事)了|不动了|不行动了|交出回合|(?:让|轮到|交给|换)下一位(?:吧|行动)?)"
+    r"(?:[，,\s]*(?:让下一位|轮到下一位|下一位|接下来该谁了?|该谁了?|轮到谁了?|走吧|继续))?[。！!？?]*$"
+)
+_WHOSE_TURN_QUERY = re.compile(
+    r"^(?:那|现在|目前)?(?:接下来)?(?:该谁(?:行动)?了?|轮到谁(?:行动)?了?|是不是该别人了?)[？?。！!]*$"
+)
+
+
+def natural_end_turn(text, state, world):
+    """Allow players to end their combat turn with natural Chinese phrasing instead of a magic keyword."""
+    combat = state.get("combat") or {}
+    if not combat.get("active") or not combat.get("order"):
+        return None
+    if combat["order"][combat.get("index", 0)] != "hero":
+        return None
+    line = text.strip()
+    if not line:
+        return None
+    budget = combat.get("budgets", {}).get("hero", {})
+    explicit_end = bool(_END_TURN_EXPLICIT.fullmatch(line))
+    whose_turn = bool(_WHOSE_TURN_QUERY.fullmatch(line))
+    if not explicit_end and not whose_turn:
+        return None
+    if whose_turn and budget.get("action", 0) > 0:
+        return {
+            "state": state, "world": world, "sources": [], "evidence": [], "plan": {}, "outcomes": [],
+            "fixed_reply": "现在正轮到你行动（你还可以出手攻击、施法或移动）。如果这轮不打算做别的，直接说「过」或「就这样」就轮到其他人了。",
+        }
+    roll_start = len(state.get("rolls", []))
+    candidate = copy.deepcopy(state)
+    op = {"op": "turn"}
+    try:
+        outcomes = transactions.apply(candidate, [op], user_request=text)
+    except ValueError:
+        return None
+    return {
+        "state": candidate, "sources": [], "recall": "", "outcomes": outcomes,
+        "rolls": candidate.get("rolls", [])[roll_start:],
+        "plan": {"ops": [op], "guidance": "玩家结束了本回合，按已结算的先攻轮转和敌方/同伴行动自然演出接下来发生的事。"},
+    }

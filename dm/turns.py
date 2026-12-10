@@ -262,6 +262,9 @@ def _run(action_id, text):
             adventure_hooks.for_campaign(world).adventure_kennel.prepare(state,world["location"])
             adventure_hooks.for_campaign(world).adventure_bridge.prepare(state,world["location"])
         if stage=="new":
+            if ended:=local_actions.natural_end_turn(text,state,world):
+                persistence.advance(action_id,stage,"resolved" if ended.get("fixed_reply") else "initiative",ended)
+                continue
             from dm import gnome_chat
             if gnome:=gnome_chat.checkpoint(text,state,world,recent):
                 persistence.advance(action_id,stage,"resolved" if gnome.get("fixed_reply") else "initiative",gnome)
@@ -614,8 +617,35 @@ def _run(action_id, text):
             for key,unit in after.get("enemies",{}).items():
                 if key not in state.get("enemies",{}) and not adventure_hooks.for_campaign(world).manages_site(unit.get("adventure_site")):
                     unit["location"] = world["location"]
-            if world["elapsed"] > after.get("minutes",0):
-                initiative.clock(after,world["elapsed"]-after.get("minutes",0))
+            hero_before_clock = after["party"].get("hero")
+            pre_clock_status = hero_before_clock.get("status") if hero_before_clock else None
+            if (hero_before_clock and pre_clock_status == "dying"
+                    and not after.get("combat", {}).get("active")
+                    and elapsed == 0
+                    and world["elapsed"] <= after.get("minutes", 0)):
+                # Dying outside combat still progresses 1 round (6s = 0.1 min) past death_due so death saves never freeze.
+                due = hero_before_clock.get("death_due", round(after.get("minutes", 0) + 0.1, 2))
+                world["elapsed"] = round(max(world["elapsed"] + 0.1, due + 0.01), 2)
+            if world["elapsed"] > after.get("minutes", 0):
+                clock_out = []
+                initiative.clock(after, world["elapsed"] - after.get("minutes", 0), clock_out)
+                if clock_out and not ck["witness_receipt"].get("withheld"):
+                    ck["outcomes"].extend(clock_out)
+                    post_status = hero_before_clock.get("status") if hero_before_clock else None
+                    if pre_clock_status == "dying" and post_status == "alive":
+                        draft["observations"] = (draft.get("observations", "").rstrip()
+                            + f"\n\n剧痛中你猛地吸进一口气，意识骤然清醒过来，勉强稳住呼吸（当前生命 {hero_before_clock['hp']}/{hero_before_clock['max_hp']}，仍倒在地上，可以重新开口或挣扎起身）。")
+                    elif pre_clock_status == "dying" and post_status == "stable":
+                        draft["observations"] = (draft.get("observations", "").rstrip()
+                            + "\n\n流血渐渐缓了下来，你的伤势暂告稳定，但意识仍未完全苏醒。")
+                    elif pre_clock_status == "dying" and post_status == "dead":
+                        draft["observations"] = (draft.get("observations", "").rstrip()
+                            + "\n\n胸口最后那一点起伏也停了下来，你在失血中失去了生息。")
+                    elif pre_clock_status == "dying" and post_status == "dying":
+                        ds = hero_before_clock.get("death_success", 0)
+                        df = hero_before_clock.get("death_fail", 0)
+                        draft["observations"] = (draft.get("observations", "").rstrip()
+                            + f"\n\n又过去几秒，你仍在生死线上挣扎（撑住 {ds}/3，恶化 {df}/3）。")
             from engine import knowledge_domain
             if not ck["witness_receipt"].get("withheld") and (notice:=knowledge_domain.expiry_receipt(state,after)):
                 ck["outcomes"].append(notice)

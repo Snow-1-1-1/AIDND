@@ -508,8 +508,15 @@ def apply_plan(ctx, state, sources, *, world=None):
             block=(exc.actor,str(exc))
             if exc.actor=="hero" and not any(c.get("name") in request for k,c in state["party"].items() if k!="hero" and c.get("name")):
                 budget=state.get("combat",{}).get("budgets",{}).get(exc.actor,{})
-                hint=f" 剩余移动 {budget.get('feet',0)} 尺，附赠动作 {budget.get('bonus',0)} 次。可回复「结束回合」。" if budget else ""
-                return {"ops":[],"unrolled":f"{card.get('name','主角')}：{exc}。本次行动未执行。"+hint},state,[],[]
+                if budget:
+                    extras=[]
+                    if budget.get("feet",0)>0:extras.append(f"再移动最多 {budget['feet']} 尺")
+                    if budget.get("bonus",0)>0:extras.append("用一次快速附赠行动")
+                    extra_txt=("还可以"+"、".join(extras)+"，或者") if extras else "可以"
+                    hint=f" 你{extra_txt}直接说「过」「就这样」或「结束回合」让下一位行动。"
+                else:
+                    hint=""
+                return {"ops":[],"unrolled":f"{card.get('name','主角')}本回合的主要行动已经用过，这次没能再出手。"+hint},state,[],[]
             if block==prior_block and any(label and label in request for label in labels):
                 return {"ops":[],"unrolled":f"{card.get('name',exc.actor)}：{exc}。本次行动未执行。"},state,[],[]
             prior_block=block
@@ -550,7 +557,7 @@ def apply_plan(ctx, state, sources, *, world=None):
             if errors==3:
                 feedback += "\n【最终修正提示】这是最后一次修正机会。若专用操作（如 help、工具检定或特殊裁定）前提不成立，切勿重复相同报错路径；请改用合法的普通属性检定（不带不成立的 tool/help 字段），或返回空 ops 并在 guidance 中说明缺失前提，由地下城主向玩家自然确认。"
     reason = re.sub(r"\s+", " ", last_error).strip()[:120]
-    if reason and re.search(r"-10000|positions\[|coords|kind 须为|size 须为|ops 需要|Traceback|NoneType|JSON", reason):
-        reason = "部分场景或站位信息未能对齐"
+    if reason and re.search(r"-10000|positions\[|coords|kind 须为|size 须为|ops 需要|Traceback|NoneType|JSON|\{'op':|cast\.targets|object\.holder|位移需要有效战场位置|角色编号不存在", reason):
+        reason = "刚才对你的行动意图或现场目标未能对齐"
     detail = f"（{reason}）" if reason else ""
-    raise deepseek.ModelError(f"本轮动作未通过规则校验{detail}。请补充说明具体做法或重试本回合。")
+    raise deepseek.ModelError(f"本轮动作未通过规则校验{detail}。请补充说明具体做法或换种说法再试一次。")
