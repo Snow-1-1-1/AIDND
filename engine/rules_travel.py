@@ -287,29 +287,40 @@ def track(state,op,party,terrain,out,route,retry=False,ctx=None):
     return success,species if known else ""
 
 
-_KNOWN_ROAD_REQ = re.compile(
-    r"沿(?:着)?(?:大路|大道|商道|南道|公路|主道|主路|官道|大公路|原路)"
-    r"|(?:顺着?|走|回|踏上)(?:原路|大路|大道|商道|南道|官道|主道)"
-    r"|原路(?:返回|折返|回|走)"
-    r"|走回(?:大路|大道|商道|南道|原路)"
-    r"|出镇(?:南|北|东|西)行"
-)
-_OFFROAD_REQ = re.compile(r"荒野|密林|越野|穿林|钻林|抄近道|偏离|摸进去|摸过去|林子里|树林里|山林里|小径外")
+def _corridor_key(origin, destination, campaign_id="lost_mine"):
+    a = _clean_road_origin(origin, campaign_id)
+    a = (_MILESTONE.sub("", a).strip() or a).split(" · ")[0].strip()
+    b = (destination or "").strip().split(" · ")[0].strip()
+    if not a or not b or a == b:
+        return None
+    return tuple(sorted((a, b)))
 
 
-def _on_known_road(op, ctx):
-    if op.get("road") is False or op.get("magical_disorientation") or op.get("map_item"):
+def _is_known_corridor(state, route):
+    key = _corridor_key(route.get("origin", ""), route.get("destination", ""), state.get("campaign_id", "lost_mine"))
+    if not key:
         return False
-    req = (ctx or {}).get("request", "")
-    return bool(req and _KNOWN_ROAD_REQ.search(req) and not _OFFROAD_REQ.search(req))
+    known = state.get("travel", {}).get("known_corridors", [])
+    return list(key) in known or key in known
+
+
+def _remember_corridor(state, route):
+    key = _corridor_key(route.get("origin", ""), route.get("destination", ""), state.get("campaign_id", "lost_mine"))
+    if not key:
+        return
+    corridors = state.setdefault("travel", {}).setdefault("known_corridors", [])
+    pair = list(key)
+    if pair not in corridors:
+        corridors.append(pair)
 
 
 def navigate(state,op,party,terrain,pace,rangers,out,route,ctx=None):
     key=op.get("navigate")
     if not key:return
     checks.require(key in party,"导航员须为同行者。")
-    if op.get("road") or _on_known_road(op,ctx) or rangers and not op.get("magical_disorientation"):
-        out.append("沿明确路线前进。" if (op.get("road") or _on_known_road(op,ctx)) else "自然探索者带队，在偏好地形中保持方向。")
+    known_road = bool(op.get("road") or (op.get("road") is not False and not op.get("magical_disorientation") and not op.get("map_item") and _is_known_corridor(state, route)))
+    if known_road or rangers and not op.get("magical_disorientation"):
+        out.append("沿明确路线前进。" if known_road else "自然探索者带队，在偏好地形中保持方向。")
         return
     dcs,_=physical_dcs(library._ready)
     checks.require(terrain in dcs,"请用野外导航表能确定的实际陆上地形。")
@@ -541,6 +552,8 @@ def apply(state,op,out,sources,ctx=None):
             route.update(arrived=True,total=route["miles"])
             stopped="抵达目的地"
         if moved:
+            if not route.get("lost") and (op.get("road") or route.get("arrived")):
+                _remember_corridor(state, route)
             if route.get("arrived"):route["location"]=route["destination"]
             elif route.get("lost"):route["location"]=_format_lost_location(route["origin"],state.get("campaign_id","lost_mine"))
             else:

@@ -8,7 +8,12 @@ from engine import barbarian_instinct
 from engine import casting
 from engine import characters
 from engine import checks
+from engine import custody as custody_state
 from engine import encounters
+
+
+def custody_pending(state, ctx):
+    return bool(custody_state.active_pending(state, ctx.get("当前地点", ""), state.get("minutes", 0)))
 from engine import oath_atonement
 from engine import rules_bardic
 from engine import rules_build
@@ -420,7 +425,7 @@ def apply_plan(ctx, state, sources, *, world=None):
                          and narration.mechanical_request(request))
                 if hostile or omitted:
                     raise ValueError("交火先实体化现场敌人并提交 start_combat；先攻决出后才能结算攻击或施法。")
-            if not plan["ops"] and narration.mechanical_request(ctx["输入"]):
+            if not plan["ops"] and (narration.mechanical_request(ctx["输入"]) or "custody" in ctx.get("protocol_intents",()) or custody_pending(state,ctx)):
                 omitted = planning.audit_empty_plan(ctx,plan)
                 if omitted:
                     raise ValueError(omitted)

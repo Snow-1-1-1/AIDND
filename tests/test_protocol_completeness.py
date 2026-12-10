@@ -131,6 +131,7 @@ def cases():
     yield case("escape", ctx={"protocol_intents": ["escape"]})
     yield case("fall", ctx={"protocol_intents": ["fall"]})
     yield case("scene_lighting", ctx={"protocol_intents": ["scene_lighting"]})
+    yield case("custody", ctx={"protocol_intents": ["custody"]})
     yield case("recover_ammo", state={"battlefield_ammo": {"营地": {"id": {"箭": 2}}}, "scene_location": "营地"})
     yield case("recover", state={"fallen": [{"status": "dead"}]})
     yield case("leave_stomach", card={"stomach": {"owner": "enemy"}})

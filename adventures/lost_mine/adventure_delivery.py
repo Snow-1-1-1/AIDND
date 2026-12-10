@@ -130,8 +130,7 @@ def guard_plan(state, ops, ctx):
     if not shop_location(ctx.get("当前地点", "")):
         return
     request = ctx.get("输入", "")
-    reward = r"护送|护送费|交货|签收|交车|货车|补给|运送|(?:送货|这趟|这次).{0,4}报酬|(?<!借款)(?<!赎金)(?:报酬|工钱|那笔钱)"
-    non_escort = r"借款|借钱|借取|借出|借给|垫付|垫出|赎金|押金|退还|归还|钱袋"
+    escort_fee = r"护送|交货|签收|交车|货车|补给|运送"
     coins = {"金币", "银币", "铜币", "铂金币", "银金币"}
     for op in ops:
         if op.get("op") == "barthen_delivery":
@@ -139,12 +138,9 @@ def guard_plan(state, ops, ctx):
             counter_ready = bool(re.search(r"结账|十枚金币|签收|核对|货单|收货|补给", recent_dm) and re.search(r"好|行|可以|走吧|进铺子|对得上|拿钱|领钱|结账|同意|没问题", request))
             if (not HANDOVER.search(request) and not counter_ready) or re.search("声称|谎称|假装|假如|如果|听说|有没有|不交|先不交|暂不交|[？?]", request):
                 raise ValueError("巴森的交货登记需要玩家表明确实把车货移交给店主。")
-        if op.get("op") == "item" and op.get("item") in coins and isinstance(op.get("quantity"), int) and op["quantity"] > 0:
-            reason_txt = str(op.get("reason", ""))
-            claims_escort = bool(re.search(reward, reason_txt) or re.search(reward, request))
-            is_loan_or_ransom = bool(re.search(non_escort, reason_txt) and not re.search(r"护送|交货|签收|交车|货车|补给", reason_txt))
-            if claims_escort and not is_loan_or_ransom:
-                raise ValueError("这项护送的金币须在巴森收货时由 barthen_delivery 结算。")
+        if (op.get("op") == "item" and op.get("item") in coins and isinstance(op.get("quantity"), int) and op["quantity"] > 0
+                and (re.search(escort_fee, str(op.get("reason", ""))) or re.search(escort_fee, request))):
+            raise ValueError("这项护送的金币须在巴森收货时由 barthen_delivery 结算。")
 
 
 def observe(state, ctx, draft):

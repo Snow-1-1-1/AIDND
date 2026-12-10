@@ -5,6 +5,7 @@ from dm import spell_case
 from dm import retrieval
 from engine import characters
 from engine import checks
+from engine import custody as custody_state
 from engine import initiative
 from engine import rules_alarm
 from engine import rules_bardic
@@ -31,6 +32,7 @@ from engine import rules_travel
 from engine import transactions
 from adventures import hooks as adventure_hooks
 from dm import local_handlers
+from dm import protocol_commands
 
 
 
@@ -142,89 +144,9 @@ def _run(action_id, text):
 
             persistence.advance(action_id,stage,"resolved",adventure_hooks.for_campaign(world).adventure_trail.resolve_fall(text,state,world))
             continue
-        if stage=="new" and (inventory:=library_trade.inventory_query(text,state,world) or library_trade.uncertain_purchase(text,state,world) or player_catalog.equipment_query(text,state,world)):
-            persistence.advance(action_id,stage,"resolved",inventory)
+        if stage=="new" and (cmd:=protocol_commands.checkpoint(text,state,world,recent)):
+            persistence.advance(action_id,stage,"resolved",cmd)
             continue
-        if stage=="new" and (prepared:=daily_magic.prepared_list(text,state,world) or daily_magic.spellbook_list(text,state,world)):
-            persistence.advance(action_id,stage,"resolved",prepared)
-            continue
-        if stage=="new" and "用语言学家专长选择" in text:
-            from dm import player_languages
-            if ruling:=player_languages.creation_ruling(text,state,world):
-                persistence.advance(action_id,stage,"resolved",ruling)
-                continue
-        if stage=="new" and (reading:=handbook.named_reading(text,recent)):
-            reply,evidence=reading
-            persistence.advance(action_id,stage,"resolved",{"sources":[],"evidence":evidence,"state":state,"world":world,"plan":{},"outcomes":[],"fixed_reply":reply})
-            continue
-        if stage=="new" and "我以仪式施放鉴定术" in text and (materials:=rules_divination.chosen_identify_materials(text)):
-            hero=state["party"].get("hero")
-            if hero and handbook.explicit_action(text):
-                try:
-                    rules_divination.identify_material(hero,materials[0],materials,set().union(*characters.CLASS_FOCI.values()))
-                except ValueError as exc:
-                    hit=library.read(rules_divination.REF["鉴定术"])
-                    quote=next(line for line in hit["text"].splitlines() if "珍珠" in line)
-                    persistence.advance(action_id,stage,"resolved",{"sources":[hit],"state":state,"world":world,"plan":{},"outcomes":[],
-                            "evidence":[{"id":hit["id"],"title":hit["title"],"quote":quote}],"fixed_reply":str(exc)})
-                    continue
-        if stage=="new" and (activation:=local_actions.fighter_activation(text,state,world)):
-            persistence.advance(action_id,stage,"resolved",activation)
-            continue
-        if stage=="new" and (spell:=state["party"].get("hero",{}).get("concentration")):
-            name=re.escape(spell)
-            end=r"(?:主动)?(?:结束|解除|停止|放弃)专注"
-            stop=rf"(?:停止|中止|放弃)(?:施展|施放|施法|维持)?[「《]?{name}[」》]?"
-            if re.fullmatch(rf"我?(?:{end}(?:[，,]\s*{stop})?|{stop})[。！!]*",text.strip()):
-                outcome=transactions.apply(state,[{"op":"end_concentration","actor":"hero"}])
-                persistence.advance(action_id,stage,"resolved",{"state":state,"world":world,"sources":[],"plan":{},
-                        "outcomes":outcome,"fixed_reply":f"你结束了对「{spell}」的专注。"})
-                continue
-            if (spell==rules_long_cast.PRAYER
-                    and state["party"]["hero"].get("long_cast",{}).get("spell")==spell
-                    and re.fullmatch(r"我?(?:继续|接着)(?:祷告|祈祷|(?:施展|维持|吟唱)治疗祷言)(?:[，,]用这[一个]*回合的动作维持治疗祷言)?[。！!]*",text.strip())):
-                try:
-                    started=state["minutes"]
-                    outcome=transactions.apply(state,[{"op":"continue_cast","actor":"hero"}],user_request=text)
-                    reply="\n".join(outcome)
-                    world["elapsed"]=round(world["elapsed"]+state["minutes"]-started,2)
-                except ValueError as exc:
-                    outcome=[]
-                    reply=str(exc)
-                persistence.advance(action_id,stage,"resolved",{"state":state,"world":world,"sources":[],"plan":{},
-                        "outcomes":outcome,"fixed_reply":reply})
-                continue
-        if stage=="new" and (container:=local_actions.carried_container(text,state,world)):
-            persistence.advance(action_id,stage,"resolved",container)
-            continue
-        if stage=="new" and (prop:=quick_build.legacy_scam_prop(text,state,world)):
-            persistence.advance(action_id,stage,"resolved",prop)
-            continue
-        slot=action_plans.EXPLICIT_SLOT.fullmatch(text.strip()) if stage=="new" and state["party"].get("hero") else None
-        if slot and (problem:=action_plans.cast_identity_problem(slot,state["party"]["hero"])):
-            hit=library.read("phb:r164-917")
-            quote=hit["text"].split("你每一个已知法术",1)[1].split("。",1)[0]
-            persistence.advance(action_id,stage,"resolved",{"state":state,"world":world,"plan":{},"outcomes":[],"sources":[hit],
-                    "evidence":[{"id":hit["id"],"title":hit["title"],"quote":"你每一个已知法术"+quote+"。"}],
-                    "fixed_reply":problem})
-            continue
-        if slot and slot["pool"]!="法术位":
-            from engine.trade import _number
-            rank=_number(slot["rank"])
-            card=state["party"]["hero"]
-            slots=card.get("slots",[])
-            pact=rules_build.pact_slot_display(card)
-            contractual=slot["pool"].startswith("契约")
-            if contractual:
-                available=(pact.get("rank")==rank and pact.get("remaining",0)>0) or (rank==3 and pact.get("pearl_slots",0)>0)
-            else:
-                available=not pact.get("standalone") and len(slots)>=rank and slots[rank-1]>0
-            if not available:
-                hit=library.read("phb:p107-s6:1" if contractual else "phb:p201-s5:1")
-                persistence.advance(action_id,stage,"resolved",{"state":state,"world":world,"plan":{},"outcomes":[],"sources":[hit],
-                    "evidence":[{"id":hit["id"],"title":hit["title"],"quote":hit["text"].split("。",1)[0]+"。"}],
-                    "fixed_reply":f"你的 {rank} 环{slot['pool']}剩余 0 格，这次施法没有开始。"})
-                continue
         if stage=="new" and (handled:=local_handlers.checkpoint(text,state,world,recent,local_handlers.PREPARATION_AND_INVENTORY)):
             persistence.advance(action_id,stage,"resolved",handled)
             continue
@@ -424,6 +346,7 @@ def _run(action_id, text):
                 continue
             topic=recall.get("topic","") if isinstance(recall,dict) else recall
             data = {"sources":sources,"recall":topic,"missing":missing,"mode":mode,"ground":isinstance(recall,dict),
+                    "time_skip":recall.get("time_skip","none") if isinstance(recall,dict) else "none",
                     "operation_choices":recall.get("operation_choices",[]) if isinstance(recall,dict) else [],
                     "protocol_intents":recall.get("protocol_intents",[]) if isinstance(recall,dict) else [],
                     "route_hint":recall.get("route_hint","沿用") if isinstance(recall,dict) else "沿用"}
@@ -455,6 +378,7 @@ def _run(action_id, text):
         if ck.get("wager"):ctx["本轮约定比赛"]=ck["wager"]
         ctx["operation_choices"]=ck.get("operation_choices",[])
         ctx["protocol_intents"]=ck.get("protocol_intents",[])
+        ctx["time_skip"]=ck.get("time_skip","none")
         ctx["玩家选择的路线"]=ck.get("route_hint","沿用")
         if ck.get("missing"):
             ctx["无法执行的部分"] = {"不存在于背包的声称持有物":ck["missing"],"处理":"忽略依赖该物品的动作。明确说明缺少该物。"}
@@ -465,7 +389,11 @@ def _run(action_id, text):
                 continue
             if (not ck.get("wager") and check_request.intent(text)!="current" and not rules_downtime.research.undertaking(text) and world.get("epoch",0)==0 and worldbook.recalling_terms(text,world.get("story")) and not state.get("combat",{}).get("active") and not ck.get("missing")):
                 plan,new_state,outcomes,rolls={"ops":[],"recap":True,"guidance":"复述已经约定的事实，保留玩家决定是否动身、接取或交付的权利。"},state,[],[]
-            elif ck.get("mode")=="交谈" and not narration.mechanical_request(text) and not narration.continuation_needs_plan(text,recent) and not spell_case.requested_spell(ctx,state) and not state.get("combat",{}).get("active") and not ck.get("missing"):
+            elif (ck.get("mode")=="交谈" and not narration.mechanical_request(text)
+                    and "custody" not in ctx.get("protocol_intents",())
+                    and not custody_state.active_pending(state,world["location"],state.get("minutes",0))
+                    and not spell_case.requested_spell(ctx,state)
+                    and not state.get("combat",{}).get("active") and not ck.get("missing")):
                 plan,new_state,outcomes,rolls={"ops":[],"guidance":"仅叙述对话或普通观察。若需要检定、支出或选择，停在其前。"},state,[],[]
             else:
                 plan, new_state, outcomes, rolls = action_plans.apply_plan(ctx,state,ck["sources"],world=world)

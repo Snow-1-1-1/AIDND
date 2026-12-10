@@ -1,4 +1,5 @@
 from engine import checks
+from engine import custody as custody_state
 from engine import encounters
 from engine import rules_alarm
 from engine import rules_conditions
@@ -43,9 +44,11 @@ MEMORY_SCHEMA = """你在桌边直接主持。先写当前主角实际读到的�
 {"observations":"最终呈现给玩家的自然中文。通常1至3段。交代已发生的动作、能察觉的结果，停在玩家的下一个选择。NPC可说话。只陈述主角知道什么，不替主角作答、猜测内心或决定下一步。",
  "location":"本轮结束地点（保持简明 1 至 3 层，例如「凡达林南道 · 货车旁」，勿把历次地点前缀不断叠加变长）","minutes":0,
  "offers":[{"actor":"hero","side":"buy或sell（从队员视角）","merchant":"商人名","item":"手册物品名","lots":1,"amount_cp":40,"witness":"商人公开报出物品与总价的原句"}],
+ "transfers":[{"actor":"hero","direction":"receive或give","counterparty":"对方人物名","item":"物品或金币","quantity":50,"escrow":false,"condition":"赎回条件，非抵押留空","reason":"事由","witness":"从observations逐字复制的原句"}],
  "memories":[{"kind":"event|npc|thread|secret|clue|ruling","topic":"稳定主题","text":"一个新增事实","source":"由来",
  "audience":"hero或dm","witness":"公开记录必填，从observations逐字复制能独立理解的连续的一两句话","anchor":"原创线索对应秘密topic，模组线索写实际资料id，其余省略"}]}
 当商人明确向队员提出尚未成交的具体报价，把品名、份数、成交总价写进商人原话，并登记 offers，供下回合接受。已经结清或尚未报出金额则 offers 填 []。
+当NPC在非买卖情境中（如借款、垫付、奖赏、交付信物、要求抵押）把具体钱物摆到主角面前或谈妥等待下回合收下/交出、但本轮引擎尚未通过 custody/item 结清时，必须把该笔待交接实物登记进 transfers（正文停在钱物摆在面前或待交接状态，不得提前写已经收进怀里或已被拿走）；若本轮已通过 custody/item 结清入账，则正文须如实描写已经收下/入袋或已交出，且 transfers 填 []；尚未明确数量或未同意交付时 transfers 填 []。
 队员正在赎罪试炼时，依据已经发生的场景和结算判断目标。真正满足完成条件后，用角色名、既定试炼名明确叙述成功；尚在进行或已经失败就写实际进展。
 玩家日志逐字使用 witness。优先用段落编号"P1"/"P2"作为witness，表示直接摘取observations以空行隔开的第几段。也可以逐字复制一个短原句。所有新增的重要承诺、线索、情报须在 observations 中实际说出或看到，然后再写公开记录；仅记录有后续价值的线索、承诺、人物关系或局势变故，不必把纯清点钱袋物品或普通赶路流水写入 memories。新角色只能获得本轮现场见证、实际收到的物证或由 NPC 亲口告诉的事；前任的隐秘知识不能作为现任的记忆。
 只在场景和角色兴趣适合时自然创造伏笔。首次出现原创真实线索时，写一项 kind:clue（可感迹象）及一项 kind:secret（幕后答案），在 secret.topic 中为谜事取名，再把这个名字逐字复制到 clue.anchor；clue.topic 单独描述玩家看见的迹象。已有秘密沿用原 topic。秘密必须写明下列字段：
@@ -124,20 +127,15 @@ def clean_scene_labels(draft):
 
 def return_time(ctx):
     text=ctx.get("输入","")
-    plain=re.sub(r"[「『“\"][^」』”\"]*[」』”\"]","",text)
-    if not re.search(r"(?:第二天|次日|翌日|隔天|明天).{0,14}(?:回到|回来|回访|重返|来访|拜访|赴约|登门)|(?:等到|一直等到)(?:第二天|次日|翌日|明天)",plain):
+    time_skip=ctx.get("time_skip")
+    if time_skip=="none":
         return 0
-    # Spoken promises, proposals, conditions, and deadlines ("我说……明天中午前回来")
-    # are dialogue/commitments, NOT an actual overnight time-skip.
-    if re.search(
-        r"如果|假如|要是|"
-        r"(?:明天|次日|翌日|第二天).{0,8}(?:前|之前|以前|为止)|"
-        r"^(?:我)?(?:说|说道|回道|答道|提议|承诺|保证|答应|告诉|告知|回复|答复|回应|喊道?|表态|表示|开条件|谈条件|讲条件|写明|立据|写字据|跟.{1,8}说|对.{1,8}说|向.{1,8}说)|"
-        r"(?:约好|约定|商定|答应|承诺|保证|提议|让他|让她|请他|请她|告诉他|告诉她|告诉|打算|计划|准备|想要|字据|欠据|条约|我说).{0,24}(?:明天|次日|翌日|第二天)|"
-        r"问.{0,9}(?:明天|第二天).{0,6}(?:能否|是否|会不会)",
-        plain.strip(),
-    ):
-        return 0
+    if time_skip!="next_day_return":
+        # Legacy fallback when called directly without lookup_hints semantic classification.
+        if not re.search(r"(?:第二天|次日|翌日|隔天|明天).{0,14}(?:回到|回来|回访|重返|来访|拜访|赴约|登门)|(?:等到|一直等到)(?:第二天|次日|翌日|明天)",text):
+            return 0
+        if re.search(r"如果|假如|(?:约好|约定他|让他|让她|请他|请她|告诉他|答应他|打算|计划).{0,8}(?:明天|次日|第二天)|问.{0,9}(?:明天|第二天).{0,6}(?:能否|是否|会不会)",text):
+            return 0
     now=ctx.get("累计游戏分钟",0)
     facts=[f for name,p in ctx.get("主线与人物",{}).get("相关人物档案",{}).items() for f in p.get("当前事实",[])
            if f.get("place")==ctx.get("当前地点") or name in text or any(a in text for a in p.get("别名",[]))]
@@ -262,36 +260,14 @@ def _validate_scene(draft, ctx, state=None, *, last_attempt=False):
     return journey_miles
 
 
-_SHORT_CONTINUATION = re.compile(
-    r"^\s*(?:我)?(?:继续|接着(?:来|做|办|说)?|好(?:的|吧)?|行(?:吧)?|成|可以|同意|成交|认了|按手印|签字|就(?:这样|这么办|照办|按这个来|听你的)|拿走|收下)[。！!\s]*$"
-)
-_PENDING_TRANSFER_SCENE = re.compile(
-    r"(?:金币|银币|铜币|钱袋|钱箱|字据|欠据|法术书|信物|押在我|作押|抵押)"
-    r"|(?:推到|推给|递给|递来|搁在|码在|摆在|数进|塞进|交给你|先拿着|你拿走|我收着)"
-)
-_DRAFT_CUSTODY_CHANGE = re.compile(
-    r"(?:收进怀|揣进|装进(?:包|背包|怀)|塞进(?:怀|包|口袋)|一枚不少|沉甸甸|抽了出来|往.{0,4}怀里一塞|我收着|收进账|交给你了|推给你|递进你手|接过.{0,8}(?:钱袋|金币|银币|铜币|书|剑|杖|药|包)|把.{0,10}(?:钱袋|金币|银币|铜币|法术书|册子).{0,8}(?:收好|收进|揣进|递给|交给|押给|抽走|拿走))"
-    r"|(?:[一二两三四五六七八九十百千\d]+\s*(?:枚|个)?(?:金币|银币|铜币))"
-)
-
-
-def continuation_needs_plan(text, recent):
-    """Short confirmations right after an NPC offered money/items must run the planner."""
-    if not text or not _SHORT_CONTINUATION.fullmatch(text.strip()):
-        return False
-    last_dm = next((m.get("text", "") for m in reversed(recent or ()) if m.get("role") == "assistant"), "")
-    return bool(last_dm and _PENDING_TRANSFER_SCENE.search(last_dm))
-
-
-def draft_claims_custody_change(scene):
-    """True when prose mentions concrete coin counts or physical item/money handovers."""
-    return bool(isinstance(scene, str) and _DRAFT_CUSTODY_CHANGE.search(scene))
-
-
-def _needs_review(ctx, plan, public, draft=None):
+def _needs_review(ctx, plan, public, state=None, draft=None):
     if public or plan.get("ops"):
         return True
-    if draft and draft_claims_custody_change(draft.get("observations", "")):
+    if "custody" in ctx.get("protocol_intents", ()):
+        return True
+    if state and custody_state.active_pending(state, ctx.get("当前地点", ""), state.get("minutes", 0)):
+        return True
+    if draft and draft.get("transfers"):
         return True
     # Longer downtime matters even when the player requests no mechanical rest.
     return mechanical_request(ctx.get("输入","")) or bool(re.search(r"(?:[两一二三四五六七八九十半\d]+\s*(?:天|日|夜|晚|周|月|小时))", ctx.get("输入","")))
@@ -322,7 +298,7 @@ def mechanical_request(text):
     if oath_atonement.action_request(text):return True
     from engine import protocols
     if protocols.is_hostile_declaration(text):return True
-    return bool(re.search(r"买|卖|购|收购|付款|交钱|成交|交易|金币|银币|铜币|钱袋|施放|施展|施法|释放|攻击|射击|掷骰|休息|长休|短休|升级|装备|建卡|创建|治疗|领取|领走|捡|拾|接过|收下|收好|收起来|拿起|拿上|拿走|带走|装进包|装进背包|放进背包|收进|装进|塞进|揣进|点清|押给|抵押|作押|质押|当信物|留作信物|留给|交给|递给|交出|交还|还给|借钱|借款|借到|借来|消耗|售出",text))
+    return bool(re.search(r"买|卖|购|收购|付款|交钱|成交|交易|金币|施放|施展|施法|释放|攻击|射击|掷骰|休息|长休|短休|升级|装备|建卡|创建|治疗|领取|捡|拾|接过|收下|收起来|拿起|装进包|装进背包|放进背包|消耗|售出",text))
 
 
 def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=None, hearing=None, journey_miles=None):
@@ -342,7 +318,7 @@ def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=No
                     raise ValueError("个人听闻只确认各人是否听见雷声。删去缺少现场依据的方位或震感："+detail[0])
     elapsed = max(0,state.get("minutes",0)-before.get("minutes",0))
     guide="""你核对游戏的最终叙述和记账。仅返回 JSON {"ok":true,"issues":""} 或 {"ok":false,"issues":"直接指出具体矛盾，以及应按何种已发生的事实修订"}。
-引擎结算具有权威。「已发生的权威结算」既含玩家动作，也含先攻决出后敌方或同伴在非玩家回合中已实际执行的移动、攻击、施法与伤害——凡已出现在「已发生的权威结算」里的行动与伤害，正文必须如实描写，不得仅因「执行的动作」里只有 start_combat 而误判矛盾。若玩家先攻落后于敌方而被抢先行动或击倒，允许描写玩家起势、抬手准备或动作被打断（只要明确未完成施法、未产生法术效果或伤害即可），不要对此类起势描写判矛盾。只有在「已发生的权威结算」里确实未发生任何攻击或敌对施法时，才不得宣告命中、法术喷发、伤害或击倒、应停在双方就位。本轮没有trade或item操作时，本轮场景不得叙述钱货已交付、物品或钱袋已经被主角收进怀里/到手/清点为更高数额，也不得叙述主角把随身物品（如法术书、武器、道具、钱币）实际交出或被NPC拿走收起；没有cast等相应操作时不能叙述本轮实际施法。可呈现未完成的前置条件或物品仍留在原处/柜台上。核对文本中声称的主角身上/怀里/钱袋中的金币与剩余背包数量，必须与结算后行囊严格一致。provisions 是实物装载与饮食，travel.forage 仅发现当地食水；按实际扣除与分配区分现场存量、容器内水量和每人已摄入量。检查物品名称与数量、成交价（1金币=10银币=100铜币）、是否已完成、法术/生命/休息/死亡状态、行动与检定成败。已入账的成交不能叙成还在还价或让玩家再决定；不得把失败写成成功、把未花费写成已经花费。不需要在正文逐项重复引擎的数值。
+引擎结算具有权威。「已发生的权威结算」既含玩家动作，也含先攻决出后敌方或同伴在非玩家回合中已实际执行的移动、攻击、施法与伤害——凡已出现在「已发生的权威结算」里的行动与伤害，正文必须如实描写，不得仅因「执行的动作」里只有 start_combat 而误判矛盾。若玩家先攻落后于敌方而被抢先行动或击倒，允许描写玩家起势、抬手准备或动作被打断（只要明确未完成施法、未产生法术效果或伤害即可），不要对此类起势描写判矛盾。只有在「已发生的权威结算」里确实未发生任何攻击或敌对施法时，才不得宣告命中、法术喷发、伤害或击倒、应停在双方就位。本轮没有trade、item或custody操作时，本轮场景不得叙述钱货已交付、物品或钱袋已经被主角收进怀里/到手/清点为更高数额，也不得叙述主角把随身物品实际交出或被NPC拿走收起；没有cast等相应操作时不能叙述本轮实际施法。若「待交接实物（尚未入账）」中仍有未结清项，正文须停留在物品摆在原处或柜台上等待交接的状态；「当前抵押托管在外（不在背包）」中的物品已不在主角行囊中。核对文本中声称的主角持有数量，不得超出「结算后行囊」实际总数（例如行囊共60枚金币时，单独清点其中50枚赎金袋属于合理子集，不算矛盾；但行囊只有10枚时不得写成拥有或清点出50枚）。provisions 是实物装载与饮食，travel.forage 仅发现当地食水；按实际扣除与分配区分现场存量、容器内水量和每人已摄入量。检查物品名称与数量、成交价（1金币=10银币=100铜币）、是否已完成、法术/生命/休息/死亡状态、行动与检定成败。已入账的成交不能叙成还在还价或让玩家再决定；不得把失败写成成功、把未花费写成已经花费。不需要在正文逐项重复引擎的数值。
 检查实际经过的时间。赴约最低分钟若为正，表示玩家明确从上次现场等到次日，本轮合计包含两次会面之间的整段时间。传入的引擎耗时是本轮最低耗时，minutes是场景本轮合计；最终用两者较大值。如果行动用了更长的剧情时间，minutes必须充分包括整段。明确在旅店住了两晚后到了第三天，不可能只过去8小时；住若干晚需要跨相邻夜晚。不把过去传闻、未来期限或尚未做的计划算在本轮内。若等待被事件提前打断，则只计实际经过的时间。若「场景本轮合计分钟」达到360分钟以上（超过6小时或跨夜），正文必须明确描写这段时间的流逝或昼夜交替，不得在只写了数分钟当面交谈的场景里悄然推进数小时。同时核对正文的天色、日照、早晚与昼夜描写是否与「本轮开始世界时间」「本轮结束世界时间」相符，不得把清晨写成日落或把白昼写成深夜。
 逐项核对保管承诺，逐句查正文、对白及对昨夜的追述。人物自称“一夜没动”不能抵消随后描述的触摸或重新收放。承诺不碰的物件不能凭手感获得新线索；留在原处和不触碰是两个独立条件。玩家回访问变化时，若承诺物品留在原处，场景却取出、转交或挪动，须指出原句并要求改写；允许观察、打开容器或玩家明确授权的移动。隔柜听声和看见朝外表面的痕迹都可直接发生，不能仅因观察距离近就推断曾触碰。
 若传入辨认依据，核对正文及拟写入的记忆。成功可以凭知识认出原文指定的对象；新增可复查的身份证据（例如铭文、家徽、署名）须在现场原文或此前已见事实中有依据。检定只揭示身份或传说；不能顺带确认原文没有的可调查痕迹，或替既有现象补设成因（如地基被暗中撬动），除非此前事实已记载该变化。失败时保留未辨认的信息。氛围描写和人物感想不需要逐字对应。
@@ -358,6 +334,8 @@ def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=No
            "本轮开始时的持续规则":[(v.get("name"),v.get("subject")) for v in before.get("book_bindings",{}).values()],
            "本轮结算后仍在的持续规则":[(v.get("name"),v.get("subject")) for v in state.get("book_bindings",{}).values()],
          "结算后行囊":{k:v.get("inventory",{}) for k,v in state.get("party",{}).items()},
+         **({"待交接实物（尚未入账）":custody_state.active_pending(state,ctx.get("当前地点",""),state.get("minutes",0))} if custody_state.active_pending(state,ctx.get("当前地点",""),state.get("minutes",0)) else {}),
+         **({"当前抵押托管在外（不在背包）":custody_state.active_escrow(state)} if custody_state.active_escrow(state) else {}),
          **({"个人听闻记录":hearing,"已有现场见闻":[m.get("text") for m in ctx.get("世界档案",[]) if m.get("visible")][-8:],
              "听闻回合待记事实":draft.get("memories",[])} if hearing else {}),
          **({"辨认依据":recognition,"待记事实":draft.get("memories",[])} if recognition else {}),
@@ -640,6 +618,10 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
                    结算后战局=state.get("combat"),现场探索法术=rules_exploration_magic.context(state,ctx.get("当前地点",state.get("scene_location",""))))
     if ground:=retrieval.visible_ground(state,state.get("scene_location") or ctx.get("当前地点")):
         request["结算后现场地面物件"]=ground
+    if pending_tx:=custody_state.active_pending(state,state.get("scene_location") or ctx.get("当前地点",""),state.get("minutes",0)):
+        request["待交接实物（尚未入账）"]=pending_tx
+    if escrowed:=custody_state.active_escrow(state):
+        request["当前抵押托管在外（不在背包）"]=escrowed
     ops=plan.get("ops",[])
     affected=[o.get("merchant") for o in ops if o.get("op")=="trade"]
     affected.extend(o.get("npc") for o in ops if o.get("op")=="social_request")
@@ -789,7 +771,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             custody=[row for row in request.get("回访时仍须核对的承诺",[])
                      if re.search(r"保管|留在|留置|不碰|不动|不交|原处|原位|代管",row[1])]
             hearing=request.get("最近雷鸣的个人听闻")
-            if hearing or recognition or custody or ctx.get("权威角色与战局",{}).get("沉默术对本轮对白的影响") or _needs_review(ctx,plan,public,draft):
+            if hearing or recognition or custody or ctx.get("权威角色与战局",{}).get("沉默术对本轮对白的影响") or _needs_review(ctx,plan,public,state,draft):
                 _review_scene(ctx,plan,public,state,draft,custody=custody,recognition=recognition,hearing=hearing,journey_miles=journey_miles)
             if not draft.get("offers") and not any(o.get("op")=="trade" for o in plan.get("ops",[])):
                 # Spoken offers often use pronouns ("这捆，四十铜") after a
@@ -804,14 +786,19 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
                         "买卖标的可以由玩家本轮提问确定。不得用玩家声称的价格作依据。",
                         {"场景":draft["observations"],"玩家提问":ctx["输入"]}, temperature=0)
                     draft["offers"] = parsed.get("offers",[])
-            # Validate both kinds of contract against one accepted scene.
-            # A rejected rewrite cannot leave a quote available on the next attempt.
+            # Validate contracts against one accepted scene.
+            # A rejected rewrite cannot leave a quote or transfer available on the next attempt.
             accepted=dict(state)
             try:
                 library_trade.record_offers(accepted,draft,ctx)
             except ValueError:
                 if attempt<2:raise
                 draft["offers"]=[]
+            try:
+                custody_state.record_pending(accepted,draft,ctx)
+            except ValueError:
+                if attempt<2:raise
+                draft["transfers"]=[]
             if work_guide or state.get("downtime_offers"):
                 try:rules_downtime.record_offers(accepted,draft,ctx)
                 except ValueError:
@@ -819,7 +806,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
                     # Preserve the witnessed conversation without awarding an
                     # unverified contract. The player can clarify it in play.
                     draft["work_offers"]=[]
-            for key in ("market_offers","downtime_offers"):
+            for key in ("market_offers","downtime_offers","pending_transfers"):
                 if key in accepted:state[key]=accepted[key]
             for field in ("trail_witnesses","personal_observer"):draft.pop(field,None)
             draft["canonical_scene"] = True

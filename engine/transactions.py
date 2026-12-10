@@ -8,6 +8,7 @@ from engine import item_actions as book_actions
 from engine import rules_build as build
 from engine import rules_conditions as conditions
 from engine import rules_help as cooperation
+from engine import custody
 import copy
 from engine import rules_divination as divination
 from engine import rules_dmg_options as dmg_options
@@ -514,6 +515,8 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
         elif kind=="ranger_choice":
             rules_ranger.finish_choice(checks.actor(updated,op.get("actor","hero")),op,user_request)
             out.append("游侠已依原有宿敌名额补记选择。")
+        elif kind=="custody":
+            custody.apply(updated,op,out)
         else:
             if op.get("hidden") and kind in {"ruling","effect","spawn"}:
                 secret=[]; start=len(updated["rolls"])

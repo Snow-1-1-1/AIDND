@@ -247,6 +247,8 @@ def process(state,op,out,sources,*,ki_movement=False):
         checks.require(not re.search(r"购买|购入|售出|卖给",reason),"买卖必须使用 trade，按手册价格结算")
         c["inventory"][name]=qty
         c.setdefault("inventory_history",[]).append({"item":name,"quantity":change,"source":reason})
+        from engine import custody
+        custody.consume_matching_pending(state,key,name,change)
         if change<0 and qty==1 and all(c.get("hands",{}).get(slot)==name for slot in ("main","off")):
             build.equip_hands(c,{"off":""})
         if not qty:
