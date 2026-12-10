@@ -62,7 +62,8 @@ class SavedTurnTests(unittest.TestCase):
         result=campaign.snapshot()
         msg=result["messages"][-1]
         rows=[(line,faces) for line,faces in zip(msg["rolls"],msg["faces_by_row"]) if faces]
-        self.assertEqual(rows,[("充能耗尽：d20 [1]",[1])])
+        self.assertEqual(rows,[("充能耗尽（判定）：投出 1",[1])])
+        self.assertIn("充能耗尽：d20 [1]",msg["rolls_raw"])
         self.assertFalse(result["party"]["hero"]["inventory"].get(item))
 
     def test_old_dead_character_sheet_drops_stale_attunement(self):

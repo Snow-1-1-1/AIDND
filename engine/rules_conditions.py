@@ -426,7 +426,8 @@ def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
         raise ValueError("当前不在战棋战斗中，无需提交 move 操作；非战斗下的走动、退回或调整站位请返回空 ops，由叙事直接演出。")
     checks.require(key in combat["positions"],"位移需要有效战场位置")
     budget=initiative.turn_budget(state,key);current=combat["positions"][key]
-    end=geo.destination(current,op,combat["positions"])
+    max_feet=budget["feet"] if (budget and not forced) else None
+    end=geo.destination(current,op,combat["positions"],max_feet=max_feet)
     x,y,z=geo.to_xyz(end)
     x=adventure_hooks.for_campaign(state).movement_endpoint(state,key,x,forced or up_to)
     spatial=isinstance(current,(list,tuple)) or isinstance(end,(list,tuple))
@@ -544,7 +545,7 @@ def move(state,key,op,out,forced=False,*,reaction=False,up_to=False):
         dest=geo.shift(state["combat"]["positions"][drag],*geo.delta(current,end))
         move(state,drag,{"to":dest},out,forced=True)
     release_grapples(state)
-    out.append(f"{c['name']}{'被移动' if forced else '移动'}{abs(feet)}尺。")
+    out.append(f"{c['name']}{'被移动' if forced else '移动'}{geo.format_feet(abs(feet))}尺。")
 
 
 def bind_rule_extensions(

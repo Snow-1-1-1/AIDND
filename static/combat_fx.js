@@ -901,11 +901,12 @@
   }
 
   function runChoreography(msg, stage) {
-    if (reducedMotion() || !msg?.rolls?.length) return;
+    const rollLines = msg?.rolls_raw?.length ? msg.rolls_raw : msg?.rolls;
+    if (reducedMotion() || !rollLines?.length) return;
     clearPending();
     lastCombatMsg = msg;
     const stageVisible = !!(stage?.fxLayer && stage?.battleMap && stage.battleMap.offsetParent !== null);
-    const events = parseTurnEvents(msg.rolls, stage?.unitMarks || []);
+    const events = parseTurnEvents(rollLines, stage?.unitMarks || []);
     if (!stageVisible) {
       // Combat just ended or map is folded: still play celebratory level-up / kill chimes!
       if (events.some(e => e.kind === "levelup")) window.tabletopFX?.play("crit");
@@ -920,12 +921,13 @@
   }
 
   function playTurn(msg, inCombat = true) {
-    if (!msg?.rolls?.length) return;
+    const rollLines = msg?.rolls_raw?.length ? msg.rolls_raw : msg?.rolls;
+    if (!rollLines?.length) return;
     lastCombatMsg = msg;
     if (lastStage) runChoreography(msg, lastStage);
     else if (inCombat) queuedTurnMsg = msg;
     else {
-      const txt = msg.rolls.join(" ");
+      const txt = rollLines.join(" ");
       if (/已满足升至\s*\d+\s*级门槛/.test(txt)) window.tabletopFX?.play("crit");
       else if (/EXP/.test(txt)) window.tabletopFX?.play("kill");
     }

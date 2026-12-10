@@ -313,7 +313,16 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
     checks.require((isinstance(reroll_low,bool) or reroll_low=="ask") and (not reroll_low or can_reroll_low),"巨武器战斗重掷须有该风格，并双手持用双手或两用近战武器。")
     dist=hiding.attack_distance(state,a,b,op)
     bonus_reach=maneuvers.prepare(state,op,long_range<=10,reach,out)
-    checks.require(dist<=long_range+bonus_reach,f"目标在{dist}尺外，超过{weapon}范围")
+    max_range=long_range+bonus_reach
+    if dist>max_range+1e-6:
+        dist_txt=geo.format_feet(dist)
+        range_txt=geo.format_feet(max_range)
+        if budget and budget.get("feet",0)>0:
+            rem_txt=geo.format_feet(budget["feet"])
+            if dist-max_range<=budget["feet"]+1e-6:
+                raise ValueError(f"目标在{dist_txt}尺外，超过{weapon}范围（{range_txt}尺）；{me['name']}本回合仍有{rem_txt}尺移动力。若玩家要求先贴近再攻击，请先提交 move(actor='{a}', toward='{b}', reach={max_range}) 再 attack。")
+            raise ValueError(f"目标在{dist_txt}尺外，超过{weapon}范围（{range_txt}尺），即便用尽本回合剩余{rem_txt}尺移动力也够不到；可先 move(toward='{b}') 靠近或改用远程/疾走，或返回空 ops 说明距离不够。")
+        raise ValueError(f"目标在{dist_txt}尺外，超过{weapon}范围（{range_txt}尺）")
     if using=="reaction" and not command_die and not ready_reaction:checks.require(long_range<=10,"此反应只可进行近战攻击")
     checks.require(not op.get("nonlethal") or long_range<=10,"只有近战攻击可令目标昏迷")
     fighter=me.get("class_levels",{}).get("战士",0);critical_at=(18 if fighter>=15 else 19) if me.get("subclasses",{}).get("战士")=="勇士" else 20

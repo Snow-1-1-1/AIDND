@@ -624,34 +624,36 @@ def difficulty_setting(text,state):
 
 _END_TURN_EXPLICIT = re.compile(
     r"^(?:(?:好的?|行|嗯|那|那就)[，,\s]*)?"
-    r"(?:我(?:这(?:一下|一轮|回合)?)?)?"
-    r"(?:结束(?:我的|本)?回合|回合结束|过(?:了|吧)?|跳过(?:本回合|回合)?|先这样|就这样(?:吧)?|打完了|出完手了|没别的(?:动作|事)了|不动了|不行动了|交出回合|(?:让|轮到|交给|换)下一位(?:吧|行动)?)"
-    r"(?:[，,\s]*(?:让下一位|轮到下一位|下一位|接下来该谁了?|该谁了?|轮到谁了?|走吧|继续))?[。！!？?]*$"
+    r"(?:我(?:这边|这(?:一下|一轮|回合)?)?)?"
+    r"(?:结束(?:我的|本)?回合|回合结束|过(?:了|吧)?|跳过(?:本回合|回合)?|先这样|就这样(?:吧)?|打完了|出完手了|完事了|好了|没别的(?:动作|事)了|不动了|不行动了|交出回合|(?:让|轮到|交给|换)(?:下一位|他们|它们|对方|敌人)(?:吧|行动)?)"
+    r"(?:[，,\s]*(?:让下一位|轮到下一位|下一位|该他们了?|轮到他们了?|该它们了?|轮到它们了?|该对方了?|轮到对方了?|接下来该谁了?|该谁了?|轮到谁了?|走吧|继续))?[。！!？?]*$"
 )
 _WHOSE_TURN_QUERY = re.compile(
     r"^(?:那|现在|目前)?(?:接下来)?(?:该谁(?:行动)?了?|轮到谁(?:行动)?了?|是不是该别人了?)[？?。！!]*$"
 )
+_STABLE_WAIT_RE = re.compile(
+    r"^(?:(?:那|好|行|嗯)[，,\s]*)?"
+    r"(?:我(?:就|先)?)?"
+    r"(?:(?:彻底)?不动了[，,\s]*|放弃挣扎[，,\s]*|不再挣扎[，,\s]*|什么都不做[，,\s]*)?"
+    r"(?:就这么|先|继续|安心|老实|静静)?(?:静躺等待苏醒|等待苏醒|跳过(?:等待|昏迷(?:时间)?)|"
+    r"(?:静躺|躺着|趴着|熬着|挨着|等着|等待|昏睡|休息|撑着)(?:等(?:待|着|到)?(?:自己)?(?:苏醒|醒来|醒过来|自然醒|恢复)?|熬时间|过去)?|"
+    r"(?:等|等到|一直等到)(?:自己)?(?:苏醒|醒来|醒过来|自然醒))(?:吧|了)?[。！!]*$"
+)
 
 
-def natural_end_turn(text, state, world):
-    """Allow players to end their combat turn with natural Chinese phrasing instead of a magic keyword."""
+def execute_end_turn(text, state, world, *, check_unused_action=False):
+    """Commit the player's combat turn pass cleanly without requiring rules-book citations."""
     combat = state.get("combat") or {}
     if not combat.get("active") or not combat.get("order"):
         return None
     if combat["order"][combat.get("index", 0)] != "hero":
         return None
-    line = text.strip()
-    if not line:
-        return None
     budget = combat.get("budgets", {}).get("hero", {})
-    explicit_end = bool(_END_TURN_EXPLICIT.fullmatch(line))
-    whose_turn = bool(_WHOSE_TURN_QUERY.fullmatch(line))
-    if not explicit_end and not whose_turn:
-        return None
-    if whose_turn and budget.get("action", 0) > 0:
+    if check_unused_action and budget.get("action", 0) > 0:
         return {
             "state": state, "world": world, "sources": [], "evidence": [], "plan": {}, "outcomes": [],
-            "fixed_reply": "现在正轮到你行动（你还可以出手攻击、施法或移动）。如果这轮不打算做别的，直接说「过」或「就这样」就轮到其他人了。",
+            "reply_options": ["结束回合", "先看看局势"],
+            "fixed_reply": "现在正轮到你行动（你还可以出手攻击、施法或移动）。如果这轮不打算做别的，直接说「过」或「结束回合」就轮到其他人了。",
         }
     roll_start = len(state.get("rolls", []))
     candidate = copy.deepcopy(state)
@@ -664,4 +666,62 @@ def natural_end_turn(text, state, world):
         "state": candidate, "sources": [], "recall": "", "outcomes": outcomes,
         "rolls": candidate.get("rolls", [])[roll_start:],
         "plan": {"ops": [op], "guidance": "玩家结束了本回合，按已结算的先攻轮转和敌方/同伴行动自然演出接下来发生的事。"},
+    }
+
+
+def natural_end_turn(text, state, world):
+    """Fast path for common turn-ending expressions; novel phrasings are caught semantically in retrieval."""
+    combat = state.get("combat") or {}
+    if not combat.get("active") or not combat.get("order"):
+        return None
+    if combat["order"][combat.get("index", 0)] != "hero":
+        return None
+    line = text.strip()
+    if not line:
+        return None
+    explicit_end = bool(_END_TURN_EXPLICIT.fullmatch(line))
+    whose_turn = bool(_WHOSE_TURN_QUERY.fullmatch(line))
+    if not explicit_end and not whose_turn:
+        return None
+    return execute_end_turn(text, state, world, check_unused_action=whose_turn and not explicit_end)
+
+
+def stable_recovery_wait(text, state, world):
+    """Advance the PHB clock to natural 1d4-hour wake-up when a stable 0-HP hero chooses to wait out unconsciousness."""
+    if (state.get("combat") or {}).get("active"):
+        return None
+    hero = (state.get("party") or {}).get("hero")
+    if not hero or hero.get("status") != "stable" or hero.get("hp", 1) > 0:
+        return None
+    line = text.strip()
+    if not line or not _STABLE_WAIT_RE.fullmatch(line):
+        return None
+    candidate = copy.deepcopy(state)
+    cand_hero = candidate["party"]["hero"]
+    now = candidate.get("minutes", 0)
+    wakes_at = cand_hero.get("wakes_at")
+    if not isinstance(wakes_at, (int, float)):
+        from engine import rules_stabilizing
+        rules_stabilizing.mark_stable(candidate, cand_hero)
+        wakes_at = cand_hero["wakes_at"]
+    delta = round(max(0.1, wakes_at - now + 0.01), 2)
+    roll_start = len(candidate.get("rolls", []))
+    outcomes = []
+    initiative.clock(candidate, delta, outcomes)
+    hours_txt = (f"约 {delta / 60:.1f}".rstrip("0").rstrip(".") + " 小时") if delta >= 60 else f"约 {max(1, int(round(delta)))} 分钟"
+    hp_now = cand_hero.get("hp", 0)
+    max_hp = cand_hero.get("max_hp", 1)
+    if cand_hero.get("status") == "alive" and hp_now > 0:
+        guidance = (
+            f"主角在伤势稳定后静躺熬过了昏迷，时间流逝{hours_txt}（请严格按当前世界时间写新的天色与时辰）。"
+            f"此刻主角终于悠悠转醒，恢复至 {hp_now}/{max_hp} 点生命（仍倒在地上、伤处隐痛虚弱）。"
+            "请先简要交代昏迷期间周围的自然收尾（若先前还有敌人逗留，按其立场自然离去或留痕，不得凭空扣减未结算的背包物品），"
+            "再描写主角醒来后的眼前景象，把接下来的选择交还玩家。"
+        )
+    else:
+        guidance = f"时间流逝了{hours_txt}，按结算后的最新伤势与状态推进场景，不要重复上一轮句式。"
+    return {
+        "state": candidate, "sources": [], "recall": "", "outcomes": outcomes,
+        "rolls": candidate.get("rolls", [])[roll_start:],
+        "plan": {"ops": [{"op": "advance", "minutes": delta}], "intrinsic_time_only": True, "guidance": guidance},
     }

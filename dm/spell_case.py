@@ -95,6 +95,93 @@ def requested_spell(ctx,state):
     return name,ref
 
 
+def castable_summary(hero):
+    """Build a short plain-Chinese list of spells and cantrips the hero can cast right now."""
+    from engine import characters
+    details = spell_details()
+    pool = characters.spells_for(hero)
+    def _rank(name):
+        if name in pool:
+            return pool[name]
+        school = (details.get(name) or {}).get("school", "")
+        if "戏法" in school:
+            return 0
+        m = re.search(r"(\d+)\s*环", school)
+        return int(m[1]) if m else 1
+    cantrips = []
+    ready = []
+    seen = set()
+    for name in hero.get("spells", []):
+        if name in seen:
+            continue
+        if _rank(name) == 0:
+            cantrips.append(name)
+            seen.add(name)
+    has_slots = any(v > 0 for v in hero.get("slots", [])) or (hero.get("pact_slots") or 0) > 0
+    if has_slots:
+        leveled = list(hero.get("prepared", []))
+        for book in hero.get("spellbooks", {}).values():
+            for name in book.get("prepared", []) + list((book.get("domain_spells") or {}).keys()):
+                if name not in leveled:
+                    leveled.append(name)
+        if not leveled:
+            leveled = [s for s in hero.get("spells", []) if _rank(s) > 0]
+        for name in leveled:
+            if name not in seen and _rank(name) > 0:
+                ready.append(name)
+                seen.add(name)
+    parts = []
+    if ready:
+        parts.append("眼下准备好的法术有：" + "、".join(ready[:8]))
+    if cantrips:
+        parts.append("可随意施放的戏法有：" + "、".join(cantrips[:8]))
+    return "；".join(parts) + "。" if parts else ""
+
+
+def hero_cast_block(state, text, *, spell_name=None):
+    """Pre-check whether the hero can actually cast the requested spell before asking for targets or burning retries."""
+    from books import handbook
+    from engine import characters, rules_build, checks
+    from copy import deepcopy
+    hero = (state.get("party") or {}).get("hero")
+    if not hero or not hero.get("spellbooks"):
+        return None
+    if any(c.get("name") and c["name"] in text for k, c in state.get("party", {}).items() if k != "hero"):
+        return None
+    if any(word in text for word in ("卷轴", "法杖", "魔杖", "仪式", "物品")):
+        return None
+    name = spell_name
+    if not name:
+        req = requested_spell({"输入": text}, state)
+        if not req:
+            return None
+        name = req[0]
+    name = handbook.resolve_spell_name(name, characters.SPELL_ALIAS)
+    bound = [b for b in state.get("book_bindings", {}).values() if b.get("name") == name]
+    active = bool(bound) or any(
+        any(e.get("name") == name for e in c.get("effects", [])) or c.get("concentration") == name
+        for c in state.get("party", {}).values()
+    )
+    if active:
+        return None
+    try:
+        rank, _, _, _, gift = rules_build.spell_context(hero, {}, name)
+        if rank and not gift:
+            rules_build.spend_slot(deepcopy(hero), rank, {})
+    except checks.ActionUnavailable as exc:
+        summary = castable_summary(hero)
+        return name, f"「{name}」现在放不出来（{exc}）。{summary}要改用戏法、武器，还是先调整位置？"
+    except ValueError as exc:
+        msg = str(exc)
+        if "尚未准备法术" in msg:
+            summary = castable_summary(hero)
+            return name, f"「{name}」写在你的法术书里，但今天还没准备，现在施放不出来。{summary}你要改放别的法术，还是换个做法？"
+        if "法术位" in msg:
+            summary = castable_summary(hero)
+            return name, f"施放「{name}」所需的法术位已经用完了，暂时放不出来。{summary}要改用戏法、武器，还是先调整位置？"
+    return None
+
+
 def empty_cast(ctx,state):
     """Resolve an unexecuted, named spell request without narrating a cast."""
     request=requested_spell(ctx,state)
@@ -104,17 +191,8 @@ def empty_cast(ctx,state):
     bound=[{"对象":b.get("subject"),"到期":b.get("until")} for b in state.get("book_bindings",{}).values() if b.get("name")==name]
     bound.extend({"对象":image["name"],"到期":image["until"],"编号":image["id"]} for image in rules_images.context(state,state.get("scene_location","")) if image["spell"]==name)
     active=bool(bound) or any(any(e.get("name")==name for e in c.get("effects",[])) or c.get("concentration")==name for c in state["party"].values())
-    hero=state.get("party",{}).get("hero",{})
-    if not active and hero.get("spellbooks") and not any(c.get("name") and c["name"] in text for k,c in state["party"].items() if k!="hero") and not any(word in text for word in ("卷轴","法杖","魔杖","仪式","物品")):
-        from engine import rules_build, checks
-        from copy import deepcopy
-        try:
-            rank,_,_,_,gift=rules_build.spell_context(hero,{},name)
-            if rank and not gift:rules_build.spend_slot(deepcopy(hero),rank,{})
-        except checks.ActionUnavailable as exc:
-            return {"ops":[],"unrolled":f"{name}：{exc}。本次未施法。"}
-        except ValueError:
-            pass
+    if not active and (blocked := hero_cast_block(state, text, spell_name=name)):
+        return {"ops": [], "unrolled": blocked[1]}
     actors={k:{f:c.get(f) for f in ("name","spells","prepared","slots","hands","inventory","status","resources")} for k,c in state["party"].items()}
     result=deepseek.ask('本轮引擎尚未施法。只核查当前玩家明确要求的用途。若已具备条件且明确决定要新施法，返回 JSON {"status":"execute"}。'
         '若已有该持续效果且本次仅要求一个原文准许的用途，返回 {"status":"ongoing","requires_action":原书是否要求动作}。即便已有法术，超出原文限制也应选 blocked，不得重演召唤、解除或替换现存效果。'

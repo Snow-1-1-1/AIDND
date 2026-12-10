@@ -285,7 +285,8 @@ def apply_plan(ctx, state, sources, *, world=None):
                 additional=ability_sources.read_for_plan(ctx,sources,skill_ops)
                 if additional and ctx.get("先查书"):
                     raise ValueError("已按本次选择的检定读到原条文 "+", ".join(additional)+"；结合这些原文重新裁定。")
-            if ctx.get("先查书") or skill_ops or any(isinstance(o,dict) and o.get("op") in {"feature","resource","bardic","beast","downtime","recuperate","scribe","prepare"} for o in plan["ops"]):
+            pure_turn = plan["ops"] == [{"op": "turn"}]
+            if not pure_turn and (ctx.get("先查书") or skill_ops or any(isinstance(o,dict) and o.get("op") in {"feature","resource","bardic","beast","downtime","recuperate","scribe","prepare"} for o in plan["ops"])):
                 queries=plan.get("need",[])
                 if queries and isinstance(queries,list):
                     known={h["id"] for h in sources}
@@ -450,6 +451,12 @@ def apply_plan(ctx, state, sources, *, world=None):
                 with persistence.connection() as db:
                     _,saved_world=persistence.game(db)
                     witnesses=oath_atonement.record_context(db,saved_world,state,plan["ops"])
+            if not state.get("combat",{}).get("active") and any(o.get("op")=="start_combat" for o in plan.get("ops",[])):
+                from dm import spell_case
+                if blocked := spell_case.hero_cast_block(state, request):
+                    prior_g = str(plan.get("guidance") or "").strip()
+                    note = f"注意：{blocked[1]} 本轮先开战定先攻，严禁假装玩家正准备施放「{blocked[0]}」或询问其落点/目标，请直接点明该法术眼下施放不出来并让玩家改选别的应对。"
+                    plan["guidance"] = (prior_g + " " + note).strip()
             with spell_material_story.record(request) as material_uses:
                 public=transactions.apply(new_state,plan["ops"],sources,user_request=rules_dmg_options.request_with_confirmation(ctx),
                                oath_witnesses=witnesses,travel_context={**rules_travel.context(ctx),"weather_reports":rules_minor_magic.weather_reports(ctx.get("世界档案",[]),ctx.get("当前地点",""),ctx.get("当前主角视角编号")),"thought_people":ctx.get("主线与人物",{}).get("相关人物档案",{}),
@@ -532,6 +539,11 @@ def apply_plan(ctx, state, sources, *, world=None):
             if missing_checks>=2:return check_request.paused(),state,[],[]
             feedback=str(exc)
         except (KeyError, TypeError, ValueError) as exc:
+            if "尚未准备法术" in str(exc):
+                from dm import spell_case
+                hero_cast = next((o.get("spell") for o in locals().get("plan",{}).get("ops",[]) if isinstance(o,dict) and o.get("op")=="cast" and o.get("actor","hero")=="hero"), None)
+                if blocked := spell_case.hero_cast_block(state, request, spell_name=hero_cast):
+                    return {"ops":[],"unrolled":blocked[1]},state,[],[]
             if worldbook.is_lost(state) and isinstance(exc,rules_travel.VehicleUnavailable) and world and adventure_hooks.for_campaign(state).adventure_road.wants_reins(ctx["输入"]):
                 here=world["location"]
                 anchor=adventure_hooks.for_campaign(state).adventure_road._departure(world)
@@ -556,8 +568,17 @@ def apply_plan(ctx, state, sources, *, world=None):
                 feedback += " 已补入资料摘录：" + "、".join(supplied) + "。请直接阅读并引用。"
             if errors==3:
                 feedback += "\n【最终修正提示】这是最后一次修正机会。若专用操作（如 help、工具检定或特殊裁定）前提不成立，切勿重复相同报错路径；请改用合法的普通属性检定（不带不成立的 tool/help 字段），或返回空 ops 并在 guidance 中说明缺失前提，由地下城主向玩家自然确认。"
+    combat_now = state.get("combat") or {}
+    if (combat_now.get("active") and combat_now.get("order")
+            and combat_now["order"][combat_now.get("index", 0)] == "hero"
+            and combat_now.get("budgets", {}).get("hero", {}).get("action", 0) <= 0):
+        return {
+            "ops": [],
+            "unrolled": "你本回合的主要行动已经用过了，刚才没完全听清你接下来要做什么——你是想直接结束自己的回合、轮到对方行动吗？",
+            "reply_options": ["结束回合", "先看看局势"],
+        }, state, [], []
     reason = re.sub(r"\s+", " ", last_error).strip()[:120]
-    if reason and re.search(r"-10000|positions\[|coords|kind 须为|size 须为|ops 需要|Traceback|NoneType|JSON|\{'op':|cast\.targets|object\.holder|位移需要有效战场位置|角色编号不存在", reason):
+    if reason and re.search(r"-10000|positions\[|coords|kind 须为|size 须为|ops 需要|Traceback|NoneType|JSON|\{'op':|cast\.targets|object\.holder|位移需要有效战场位置|角色编号不存在|没有此豁免动作|引用未逐字匹配", reason):
         reason = "刚才对你的行动意图或现场目标未能对齐"
     detail = f"（{reason}）" if reason else ""
     raise deepseek.ModelError(f"本轮动作未通过规则校验{detail}。请补充说明具体做法或换种说法再试一次。")

@@ -28,6 +28,7 @@ from engine import rules_tactics
 from engine import rules_thoughts
 from books import library
 from view import witnesses as party_witnesses
+from view import plain_receipts
 from view import player_catalog
 from view import player_journal
 from view.creation_catalog import DWARF_TOOLS
@@ -188,7 +189,7 @@ def snapshot():
     with persistence.connection() as db:
         state, world = persistence.game(db)
         row = db.execute("SELECT * FROM turns WHERE stage!='done'").fetchone()
-        chat = party_witnesses.player_messages(persistence.messages(db,world["epoch"]))
+        chat = [plain_receipts.format_message(m) for m in party_witnesses.player_messages(persistence.messages(db,world["epoch"]))]
         notes = player_journal.notebook(world,chat)
         return {"combat_difficulty":state.get("combat_difficulty","raw"),"difficulty_options":MODES,"id":(table_store.current.get() or {}).get("id","local"),"campaign_id":world.get("campaign_id","lost_mine"),"party":public_party(state),"location":world["location"],"minutes":world["elapsed"],"rules_minutes":state["minutes"],"clock":world_clock.describe(world["elapsed"]),
                 "unfinished_hero_name":state.get("unfinished_hero",{}).get("name",""),
@@ -313,8 +314,12 @@ def turn_preview(ck,request):
     for row in rows:
         if not row.get("hidden"):faces[row.get("text")].append(row.get("faces") or None)
     lines=[line for line in ck.get("outcomes",[]) if isinstance(line,str) and line not in hidden]
-    return {"rolls":lines,"faces_by_row":[faces[line].popleft() if faces[line] else None for line in lines],
-            "combat":public_combat(state)}
+    formatted, raw = plain_receipts.format_lines(lines)
+    preview = {"rolls":formatted,"faces_by_row":[faces[line].popleft() if faces[line] else None for line in lines],
+               "combat":public_combat(state)}
+    if formatted != raw:
+        preview["rolls_raw"] = raw
+    return preview
 
 
 def public_combat(state):

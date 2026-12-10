@@ -52,7 +52,7 @@ MEMORY_SCHEMA = """你在桌边直接主持。先写当前主角实际读到的�
 {"kind":"secret","topic":"稳定秘密代号","audience":"dm","text":"已确定且能够解释迹象的隐蔽真相","source":"原创主持设定","actor":"造成迹象的具体人、团体或事物","motive":"为何这样做或发生的机制","evidence":["实际能查证的独立证据一","实际能查证的独立证据二"]}。
 秘密应能回答谁做了什么、为什么、从哪里还可佐证，真相一经创建不改写。允许玩家提出未列出的合理取证办法。不得在公开信息中透露尚未查到的幕后设定。NPC自己知道的事须有证据或来源。
 私下进展记为thread，给出行动者、条件与经过时间。过去的承诺会继续影响人物。新建 ruling 记录当桌裁定和出处。minutes 填本轮具体经过时间（含已结算休息，不重复累加）。已入账的成交与花费已经发生，正文须按实际结果描述。只叙述已结算的数值与行动。若玩家明确休养或等待数天/数晚并已演出完成，场景时间要算足中间的昼夜；单次长休的8小时只占这段时间的一部分。不要把守卫看不见的行动或暗骰细节说给玩家。
-若规则意图中标出了可见风险，只需按情境自然融入叙事描写即可，不必单独另起系统提示段。天色、日照、早晚与昼夜描写须严格符合「当前世界时间」及本轮实际经过时间，不得与当前时辰矛盾（例如 20:30 属刚入夜，除非本轮确实推进了数小时，否则不要写成子夜/半夜）。"""
+若规则意图中标出了可见风险，只需按情境自然融入叙事描写即可，不必单独另起系统提示段。天色、日照、早晚与昼夜描写须严格符合「当前世界时间」及本轮实际经过时间，不得与当前时辰矛盾（例如 20:30 属刚入夜，除非本轮确实推进了数小时，否则不要写成子夜/半夜）。对玩家叙述时一律使用自然日常中文，不要生硬照搬“按规则”“擒抱”“失能”“豁免动作”“HP/AC”等桌面术语。"""
 
 
 def scene_paragraphs(scene):
@@ -533,8 +533,15 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         request["施法边界"]="本轮未执行新施法。不得把玩家意图演成法术喷发、命中或伤害；既有效果仅按已结算结果描写。"
     if hero:=state["party"].get("hero"):
         request["第二人称视角"]=f"本轮的「你」就是{hero['name']}。"
-        if hero.get("status") in ("dying","stable") or hero.get("hp",1)<=2:
-            request["危急状态推进"]=(
+        if hero.get("status") == "stable":
+            request["危急状态推进"] = (
+                f"{hero['name']}当前伤势已稳定但仍处于昏迷（生命 0/{hero.get('max_hp')}，状态栏：{hero.get('conditions') or '无'}）。"
+                "严禁重复上一轮的开头句式或比喻（例如反复用同一句写黑暗裹身）；也不要搬出“按规则”“擒抱”“失能”等桌面术语，用日常白话描写浑身使不上劲即可。"
+                "若附近仍有敌人逗留，须在 1 至 2 回合内果断推动它们的去留或处置（搜身、离去、呼喊同伴等），不要原地停顿 0 分钟打转；"
+                "一旦直接危险退去且眼下无人施救，在正文末尾自然告知玩家流血已止但一时醒不过来，可以选择「静躺等待苏醒」熬过昏迷，或继续留意周围动静。"
+            )
+        elif hero.get("status") == "dying" or hero.get("hp", 1) <= 2:
+            request["危急状态推进"] = (
                 f"{hero['name']}当前状态为 {hero.get('status')}（生命 {hero.get('hp')}/{hero.get('max_hp')}，状态栏：{hero.get('conditions') or '无'}）。"
                 "严禁与上一轮逐字复读相同描写；若角色已恢复至 1 点以上生命且状态为 alive，说明意识已恢复、可重新开口或挣扎行动；"
                 "若仍濒死/重伤，每轮须让同伴急救、敌人逼近/喊话或伤势变化推动局势向前。"
@@ -555,7 +562,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
     if secrets:
         request["可复用的伏笔"]={"已有秘密名称":secrets,"登记":"发现新迹象时，clue.anchor 逐字取对应秘密名称。尚不清楚关系的现场发现可以记为 event。"}
     request["资料摘录"]=[h for h in ctx["资料摘录"] if h["kind"]=="campaign" and h in lens["资料摘录"] or h["id"] in plan.get("citations",[])]
-    sheet_fields=("name","class","race","level","subclass","background","hp","max_hp","temp_hp","status","conditions","concentration","slots","slot_max","xp","inventory","roleplay","inspiration","hands","armor","shield")
+    sheet_fields=("name","class","race","level","subclass","background","hp","max_hp","temp_hp","status","conditions","concentration","slots","slot_max","spells","prepared","xp","inventory","roleplay","inspiration","hands","armor","shield")
     def _narrator_card(c):
         row={f:c.get(f) for f in sheet_fields if c.get(f) not in (None,"",[]) or f in ("name","hp","max_hp","status")}
         active_fx=list(dict.fromkeys(e["name"] for e in c.get("effects",[]) if isinstance(e,dict) and e.get("name")))

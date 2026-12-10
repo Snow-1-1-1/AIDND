@@ -242,10 +242,13 @@ def track(state,op,party,terrain,out,route,retry=False,ctx=None):
         clues=data.get("clues",[])
         checks.require(isinstance(clues,list) and len(clues)<=30 and all(isinstance(v,str) and v.strip() for v in clues) and len(set(clues))==len(clues),"按现场真实、不同的遗留线索分别记录。")
         dc=dcs[surface]+5*age-5*len(clues)
-        success=survival(state,key,"追踪 · 感知（求生）",dc,terrain,out,
-                         ctx=ctx,advantage=int(bool(data.get("multiple_sets") or enemy)),disadvantage=bool(data.get("heavy_traffic")))
-        if enemy:state["rolls"][-1]["ranger_enemy_source"]=ranger.ENEMY
-        info["surface"]=surface
+        if dc<=0:
+            success=True;out.append("痕迹清晰，追踪人可以直接辨认。")
+        else:
+            success=survival(state,key,"追踪 · 感知（求生）",dc,terrain,out,
+                             ctx=ctx,advantage=int(bool(data.get("multiple_sets") or enemy)),disadvantage=bool(data.get("heavy_traffic")))
+            if enemy:state["rolls"][-1]["ranger_enemy_source"]=ranger.ENEMY
+            info["surface"]=surface
     route["lost_tracks"]=None if success else info
     return success,species if known else ""
 
@@ -488,6 +491,8 @@ def apply(state,op,out,sources,ctx=None):
             else:
                 toward=f"往{route['destination']}" if route["destination"] else "沿途"
                 base_origin=_MILESTONE.sub("",route["origin"]).strip() or route["origin"]
+                if " · " in base_origin:
+                    base_origin=base_origin.split(" · ")[0].strip() or base_origin
                 route["location"]=f"{base_origin} · {toward} {show(route['miles'])}里处"
             for k,c in state["party"].items():
                 if k in party:
@@ -501,8 +506,12 @@ def apply(state,op,out,sources,ctx=None):
         if "tracking" in op:tasked.add(op["tracking"].get("actor",party[0]))
         watchers=[k for k in party if k not in tasked or k in rangers]
         route["watchers"]={k:(-5 if pace=="快速" and "地城探索者" not in state["party"][k].get("feats",[]) else 0) for k in watchers}
-        out.append(f"按{pace}步调行走{show(moved)}里，经过{show(state['minutes']-start)}分钟。"
-                   +(f"{stopped}。" if stopped else "")+(f"目标是{route['destination']}。" if route['destination'] and not route.get("arrived") else ""))
+        elapsed_min=state['minutes']-start
+        if moved or elapsed_min or not stopped:
+            out.append(f"按{pace}步调行走{show(moved)}里，经过{show(elapsed_min)}分钟。"
+                       +(f"{stopped}。" if stopped else "")+(f"目标是{route['destination']}。" if route['destination'] and not route.get("arrived") else ""))
+        else:
+            out.append(f"{stopped}，尚未继续迈步。")
     seq=state["travel"]["sequence"]=1+state["travel"].get("sequence",0)
     state["travel"]["last"]={"party":party,"location":route["location"],"destination":route["destination"],"distance_miles":float(moved),
                              "elapsed":round(state["minutes"]-start,2),"arrived":bool(route.get("arrived")),"lost":bool(route.get("lost")),

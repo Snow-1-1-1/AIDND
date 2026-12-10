@@ -265,6 +265,9 @@ def _run(action_id, text):
             if ended:=local_actions.natural_end_turn(text,state,world):
                 persistence.advance(action_id,stage,"resolved" if ended.get("fixed_reply") else "initiative",ended)
                 continue
+            if waited:=local_actions.stable_recovery_wait(text,state,world):
+                persistence.advance(action_id,stage,"initiative",waited)
+                continue
             from dm import gnome_chat
             if gnome:=gnome_chat.checkpoint(text,state,world,recent):
                 persistence.advance(action_id,stage,"resolved" if gnome.get("fixed_reply") else "initiative",gnome)
@@ -415,7 +418,10 @@ def _run(action_id, text):
                 continue
             sources, recall, missing, required = retrieval.look_up(text,recent,state,world)
             mode=recall.get("mode","行动") if isinstance(recall,dict) else "行动"
-            if handbook.explicit_action(text) or check_request.intent(text)=="current":mode="行动"
+            if mode!="结束回合" and (handbook.explicit_action(text) or check_request.intent(text)=="current"):mode="行动"
+            if mode=="结束回合" and (ended:=local_actions.execute_end_turn(text,state,world,check_unused_action=bool(re.search(r"[？?]|是不是|吗$|该谁|轮到谁",text.strip())))):
+                persistence.advance(action_id,stage,"resolved" if ended.get("fixed_reply") else "initiative",ended)
+                continue
             topic=recall.get("topic","") if isinstance(recall,dict) else recall
             data = {"sources":sources,"recall":topic,"missing":missing,"mode":mode,"ground":isinstance(recall,dict),
                     "operation_choices":recall.get("operation_choices",[]) if isinstance(recall,dict) else [],
@@ -475,6 +481,7 @@ def _run(action_id, text):
                 continue
             if plan.get("unrolled"):
                 ck.update(world=world,fixed_reply=plan["unrolled"])
+                if plan.get("reply_options"):ck["reply_options"]=plan["reply_options"]
                 persistence.advance(action_id,stage,"resolved",ck)
                 continue
             if pending_choice:=new_state.get("bardic_pending") or new_state.get("spell_die_pending"):
@@ -641,6 +648,9 @@ def _run(action_id, text):
                     elif pre_clock_status == "dying" and post_status == "dead":
                         draft["observations"] = (draft.get("observations", "").rstrip()
                             + "\n\n胸口最后那一点起伏也停了下来，你在失血中失去了生息。")
+                    elif pre_clock_status == "stable" and post_status == "alive":
+                        draft["observations"] = (draft.get("observations", "").rstrip()
+                            + f"\n\n漫长的沉寂之后，你终于在阵阵钝痛中恢复了意识（当前生命 {hero_before_clock['hp']}/{hero_before_clock['max_hp']}，仍倒在地上）。")
                     elif pre_clock_status == "dying" and post_status == "dying":
                         ds = hero_before_clock.get("death_success", 0)
                         df = hero_before_clock.get("death_fail", 0)
@@ -733,6 +743,12 @@ def _run(action_id, text):
             elif pending_die:=ck["state"].get("spell_die_pending"):
                 spell=pending_die["spell"]
                 message["reply_options"]=["使用"+spell,"保留"+spell]
+            elif ck.get("reply_options"):
+                message["reply_options"]=list(ck["reply_options"])
+            elif (not ck["state"].get("combat",{}).get("active")
+                  and (ck["state"].get("party",{}).get("hero") or {}).get("status")=="stable"
+                  and (ck["state"].get("party",{}).get("hero") or {}).get("hp",1)==0):
+                message["reply_options"]=["静躺等待苏醒","留意周围动静"]
             if ck.get("personal_recall_menu"):message["personal_recall_menu"]=ck["personal_recall_menu"]
             if ck.get("pickup_quantity_item"):message["pickup_quantity_item"]=ck["pickup_quantity_item"]
             if ck.get("release_targets"):message["release_targets"]=ck["release_targets"]

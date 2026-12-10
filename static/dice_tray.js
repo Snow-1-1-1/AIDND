@@ -49,39 +49,40 @@
     if (!msg?.rolls?.length) return [];
     const items = [];
     for (const [index, receipt] of msg.rolls.entries()) {
-      const faces = msg.faces_by_row ? msg.faces_by_row[index] : msg.dice_faces?.[receipt];
-      const bracketMatch = receipt.match(/\[\s*(\d+(?:\s*[,，、]\s*\d+)*)\s*\]/);
+      const raw = msg.rolls_raw ? (msg.rolls_raw[index] ?? receipt) : receipt;
+      const faces = msg.faces_by_row ? msg.faces_by_row[index] : msg.dice_faces?.[raw] ?? msg.dice_faces?.[receipt];
+      const bracketMatch = raw.match(/\[\s*(\d+(?:\s*[,，、]\s*\d+)*)\s*\]/);
       const parsedFaces = faces?.length
         ? faces
         : (bracketMatch ? bracketMatch[1].split(/[,，、]/).map(Number).filter(Number.isFinite) : []);
-      const dieMatch = receipt.match(/(\d*)d(100|20|12|10|8|6|4)/i);
-      const isInit = /先攻/.test(receipt);
-      const isAttackOrCheck = /d20|先攻|豁免|检定|攻击|命中|隐匿|察觉|对抗|死亡豁免/i.test(receipt);
+      const dieMatch = raw.match(/(\d*)d(100|20|12|10|8|6|4)/i);
+      const isInit = /先攻|出手顺序/.test(raw);
+      const isAttackOrCheck = /d20|先攻|出手顺序|豁免|生死判定|抗拒判定|检定|技能判定|攻击|命中判定|命中|隐匿|察觉|对抗|死亡豁免/i.test(raw);
       if (!parsedFaces.length && !dieMatch) continue;
 
       const sides = dieMatch ? Number(dieMatch[2]) : (isAttackOrCheck ? 20 : 6);
-      const totalMatch = receipt.match(/=\s*(-?\d+)/);
+      const totalMatch = raw.match(/=\s*(-?\d+)/);
       const total = totalMatch ? Number(totalMatch[1]) : (parsedFaces.length ? parsedFaces.reduce((a, b) => a + b, 0) : null);
       const leadFace = parsedFaces.length
-        ? (/劣势/.test(receipt) ? Math.min(...parsedFaces) : Math.max(...parsedFaces))
+        ? (/劣势/.test(raw) ? Math.min(...parsedFaces) : Math.max(...parsedFaces))
         : (total ?? 0);
 
-      const isNat20 = sides === 20 && parsedFaces.includes(20) && !/劣势/.test(receipt);
+      const isNat20 = sides === 20 && parsedFaces.includes(20) && !/劣势/.test(raw);
       const isNat1 = sides === 20 && parsedFaces.length > 0 && parsedFaces.every(v => v === 1);
 
       let badge = "";
       let tone = "";
       if (isNat20) { badge = "★ 大成功"; tone = "crit"; }
       else if (isNat1) { badge = "✕ 大失败"; tone = "fumble"; }
-      else if (/暴击|重击/.test(receipt)) { badge = "★ 重击"; tone = "crit"; }
-      else if (/未命中|落空|失败/.test(receipt)) { badge = "未命中"; tone = "miss"; }
-      else if (/命中|成功|通过|胜出/.test(receipt)) { badge = "命中/成功"; tone = "hit"; }
-      else if (isInit) { badge = "先攻"; tone = "init"; }
+      else if (/暴击|重击/.test(raw)) { badge = "★ 重击"; tone = "crit"; }
+      else if (/未命中|落空|失败/.test(raw)) { badge = "未命中"; tone = "miss"; }
+      else if (/命中|成功|通过|胜出/.test(raw)) { badge = "命中/成功"; tone = "hit"; }
+      else if (isInit) { badge = "出手顺序"; tone = "init"; }
       else if (/伤害/.test(receipt)) { badge = "伤害"; tone = "dmg"; }
-      else if (/治疗|恢复/.test(receipt)) { badge = "治疗"; tone = "heal"; }
+      else if (/治疗|恢复/.test(receipt)) { badge = "恢复"; tone = "heal"; }
 
       const parts = receipt.split(/[：:]/);
-      const label = (parts[0] || "掷骰").trim().slice(0, 26);
+      const label = (parts[0] || "判定").trim().slice(0, 26);
       const detail = parts.length > 1 ? parts.slice(1).join("：").trim() : receipt;
 
       items.push({

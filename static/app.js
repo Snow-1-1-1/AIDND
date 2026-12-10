@@ -224,11 +224,12 @@ function buildMessage(msg, animateDice = false) {
     if (receiptTranscript) textShownAsRoll = true;
     const other = [];
     for (const [index,receipt] of msg.rolls.entries()) {
-      const faces = msg.faces_by_row ? msg.faces_by_row[index] : msg.dice_faces?.[receipt];
-      const pendingRoll = /掷出(?:的)?\s*d20\s*(?:为\s*)?\[\s*\d+(?:\s*[,，、]\s*\d+)*\s*\][，,]\s*采用\s*\d+/i.test(receipt);
+      const rawReceipt = msg.rolls_raw ? (msg.rolls_raw[index] ?? receipt) : receipt;
+      const faces = msg.faces_by_row ? msg.faces_by_row[index] : msg.dice_faces?.[rawReceipt] ?? msg.dice_faces?.[receipt];
+      const pendingRoll = /掷出(?:的)?\s*d20\s*(?:为\s*)?\[\s*\d+(?:\s*[,，、]\s*\d+)*\s*\][，,]\s*采用\s*\d+/i.test(rawReceipt);
       const legacyRoll = !msg.faces_by_row && (
-        /(?:\d*d(?:100|20|12|10|8|6|4)|骰面|伤害骰|掷出)(?:\s*(?:为|是|[:：]))?\s*\[\s*\d+(?:\s*[,，、]\s*\d+)*\s*\]/i.test(receipt) ||
-        /\d*d(?:100|20|12|10|8|6|4)\s*(?:=|→|[:：]|掷出|为)\s*\d+/i.test(receipt)
+        /(?:\d*d(?:100|20|12|10|8|6|4)|骰面|伤害骰|掷出)(?:\s*(?:为|是|[:：]))?\s*\[\s*\d+(?:\s*[,，、]\s*\d+)*\s*\]/i.test(rawReceipt) ||
+        /\d*d(?:100|20|12|10|8|6|4)\s*(?:=|→|[:：]|掷出|为)\s*\d+/i.test(rawReceipt)
       );
       if (!faces?.length && !pendingRoll && !legacyRoll) {
         if (receiptTranscript) {
@@ -241,12 +242,13 @@ function buildMessage(msg, animateDice = false) {
       }
       if (receipt === msg.text) textShownAsRoll = true;
       const newRoll = animateDice && !msg.previewed_roll_rows?.includes(index);
-      const isD20Roll = /d20|先攻|豁免|检定|攻击|命中|隐匿|察觉/i.test(receipt);
-      const rollFaces = faces?.length ? faces : (receipt.match(/\[\s*(\d+(?:\s*[,，、]\s*\d+)*)\s*\]/)?.[1]?.split(/[,，、]/).map(Number) || []);
-      const isNat20 = isD20Roll && rollFaces.includes(20) && !/劣势/.test(receipt);
+      const isD20Roll = /d20|先攻|出手顺序|豁免|生死判定|抗拒判定|检定|技能判定|攻击|命中判定|命中|隐匿|察觉/i.test(rawReceipt);
+      const rollFaces = faces?.length ? faces : (rawReceipt.match(/\[\s*(\d+(?:\s*[,，、]\s*\d+)*)\s*\]/)?.[1]?.split(/[,，、]/).map(Number) || []);
+      const isNat20 = isD20Roll && rollFaces.includes(20) && !/劣势/.test(rawReceipt);
       const isNat1 = isD20Roll && rollFaces.length > 0 && rollFaces.every(v => v === 1);
       const toneCls = isNat20 ? " dice-crit" : isNat1 ? " dice-fumble" : "";
       const row = element("div","chat-dice" + toneCls + (newRoll ? " dice-enter" : ""));
+      if (rawReceipt && rawReceipt !== receipt) row.title = rawReceipt;
       if (newRoll && !window.diceTray) {
         window.tabletopFX?.play(isNat20 ? "crit" : isNat1 ? "fumble" : "dice");
       }
@@ -258,7 +260,7 @@ function buildMessage(msg, animateDice = false) {
         .map(match => match[1].split(/[,，、]/).map(Number));
       const showsFaces = printedFaces.some(group => group.length === faces?.length &&
         group.every((value, i) => value === faces[i]));
-      const result = faces?.length && !showsFaces ? receipt + "（骰面 " + faces.join("、") + "）" : receipt;
+      const result = faces?.length > 1 && !showsFaces ? receipt + "（骰面 " + faces.join("、") + "）" : receipt;
       row.append(die,element("span","",result));
       if (isNat20) row.append(element("em","dice-tag crit","★ 大成功"));
       else if (isNat1) row.append(element("em","dice-tag fumble","✕ 大失败"));
@@ -582,7 +584,12 @@ function renderSheet() {
     (game.messages || []).filter((msg) => msg.rolls?.length).slice().reverse().forEach((msg) => {
       const group = element("section","roll-group");
       const list = element("ul","ruled-list");
-      msg.rolls.forEach((roll) => list.append(element("li","",roll)));
+      msg.rolls.forEach((roll, idx) => {
+        const li = element("li", "", roll);
+        const raw = msg.rolls_raw?.[idx];
+        if (raw && raw !== roll) li.title = raw;
+        list.append(li);
+      });
       group.append(list);
       if (msg.sources?.length) group.append(detailBlock("参考出处",msg.sources));
       body.append(group);
@@ -643,7 +650,7 @@ function accept(snapshot, animateId = null) {
     const latestReply = (game.messages || []).find(m => m.action_id === animateId && m.role === "assistant");
     if (latestReply?.rolls?.length) {
       window.diceTray?.showTurnRolls(latestReply);
-      const rollBlob = latestReply.rolls.join(" ");
+      const rollBlob = (latestReply.rolls_raw || latestReply.rolls).join(" ");
       if (combat.round || /击杀|死亡|伤害|实际恢复|EXP|已满足升至/.test(rollBlob)) {
         window.combatFX?.playTurn(latestReply, !!combat.round);
       }
@@ -715,7 +722,7 @@ function showTurnProgress(id) {
         seen.add(line);
       });
       const node = buildMessage({role:"assistant", text:info.rolls.join("\n"), rolls:info.rolls,
-        faces_by_row:info.faces_by_row, previewed_roll_rows:previewed}, true);
+        rolls_raw:info.rolls_raw, faces_by_row:info.faces_by_row, previewed_roll_rows:previewed}, true);
       if (previewNode?.isConnected) previewNode.replaceWith(node);
       else log.append(node);
       previewNode = node;
