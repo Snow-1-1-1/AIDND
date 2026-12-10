@@ -76,6 +76,60 @@ def first_level_magic(job):
             "default_subclass":SUBCLASS[job][1].split()[0] if SUBCLASS[job][0]==1 else ""}
 
 
+@lru_cache(maxsize=512)
+def _spell_effect_text(source_id):
+    """Extract clean, novice-readable Chinese effect summary and full body from local handbook."""
+    if not source_id:
+        return "", ""
+    rec = library.read(source_id)
+    if not rec:
+        return "", ""
+    text = rec.get("text", "")
+    m = re.search(r"持续时间\s*[：:；;][^\n]*\n", text)
+    body = text[m.end():] if m else text
+    lines = []
+    for raw in body.splitlines():
+        line = raw.strip()
+        if not line or re.fullmatch(r"\d{1,3}", line) or re.fullmatch(r"〔PDF\s*p\d+〕", line):
+            continue
+        lines.append(line)
+    paras = []
+    cur = ""
+    for line in lines:
+        if not cur:
+            cur = line
+        elif re.match(r"^(?:升环施法效应|在更高环阶|高环施法|你到达\s*\d+\s*级时)", line):
+            paras.append(cur)
+            cur = line
+        elif cur[-1] in "。！？" and len(cur) >= 48 and not line.startswith(("（", "）", "”", "」", "。")) and not re.match(r"^\d+级", line):
+            paras.append(cur)
+            cur = line
+        else:
+            cur += line
+    if cur:
+        paras.append(cur)
+    full = re.sub(r"([。！？])\s*\d{2,3}$", r"\1", "\n".join(paras)).strip()
+    if not full:
+        return "", ""
+    first_para = paras[0]
+    first_para = re.sub(r"([。！？])\s*\d{2,3}$", r"\1", first_para).strip()
+    if len(first_para) <= 180:
+        summary = first_para
+    else:
+        sents = re.findall(r"[^。！？]+[。！？]?", first_para)
+        summary = ""
+        for s in sents:
+            if not summary:
+                summary = s
+            elif len(summary) + len(s) <= 175:
+                summary += s
+            else:
+                break
+        if len(summary) > 180:
+            summary = summary[:179] + "…"
+    return summary, full
+
+
 @lru_cache(maxsize=1)
 def catalog():
     from view.creation_catalog import DWARF_TOOLS, FEAT_PARAMETERS, equipment_groups, creation_source
@@ -163,9 +217,11 @@ def catalog():
         meta = details.get(name,{})
         heading=meta.get("school") or ("戏法" if not levels[name] else f"{levels[name]} 环法术")
         heading=re.sub(r"^\d+\s*[级环换]",f"{levels[name]} 环",heading)
+        summary, _ = _spell_effect_text(spell_ids[name])
         groups["spell"].append(option(name,heading,
                                       (library.LABELS[meta["source"].split(":")[0]] if meta.get("source") else citation("第11章 法术",meta.get("page"))),owners=owners[name],rank=levels[name],source_id=spell_ids[name],
                                       aliases=[s for s in aliases[spell_ids[name]] if s!=name],
+                                      summary=summary,
                                       time=meta.get("time",""),distance=meta.get("distance",""),components=meta.get("components",""),
                                       duration=meta.get("duration","")))
     for name,info in weapon_table.items():
@@ -286,7 +342,9 @@ def spellbook(card):
             row.setdefault("ritual_blockers",{})[owner]=blockers
         origin_scopes.extend(scope for scope in scopes if scope not in origin_scopes)
         row["ritual"] |= ritual and not material and can_ritual
-        row.update(source=(library.LABELS[meta["source"].split(":")[0]] if meta.get("source") else citation("第11章 法术",meta.get("page"))),source_id=spell_ids.get(name),**{k:meta.get(k,"") for k in ("time","distance","duration","components","school")})
+        sid = spell_ids.get(name)
+        summary, effect_text = _spell_effect_text(sid)
+        row.update(source=(library.LABELS[meta["source"].split(":")[0]] if meta.get("source") else citation("第11章 法术",meta.get("page"))),source_id=sid,summary=summary,effect=effect_text,**{k:meta.get(k,"") for k in ("time","distance","duration","components","school")})
 
     for job,book in card["spellbooks"].items():
         char = build.book_view(card,job)

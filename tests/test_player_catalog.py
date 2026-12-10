@@ -101,8 +101,9 @@ class PlayerCatalogTests(unittest.TestCase):
                 if hit["kind"]=="scag":self.assertEqual(set(row["owners"]),{"法师","术士","邪术师","奇械师"})
                 self.assertEqual({job:pool[row["name"]][0] for job,pool in classes.items() if row["name"] in pool},
                                  {job:row["rank"] for job in row["owners"] if job in classes and row["name"] not in CANTRIPS})
-                for key in ("time","distance","components","duration"):
-                    self.assertTrue(row[key]);self.assertIn(compact(row[key]),compact(hit["text"]))
+                for key in ("time","distance","components","duration","summary"):
+                    self.assertTrue(row[key])
+                    if key!="summary":self.assertIn(compact(row[key]),compact(hit["text"]))
         self.assertIn("动物交谈术",next(r for r in rows if r["name"]=="动物交谈")["aliases"])
         self.assertIn("wish",next(r for r in rows if r["name"]=="祈愿术")["aliases"])
 
@@ -115,6 +116,8 @@ class PlayerCatalogTests(unittest.TestCase):
         book={s["name"]:s for s in player_catalog.view(c)["spellbook"]}
         self.assertIn("法术书已收录",book["护盾术"]["labels"]);self.assertIn("尚未准备",book["护盾术"]["labels"])
         self.assertIn("已准备",book["魔法飞弹"]["labels"]);self.assertNotIn("祈愿术",book)
+        self.assertIn("飞镖",book["魔法飞弹"]["summary"])
+        self.assertIn("AC",book["护盾术"]["effect"])
         self.assertEqual(c,original)
 
     def test_prepared_spell_links_to_its_description(self):

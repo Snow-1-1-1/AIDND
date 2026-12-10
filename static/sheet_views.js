@@ -300,7 +300,17 @@
       readiness: (card.prepared || []).includes(name) ? "已准备" : "已习得"
     }));
     if (spells.length) {
-      const { plate: spPlate, head: spHead } = makePlate(h, "已学法术", "book");
+      const formatComponents = (raw) => {
+        if (!raw) return "";
+        return raw
+          .replace(/\bV\b/g, "言语(V)")
+          .replace(/\bS\b/g, "手势(S)")
+          .replace(/\bM\b/g, "材料(M)");
+      };
+      if (!uiState.summarySpell || !spells.some(item => item.name === uiState.summarySpell)) {
+        uiState.summarySpell = spells[0].name;
+      }
+      const { plate: spPlate, head: spHead } = makePlate(h, "已学法术", "book", "点按查看效果");
       spHead.append(h.actionButton("全部法术详情 ›", () => h.switchTab("spell"), "ref-action"));
       const groupsWrap = h.element("div", "cf-spell-groups");
       const inspectorHost = h.element("div");
@@ -311,19 +321,36 @@
         if (!sp) return;
         const box = h.element("div", "cf-spell-inspector");
         const top = h.element("div", "cf-spell-insp-head");
+        const nameWrap = h.element("div", "cf-spell-insp-title");
+        nameWrap.append(h.element("strong", "", sp.name));
+        if (sp.school) nameWrap.append(h.element("span", "cf-spell-insp-school", sp.school));
         top.append(
-          h.element("strong", "", sp.name),
+          nameWrap,
           h.element("span", sp.available ? "worn" : "spell-note", sp.readiness || (sp.available ? "可施放" : "尚未准备"))
         );
         box.append(top);
+        const coreDesc = sp.summary || sp.effect || "";
+        if (coreDesc) {
+          const eff = h.element("div", "cf-spell-insp-effect");
+          eff.append(h.element("p", "", coreDesc));
+          if (sp.effect && sp.effect.length > coreDesc.length + 8) {
+            const extraParas = sp.effect.split("\n").filter(Boolean);
+            const rest = extraParas.length > 1 ? extraParas.slice(1) : [sp.effect];
+            const more = h.element("details", "cf-spell-more");
+            more.append(h.element("summary", "", "展开完整效果与升环说明"));
+            for (const para of rest) more.append(h.element("p", "", para));
+            eff.append(more);
+          }
+          box.append(eff);
+        }
         const metaBits = [
           sp.time && ("施法时间 " + sp.time),
           sp.distance && ("距离 " + sp.distance),
           sp.duration && ("持续 " + sp.duration),
-          sp.components && ("成分 " + sp.components)
+          sp.components && ("成分 " + formatComponents(sp.components))
         ].filter(Boolean);
         for (const c of (sp.casting || [])) {
-          metaBits.push(`${c.origin || ""} 命中 ${h.signed(c.attack)} / DC ${c.dc}`.trim());
+          metaBits.push(`${c.origin || ""} 命中 ${h.signed(c.attack)} · 豁免难度 ${c.dc}`.trim());
         }
         if (metaBits.length) {
           const meta = h.element("div", "cf-spell-insp-meta");
@@ -351,7 +378,7 @@
             chip.type = "button";
             chip.append(document.createTextNode(sp.name));
             if (sp.ritual_minutes != null || (sp.labels || []).includes("仪式")) chip.append(h.element("em", "", "仪"));
-            chip.title = (sp.readiness || "") + (sp.time ? " · " + sp.time : "") + "（点按查看详情）";
+            chip.title = (sp.summary ? sp.summary + "\n" : "") + (sp.readiness || "") + (sp.time ? " · " + sp.time : "");
             chip.onclick = () => {
               uiState.summarySpell = uiState.summarySpell === sp.name ? null : sp.name;
               renderTiers();
@@ -1014,6 +1041,7 @@
             : [...(sp.origins || []), ...(sp.labels || []).filter(t => t !== "戏法")];
           const brief = [sp.time, sp.distance, ...sources].filter(Boolean).slice(0, 3).join(" · ");
           titleBox.append(h.element("strong", "", sp.name), h.element("small", "", brief || rankLabel(rank)));
+          headBtn.title = sp.summary || "";
           headBtn.append(titleBox, h.element("span", sp.available ? "worn" : "spell-note", sp.readiness || (sp.available ? "可施放" : "尚未准备")));
           headBtn.onclick = () => {
             uiState.openSpell = isOpen ? null : sp.name;
@@ -1023,10 +1051,19 @@
 
           if (isOpen) {
             const body = h.element("div", "grim-card-body");
+            const fullDesc = sp.effect || sp.summary || "";
+            if (fullDesc) {
+              const eff = h.element("div", "cf-spell-insp-effect");
+              for (const para of fullDesc.split("\n").filter(Boolean)) eff.append(h.element("p", "", para));
+              body.append(eff);
+            }
+            const compTxt = sp.components
+              ? sp.components.replace(/\bV\b/g, "言语(V)").replace(/\bS\b/g, "手势(S)").replace(/\bM\b/g, "材料(M)")
+              : "";
             h.facts(body, [
               ["施法时间", sp.time], ["施法距离", sp.distance],
-              ["持续时间", sp.duration], ["成分", sp.components],
-              ...(sp.casting || []).map(c => [[c.origin, c.ability].filter(Boolean).join(" · "), "攻击 " + h.signed(c.attack) + " / 豁免 DC " + c.dc]),
+              ["持续时间", sp.duration], ["成分", compTxt],
+              ...(sp.casting || []).map(c => [[c.origin, c.ability].filter(Boolean).join(" · "), "命中 " + h.signed(c.attack) + " / 豁免难度 " + c.dc]),
               ["出处", sp.source]
             ]);
 

@@ -104,8 +104,16 @@ function drawSpellCatalog(root) {
         if(statusTags.length)summary.append(element("span","spell-note",statusTags.join(" · ")));
       }
       row.append(summary);
+      if (s.summary) {
+        const eff = element("div", "cf-spell-insp-effect spell-catalog-effect");
+        eff.append(element("p", "", s.summary));
+        row.append(eff);
+      }
+      const compTxt = s.components
+        ? s.components.replace(/\bV\b/g, "言语(V)").replace(/\bS\b/g, "手势(S)").replace(/\bM\b/g, "材料(M)")
+        : "";
       const status=record?[...new Set([...(record.labels||[]),record.readiness].filter(Boolean))].join(" · "):"未记入角色卡";
-      facts(row,[["学派与环阶",s.detail],["施法时间",s.time],["距离",s.distance],["成分",s.components],["持续时间",s.duration],
+      facts(row,[["学派与环阶",s.detail],["施法时间",s.time],["距离",s.distance],["成分",compTxt],["持续时间",s.duration],
         ["职业法术表",s.owners.join("、")],...(current?.name?[[current.name,status]]:[]),
         ...(record?.origins?.length>1?Object.entries(record.labels_by_origin||{}).map(([owner,tags])=>{
           const modes=[];
