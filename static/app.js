@@ -657,7 +657,16 @@ async function request(path, init) {
   catch { throw new Error("本地服务连接中断，请检查服务后重试。"); }
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const failure = new Error(typeof payload?.detail === "string" ? payload.detail : "本地服务返回错误（" + response.status + "）。");
+    const rawDetail = typeof payload?.detail === "string" ? payload.detail.trim() : "";
+    let friendly = rawDetail || ("本地服务返回错误（" + response.status + "）。");
+    if (response.status >= 500) {
+      if (/API_KEY|环境变量/i.test(rawDetail)) {
+        friendly = "主持服务暂未配置完成，请检查密钥设置后重启服务。";
+      } else if (!rawDetail || /^[\[{]|Traceback|Exception|Error:|-10000/i.test(rawDetail)) {
+        friendly = "主持人这边刚才卡了一下，请再试一次或换种说法描述行动。";
+      }
+    }
+    const failure = new Error(friendly);
     failure.status = response.status;
     throw failure;
   }

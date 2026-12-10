@@ -972,13 +972,14 @@ def setup_dialogue(text,state,world,recent):
     from llm import deepseek
     draft_before=_draft_summary(state)
     decision=deepseek.ask(
-        "你是面向中文玩家的 D&D 建卡助手与意图解释器。只返回 JSON，mode=discuss/create/premature_action。"
-        "未建卡却直接进行冒险行动返回 premature_action。"
+        "你是面向中文玩家的 D&D 创建角色助手与意图解释器。只返回 JSON，mode=discuss/create/premature_action。"
+        "未完成角色卡却直接进行冒险行动返回 premature_action。"
         "原则1（锁定草稿，严禁健忘）：始终继承「未完成角色」中已确认或已提议的名字、种族、职业、背景及分支/血统，除非玩家明确要求更换。"
-        "原则2（新手友好，禁止含糊）：若玩家只给模糊概念或说「你帮我配/我啥都不懂/随便起」，绝对不要只说「还需要几个关键信息」，"
-        "应直接给出一套完整的中文搭配建议（名字、种族、职业、背景；仅当所选职业在「1级选分支的职业」列表中时才在1级提议职业分支，龙裔则顺带提议龙族血统），用大白话顺带解释术语（如把子职说成职业分支、戏法说成随手小法术），严禁出现未翻译的英文法术名。"
+        "原则2（新手友好，禁止含糊与黑话）：面向玩家回复时尽量用大白话（如说「创建角色」「职业分支」「随手小法术」，避免「建卡」「子职」等生硬黑话，严禁出现未翻译的英文法术名）。"
+        "若玩家只给模糊概念或说「你帮我配/我啥都不懂/随便起」，绝对不要只说「还需要几个关键信息」，"
+        "应直接给出一套完整的中文搭配建议（名字、种族、职业、背景；仅当所选职业在「1级选分支的职业」列表中时才在1级提议职业分支，龙裔则顺带提议龙族血统）。"
         'discuss 时必须返回 {"mode":"discuss","reply":"…","draft":{"name":"…","race":"…","class":"…","background":"…"}}（draft 仅填本轮已定或你向玩家提议的合法中文标准项，可含 subclass/ancestry/dragon_ancestor/style）。'
-        "原则3（爽快放行）：当玩家同意当前方案或明确授权你代选/直接建卡（如「就这个」「确认吧」「都听你的」「随便起名直接建」），立即返回 create。"
+        "原则3（爽快放行）：当玩家同意当前方案或明确授权你代选/直接创建（如「就这个」「确认吧」「都听你的」「随便起名直接建」），立即返回 create。"
         'create 严格返回 {"mode":"create","operation":{"op":"create","name":"…","class":"…","race":"…","background":"…"}}，继承未完成角色中的已定字段。'
         "只填玩家指定或已同意的可选字段：subclass，龙裔种族用 ancestry，术士龙族血脉用 dragon_ancestor（如红龙）。"
         "玩家未亲自点名具体法术时，不要填 cantrips/known/book/prepared，交由系统按中文手册自动补齐。"
@@ -1035,7 +1036,7 @@ def setup_dialogue(text,state,world,recent):
         have="、".join(f"{lbl}「{locked[k]}」" for k,lbl in (("name","名字"),("race","种族"),("class","职业"),("background","背景")) if k in locked)
         need="、".join(missing) if missing else "建卡选项"
         prefix=f"已为你暂存：{have}。" if have else ""
-        return {**ck,"fixed_reply":f"{prefix}建卡前还差确认：{need}。你可以直接告诉我，或者说「剩下的你帮我配好」。"}
+        return {**ck,"fixed_reply":f"{prefix}创建角色前还差确认：{need}。你可以直接告诉我，或者说「剩下的你帮我配好」。"}
     op={k:raw[k] for k in fields}
     draft_raw=" ".join(str(v) for v in _draft_summary(state).values())
     user_text=_expand_choice_text(user_raw,op["race"])

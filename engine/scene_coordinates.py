@@ -3,7 +3,10 @@ import re
 
 
 def to_xyz(point):
-    values = list(point) if isinstance(point,(tuple,list)) else [point,0,0]
+    if isinstance(point, dict) and "x" in point:
+        values = [point.get("x"), point.get("y", 0), point.get("z", 0)]
+    else:
+        values = list(point) if isinstance(point,(tuple,list)) else [point,0,0]
     if len(values)==2:
         values.append(0)
     if len(values)!=3 or any(type(n) not in (int,float) or not math.isfinite(n) or abs(n)>10000 for n in values):

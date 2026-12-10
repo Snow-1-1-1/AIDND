@@ -161,6 +161,18 @@ def route_proof(state,op,origin,destination,sources,ctx):
     raise ValueError("这条路线的起点、目的地和里程须有同一段模组或已发生场景支撑；也可先走一段，保留目的地。")
 
 
+_MILESTONE = re.compile(r"(?:\s*·\s*(?:往[^·]+?|沿途)\s*\d+(?:\.\d+)?里处)+$")
+
+
+def _same_corridor(goal, prev_goal):
+    if not goal or not prev_goal:
+        return False
+    if goal == prev_goal:
+        return True
+    short, long = (goal, prev_goal) if len(goal) <= len(prev_goal) else (prev_goal, goal)
+    return len(short) >= 2 and short in long
+
+
 def itinerary(state,op,party,sources,ctx):
     travel=state.setdefault("travel",{"march":{},"routes":{}})
     group=",".join(sorted(state["party"][k]["id"] for k in party))
@@ -169,7 +181,10 @@ def itinerary(state,op,party,sources,ctx):
     origin=origin or previous.get("location") or checks.string(op.get("origin","出发地"),"起点",100)
     raw=op.get("destination",previous.get("destination","") if not previous.get("arrived") else "")
     goal=checks.string(raw,"预定目的地",100) if raw else ""
-    same=(previous and not previous.get("arrived") and goal==previous["destination"] and origin==previous.get("location"))
+    same=(previous and not previous.get("arrived") and origin==previous.get("location")
+          and (goal==previous["destination"] or _same_corridor(goal,previous.get("destination",""))))
+    if same and goal and goal!=previous.get("destination") and len(goal)<len(previous.get("destination","")):
+        previous["destination"]=goal
     route=previous if same else {"origin":origin,"destination":goal,"miles":0,"total":None,"location":origin,"lost":False}
     if not same and previous.get("lost") and origin==previous["location"]:
         route.update(lost=True,recovery_minutes=previous["recovery_minutes"])
@@ -472,7 +487,8 @@ def apply(state,op,out,sources,ctx=None):
             elif route.get("lost"):route["location"]=f"{route['origin']}附近 · 偏离原路线"
             else:
                 toward=f"往{route['destination']}" if route["destination"] else "沿途"
-                route["location"]=f"{route['origin']} · {toward} {show(route['miles'])}里处"
+                base_origin=_MILESTONE.sub("",route["origin"]).strip() or route["origin"]
+                route["location"]=f"{base_origin} · {toward} {show(route['miles'])}里处"
             for k,c in state["party"].items():
                 if k in party:
                     c["travel_location"]=route["location"];c["travel_separated"]="hero" not in party

@@ -304,6 +304,33 @@ class SceneObjectTests(unittest.TestCase):
         self.assertEqual(by_id["altar"]["size"], [8.0, 6.0])
         self.assertEqual(rules_scene_objects.cover_between(state, "g", "hero"), "half")
 
+    def test_start_combat_accepts_natural_llm_landmark_coords_kind_and_size(self):
+        state = self.battle(
+            hero=(0, 0, 0),
+            enemy=(25, -5, 0),
+            landmarks=[
+                {"name": "横木", "kind": "横木", "cover": "half", "state": "横在路肩", "size": "长约15尺", "x": 20, "y": -2, "z": 0},
+                {"kind": "弃车", "cover": "three_quarters", "size": "中型载货车", "position": [-5, 8, 0]},
+                {"name": "林边树木", "kind": "树木", "size": "6x6", "coords": {"x": 28, "y": -8}},
+                {"name": "旧火盆", "kind": "火盆", "pos": [10, 5]},
+            ],
+        )
+        by_name = {m["name"]: m for m in state["combat"]["landmarks"]}
+        self.assertEqual(by_name["横木"]["coords"], [20, -2, 0])
+        self.assertEqual(by_name["横木"]["kind"], "cover")
+        self.assertEqual(by_name["横木"]["size"], [15.0, 5.0])
+        self.assertEqual(by_name["弃车"]["coords"], [-5, 8, 0])
+        self.assertEqual(by_name["弃车"]["kind"], "cover")
+        self.assertEqual(by_name["弃车"]["size"], [5.0, 5.0])
+        self.assertEqual(by_name["林边树木"]["coords"], [28, -8, 0])
+        self.assertEqual(by_name["林边树木"]["size"], [6.0, 6.0])
+        self.assertEqual(by_name["旧火盆"]["kind"], "light")
+        self.assertEqual(by_name["旧火盆"]["coords"], [10, 5, 0])
+
+        # Missing coords gives a clear self-correcting message naming the field, never bare -10000 bounds
+        with self.assertRaisesRegex(ValueError, "缺少 coords 坐标"):
+            rules_scene_objects.normalize_landmark({"name": "横木", "kind": "横木", "cover": "half"})
+
 
 if __name__ == "__main__":
     unittest.main()

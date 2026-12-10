@@ -143,7 +143,8 @@ def legacy_rewind():
 
 
 class NewTable(BaseModel):
-    campaign_id: str
+    campaign_id: str = "lost_mine"
+    title: str | None = None
 
 
 class Seat(BaseModel):
@@ -179,6 +180,7 @@ def lobby():
 
 
 @app.post("/api/tables")
+@app.post("/api/lobby/tables")
 def new_table(body:NewTable):
     try:return table_store.create(body.campaign_id)
     except ValueError as exc:raise HTTPException(422,str(exc)) from exc

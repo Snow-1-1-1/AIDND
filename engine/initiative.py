@@ -323,7 +323,10 @@ def start_combat(state,op,out):
     positions={}
     for key in ids:
         point=pos.get(key,scene_positions.get(key,0 if key in state["party"] else 5))
-        positions[key]=geo.normalize(point)
+        try:
+            positions[key]=geo.normalize(point)
+        except ValueError as err:
+            raise ValueError(f"positions[{key!r}] 坐标无效：{err}") from err
     state["combat"]={"active":True,"round":1,"actors":ids,"order":order,"index":0,
           "positions":positions,
           "budgets":{k:budget_for(checks.actor(state,k)) for k in ids}}

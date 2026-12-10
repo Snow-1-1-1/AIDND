@@ -90,12 +90,71 @@ def default_size(name, kind="prop"):
 def _normalize_size(raw, name, kind):
     if raw is None:
         return None
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        checks.require(1 <= raw <= 60, "物体尺寸须在 1 至 60 尺之间")
+        val = round(float(raw), 1)
+        return [val, val]
+    if isinstance(raw, str):
+        text = raw.strip()
+        pair = re.search(r"(\d+(?:\.\d+)?)\s*[×xX*]\s*(\d+(?:\.\d+)?)", text)
+        if pair:
+            a = min(60.0, max(1.0, float(pair[1])))
+            b = min(60.0, max(1.0, float(pair[2])))
+            return [round(a, 1), round(b, 1)]
+        single = re.search(r"(\d+(?:\.\d+)?)\s*(?:尺|英尺|ft)", text, re.I)
+        if single:
+            length = min(60.0, max(1.0, float(single[1])))
+            width = default_size(name, kind)[1]
+            return [round(length, 1), round(float(width), 1)]
+        return [round(float(v), 1) for v in default_size(name, kind)]
     checks.require(isinstance(raw, (list, tuple)) and len(raw) == 2, "size 须为 [长, 宽] 两项尺数")
     out = []
     for val in raw:
         checks.require(isinstance(val, (int, float)) and not isinstance(val, bool) and 1 <= val <= 60, "物体尺寸须在 1 至 60 尺之间")
         out.append(round(float(val), 1))
     return out
+
+
+def _normalize_kind(raw_kind, name, cover):
+    if raw_kind is None:
+        return None
+    if raw_kind in KINDS:
+        return raw_kind
+    if not isinstance(raw_kind, str) or not raw_kind.strip():
+        return "prop"
+    text = f"{raw_kind} {name}".lower()
+    if re.search(r"门|闸|窗|\bdoor\b|\bgate\b", text):
+        return "door"
+    if re.search(r"火盆|火把|篝火|壁炉|提灯|油灯|灯|蜡烛|\blight\b|\bbrazier\b", text):
+        return "light"
+    if re.search(r"陷阱|火坑|毒雾|酸池|熔岩|尖刺|落石|\bhazard\b|\btrap\b", text):
+        return "hazard"
+    if re.search(r"宝箱|战利品|财宝|遗物|\bloot\b", text):
+        return "loot"
+    if re.search(r"箱|柜|桶|袋|筐|盒|\bcontainer\b|\bchest\b|\bbarrel\b", text):
+        return "container"
+    if re.search(r"机关|拉杆|踏板|开关|锁|齿轮|\bmechanism\b|\blever\b", text):
+        return "mechanism"
+    if re.search(r"泥潭|浅沟|斜坡|水流|溪|河|池|坑|草地|林地|雪地|地面|\bterrain\b", text):
+        return "terrain"
+    if cover not in (None, "none", "无") or re.search(r"横木|木|树|灌木|车|石|岩|墙|柱|桌|椅|吧台|柜台|栏|栅|船|帐|掩体|\bcover\b", text):
+        return "cover"
+    return "prop"
+
+
+def _extract_coords(raw, name):
+    for key in ("coords", "position", "pos", "point"):
+        if raw.get(key) is not None:
+            try:
+                return geo.to_xyz(raw[key])
+            except ValueError as err:
+                raise ValueError(f"地标「{name}」的 {key} 坐标无效，请使用 [x,y,z] 数字数组（单位尺）。") from err
+    if "x" in raw and raw.get("x") is not None:
+        try:
+            return geo.to_xyz([raw.get("x"), raw.get("y", 0), raw.get("z", 0)])
+        except ValueError as err:
+            raise ValueError(f"地标「{name}」的 x/y/z 坐标无效，请使用 coords:[x,y,z] 数字数组。") from err
+    raise ValueError(f"地标「{name}」缺少 coords 坐标，请填 coords:[x,y,z]（如 [20,-5,0]）。")
 
 
 def _normalize_hazard(raw):
@@ -124,7 +183,14 @@ def _next_id(used):
 
 
 def normalize_landmark(raw, used_ids=None, *, allow_hidden=False):
-    checks.require(isinstance(raw, dict) and isinstance(raw.get("name"), str) and raw["name"].strip(), "公开地标需要名称和坐标")
+    checks.require(isinstance(raw, dict), "公开地标需要名称和坐标")
+    raw_name = raw.get("name")
+    if not (isinstance(raw_name, str) and raw_name.strip()):
+        fallback_kind = raw.get("kind")
+        if isinstance(fallback_kind, str) and fallback_kind.strip() and fallback_kind.strip() not in KINDS:
+            raw_name = fallback_kind.strip()
+        else:
+            raise ValueError("公开地标需要名称和坐标（每项须含 name 与 coords:[x,y,z]）。")
     if not allow_hidden:
         checks.require(not raw.get("hidden"), "公开地标需要名称和坐标")
     used = used_ids if used_ids is not None else set()
@@ -134,20 +200,19 @@ def normalize_landmark(raw, used_ids=None, *, allow_hidden=False):
     else:
         oid = _next_id(used)
     used.add(oid)
-    name = raw["name"].strip()[:80]
-    kind = raw.get("kind")
-    entry = {"id": oid, "name": name, "coords": geo.to_xyz(raw.get("coords"))}
+    name = raw_name.strip()[:80]
+    cover_raw = raw.get("cover")
+    kind = _normalize_kind(raw.get("kind"), name, cover_raw)
+    entry = {"id": oid, "name": name, "coords": _extract_coords(raw, name)}
     if raw.get("hidden"):
         entry["hidden"] = True
     if kind is not None:
-        checks.require(kind in KINDS, f"kind 须为 {'/'.join(KINDS)} 之一")
         entry["kind"] = kind
     size = _normalize_size(raw.get("size"), name, kind or "prop")
     if size is not None:
         entry["size"] = size
-    cover = raw.get("cover")
-    if cover is not None:
-        entry["cover"] = canonical_cover(cover)
+    if cover_raw is not None:
+        entry["cover"] = canonical_cover(cover_raw)
     state_text = raw.get("state")
     if state_text is not None:
         entry["state"] = str(state_text).strip()[:40]

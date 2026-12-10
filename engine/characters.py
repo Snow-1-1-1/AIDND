@@ -510,7 +510,7 @@ def create(state,op,out):
     if role=="hero":
         state.pop("unfinished_hero",None)
         state.pop("linguist_ruling",None)
-    out.append(f"{card['name']} 成为{'主角' if role=='hero' else '同伴'}，1级{job}，HP {card['hp']}，AC {card['ac']}。")
+    out.append(f"{card['name']} 成为{'主角' if role=='hero' else '同伴'}，1 级{job}，生命 {card['hp']}，护甲 {card['ac']}。")
 
 
 def class_features(card):

@@ -328,3 +328,64 @@ class NoviceCreationTests(unittest.TestCase):
                 self.assertIn("凡达林", s2["messages"][-1]["text"])
                 self.assertNotIn("没有取得可确认的见闻", s2["messages"][-1]["text"])
 
+    def test_travel_location_does_not_stack_and_errors_and_receipts_stay_novice_friendly(self):
+        from dm import action_plans
+        from llm import deepseek
+        from view import player_journal
+
+        # 1) Birth receipt uses plain Chinese 生命/护甲 instead of HP/AC
+        s = rules.initial()
+        out = rules.apply(s, [{"op": "create", "name": "莉拉", "race": "轻足半身人", "class": "吟游诗人", "background": "骗子"}])
+        self.assertIn("生命 ", out[-1])
+        self.assertIn("护甲 ", out[-1])
+        self.assertNotIn("HP ", out[-1])
+        self.assertNotIn("AC ", out[-1])
+
+        # 2) Multi-leg travel along the same corridor accumulates miles cleanly instead of stacking "里处"
+        s["scene_location"] = "无冬城，旅店后院"
+        from books import library
+        from engine import rules_travel
+        pace_ref = [library.read(rules_travel.PACE), library.read(rules_travel.MARCH)]
+        rules.apply(
+            s,
+            [{"op": "travel", "hours": 2, "pace": "正常", "destination": "凡达林方向的大路"}],
+            sources=pace_ref,
+            travel_context={"origin": "无冬城，旅店后院"},
+        )
+        loc1 = s["travel"]["last"]["location"]
+        self.assertEqual(loc1, "无冬城，旅店后院 · 往凡达林方向的大路 6里处")
+        s["scene_location"] = loc1
+        rules.apply(
+            s,
+            [{"op": "travel", "hours": 1, "pace": "正常", "destination": "凡达林"}],
+            sources=pace_ref,
+            travel_context={"origin": loc1},
+        )
+        loc2 = s["travel"]["last"]["location"]
+        self.assertEqual(loc2, "无冬城，旅店后院 · 往凡达林 9里处")
+        self.assertEqual(loc2.count("里处"), 1)
+
+        # Even if switching to a brand-new destination mid-road, never stack nested "里处"
+        s["scene_location"] = loc2
+        rules.apply(
+            s,
+            [{"op": "travel", "hours": 1, "pace": "正常", "destination": "峭壁堡"}],
+            sources=pace_ref,
+            travel_context={"origin": loc2},
+        )
+        loc3 = s["travel"]["last"]["location"]
+        self.assertEqual(loc3, "无冬城，旅店后院 · 往峭壁堡 3里处")
+        self.assertEqual(loc3.count("里处"), 1)
+
+        # 3) Agreement regex catches escort contract phrasing
+        self.assertTrue(player_journal.AGREEMENT.search("你受托把货车安全送到凡达林的巴森补给店，店主会在货到后付你十枚金币。"))
+
+        # 4) Action plan error sanitizer never leaks raw "-10000" bounds to players
+        ctx = {"输入": "冲上去砍", "当前地点": "林边", "权威角色与战局": s, "资料摘录": [], "世界档案": [], "近期对话": []}
+        with patch("dm.planning.plan_ops", return_value={"ops": [{"op": "move", "to": "invalid"}]}):
+            with self.assertRaises(deepseek.ModelError) as err:
+                action_plans.apply_plan(ctx, s, [])
+        self.assertIn("本轮动作未通过规则校验", str(err.exception))
+        self.assertNotIn("-10000", str(err.exception))
+
+

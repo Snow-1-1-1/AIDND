@@ -550,5 +550,7 @@ def apply_plan(ctx, state, sources, *, world=None):
             if errors==3:
                 feedback += "\n【最终修正提示】这是最后一次修正机会。若专用操作（如 help、工具检定或特殊裁定）前提不成立，切勿重复相同报错路径；请改用合法的普通属性检定（不带不成立的 tool/help 字段），或返回空 ops 并在 guidance 中说明缺失前提，由地下城主向玩家自然确认。"
     reason = re.sub(r"\s+", " ", last_error).strip()[:120]
+    if reason and re.search(r"-10000|positions\[|coords|kind 须为|size 须为|ops 需要|Traceback|NoneType|JSON", reason):
+        reason = "部分场景或站位信息未能对齐"
     detail = f"（{reason}）" if reason else ""
     raise deepseek.ModelError(f"本轮动作未通过规则校验{detail}。请补充说明具体做法或重试本回合。")
