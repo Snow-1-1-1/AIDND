@@ -27,7 +27,7 @@ def creation(op,text):
     alternatives="|".join(sorted(ELEMENTS,key=len,reverse=True))
     named=re.findall(r"(?:先祖|血统)(?:我)?(?:选择|选用|选为|定为|想选|是|为|选|用)?[：:\s「“]*("+alternatives+")",text)
     if len(set(named))==1:checks.require(op.get("ancestry")==named[0],"应使用玩家已经选定的龙族先祖："+named[0])
-    if not op.get("ancestry") and not re.search(r"快速建卡|默认|其余.{0,8}(?:推荐|选|定)|你.{0,4}(?:挑|选|决定)|代选|随机",text):
+    if not op.get("ancestry") and not re.search(r"快速建卡|默认|其余.{0,8}(?:推荐|选|定)|你.{0,4}(?:挑|选|决定)|代选|随机|都听你的|全听你的|听你的|你说了算|帮我配|帮我选",text):
         raise ValueError("请先选择龙裔先祖，可选"+"、".join(ELEMENTS)+"。")
 
 

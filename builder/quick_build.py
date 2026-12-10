@@ -111,47 +111,68 @@ def prepared_for(op):
     return max(1,int(job!="奇械师")+(score-10)//2)
 
 
-def racial_selections(op,picks,approved_languages=()):
+def _fail(errors, message):
+    if errors is not None and message:
+        errors.append(message)
+    return False
+
+
+def racial_selections(op,picks,approved_languages=(),errors=None):
     race=op["race"]
     if "size" in picks:
         sizes=rules_catalog.supplements.RACES.get(race,{}).get("sizes",[])
-        if len(picks["size"])!=1 or picks["size"][0] not in sizes:return False
+        if len(picks["size"])!=1 or picks["size"][0] not in sizes:
+            return _fail(errors, f"{race}可选体型：{'、'.join(sizes)}。" if sizes else f"{race}不需要自选体型。")
         op["size"]=picks["size"][0]
     if "race_abilities" in picks:
         names=picks["race_abilities"]
         allowed=(2,3) if race in rules_catalog.supplements.RACES and not RACE[race] else (2,) if race in ("变体人类","半精灵") else ()
-        if len(names) not in allowed or len(set(names))!=len(names) or not set(names)<=ABILITY_KEYS.keys():return False
-        if race=="半精灵" and "魅力" in names:return False
+        if len(names) not in allowed or len(set(names))!=len(names) or not set(names)<=ABILITY_KEYS.keys():
+            return _fail(errors, f"{race}的种族属性加值数量或属性名不合规则。" if allowed else f"{race}使用固定种族属性加值，无需额外分配。")
+        if race=="半精灵" and "魅力" in names:
+            return _fail(errors, "半精灵已自带魅力+2，自选的两项属性加值不能再选魅力。")
         op["race_abilities"]=[ABILITY_KEYS[n] for n in names]
     if "race_skills" in picks:
         names=[rules_catalog.SKILL_ALIAS.get(n,n) for n in picks["race_skills"]]
-        if len(set(names))!=len(names):return False
+        if len(set(names))!=len(names):
+            return _fail(errors, "自选种族技能不能重复。")
         if race=="变体人类" and len(names)==1:op["racial_skill"]=names[0]
         elif race=="半精灵" and len(names)==2:op["race_skills"]=names
-        else:return False
-        if not set(names)<=rules_catalog.SKILL.keys():return False
-    for field,allowed,options in (("racial_spell",{"高等精灵"},{n for n,v in rules_catalog.tables()[0]["法师"].items() if v==0}),
-                                  ("ancestry",{"龙裔",*rules_catalog.supplements.ANCESTRIES},rules_catalog.supplements.ANCESTRIES.get(race,rules_build.DRAGONS)),
-                                  ("dwarf_tool",{"丘陵矮人","山地矮人"},DWARF_TOOLS)):
+        else:return _fail(errors, f"{race}的种族技能数量不符合规则。")
+        if not set(names)<=rules_catalog.SKILL.keys():
+            return _fail(errors, "种族技能中存在手册未收录的技能名。")
+    for field,label,allowed,options in (
+        ("racial_spell","种族戏法",{"高等精灵"},{n for n,v in rules_catalog.tables()[0]["法师"].items() if v==0}),
+        ("ancestry","龙族先祖",{"龙裔",*rules_catalog.supplements.ANCESTRIES},rules_catalog.supplements.ANCESTRIES.get(race,rules_build.DRAGONS)),
+        ("dwarf_tool","矮人工艺工具",{"丘陵矮人","山地矮人"},DWARF_TOOLS)):
         if field not in picks:continue
         names=picks[field]
         if field=="racial_spell":names=[characters.SPELL_ALIAS.get(n,n) for n in names]
         if len(names)==1 and field=="dwarf_tool" and names[0]=="石匠工具":names=["泥瓦匠工具"]
-        if race not in allowed or len(names)!=1 or names[0] not in options:return False
+        if race not in allowed:
+            return _fail(errors, f"{race}没有「{label}」这一项建卡选择。")
+        if len(names)!=1 or names[0] not in options:
+            opts="、".join(list(options)[:12])
+            return _fail(errors, f"{race}的{label}需要从以下选项中选 1 项：{opts}。")
         if field=="dwarf_tool":op["tools"]={"矮人工艺":names}
         else:op[field]=names[0]
     feat=picks.get("feat")
     if feat:
-        if race!="变体人类" or len(feat)!=1 or feat[0] not in rules_build.FEATS:return False
+        if race!="变体人类":return _fail(errors, f"1 级只有变体人类可以选择起始专长，{race}没有这项选择。")
+        if len(feat)!=1 or feat[0] not in rules_build.FEATS:
+            return _fail(errors, f"未在规则目录中找到专长「{feat[0] if feat else ''}」。")
         op["feat"]=feat[0]
     fields=dict(FEAT_PARAMETERS.get(op.get("feat"),{}))
     if op.get("feat") in rules_build.FEAT_ABILITY:fields["ability"]=1
     for name,values in picks.items():
         if not name.startswith("feat_"):continue
         key=name[5:]
-        if key not in fields or len(values)!=fields[key]:return False
-        if key=="languages" and not set(values)<=STANDARD_LANGUAGES.union(approved_languages):return False
-        if key=="ability" and values[0] not in ABILITY_KEYS:return False
+        if key not in fields or len(values)!=fields[key]:
+            return _fail(errors, "所选专长的配套参数数量或类型不符。")
+        if key=="languages" and not set(values)<=STANDARD_LANGUAGES.union(approved_languages):
+            return _fail(errors, f"专长语言需要从标准语言中选取：{'、'.join(sorted(STANDARD_LANGUAGES))}。")
+        if key=="ability" and values[0] not in ABILITY_KEYS:
+            return _fail(errors, "专长属性加值需要是六大属性之一（力量、敏捷、体质、智力、感知、魅力）。")
         value=ABILITY_KEYS[values[0]] if key=="ability" else values[0] if key in ("element","spell","spell_class","strike") else values
         op.setdefault("feat_choices",{})[key]=value
     return True
@@ -345,90 +366,112 @@ def draft_class_spells(picks,job,subclass,refs,evidence):
     return list(dict.fromkeys(notes))
 
 
-def apply_selections(op, selected, fill=False, approved_languages=()):
+def apply_selections(op, selected, fill=False, approved_languages=(), errors=None):
     """Keep player-controlled spell groups distinct from explicitly delegated ones."""
     job=op["class"]
     if "class_tools" in selected:op["class_tools"]=selected["class_tools"]
     if "roll_trinket" in selected:
-        if selected["roll_trinket"]!=["按饰品表掷骰"]:return False
+        if selected["roll_trinket"]!=["按饰品表掷骰"]:return _fail(errors, "建卡饰品选项格式不符。")
         op["roll_trinket"]=True
     if "sailor_charm" in selected:
-        if len(selected["sailor_charm"])!=1:return False
+        if len(selected["sailor_charm"])!=1:return _fail(errors, "水手护身符只能选 1 项。")
         op["sailor_charm"]=selected["sailor_charm"][0]
     if "admirer_token" in selected:
-        if len(selected["admirer_token"])!=1:return False
+        if len(selected["admirer_token"])!=1:return _fail(errors, "倾慕者信物只能选 1 项。")
         op["admirer_token"]=selected["admirer_token"][0]
     if "soldier_trophy" in selected:
-        if len(selected["soldier_trophy"])!=1:return False
+        if len(selected["soldier_trophy"])!=1:return _fail(errors, "士兵战利品只能选 1 项。")
         op["soldier_trophy"]=selected["soldier_trophy"][0]
     if "wealth_mode" in selected:
-        if selected["wealth_mode"]!=["职业起始财富"]:return False
+        if selected["wealth_mode"]!=["职业起始财富"]:return _fail(errors, "起装方式选项格式不符。")
         op["starting_wealth"]=True
     if "merchant_training" in selected:
-        if len(selected["merchant_training"])!=1:return False
+        if len(selected["merchant_training"])!=1:return _fail(errors, "公会商人熟练项只能选 1 项。")
         op["merchant_training"]=selected["merchant_training"][0]
     for label,key in RANGER_FIELDS.items():
         if key in selected:
-            if job!="游侠":return False
+            if job!="游侠":return _fail(errors, f"「{label}」是游侠的专属选项。")
             op.setdefault("choices",{})[label]=selected[key]
     if "background_gear" in selected:
-        if len(selected["background_gear"])!=1:return False
+        if len(selected["background_gear"])!=1:return _fail(errors, "背景起始装备只能选 1 项。")
         op["background_gear"]=selected["background_gear"][0]
     for field, background in BACKGROUND_ITEM_FIELDS.values():
         if field in selected:
-            if op["background"]!=background or "background_gear" in op or len(selected[field])!=1:return False
+            if op["background"]!=background or "background_gear" in op or len(selected[field])!=1:
+                return _fail(errors, f"该背景道具只适用于{background}背景且只能选 1 项。")
             op["background_gear"]=selected[field][0]
-    if not racial_selections(op,selected,approved_languages):return False
+    if not racial_selections(op,selected,approved_languages,errors=errors):return False
     if "gaming_set" in selected:
         bg=BG_VARIANTS.get(op["background"],op["background"])
-        if "游戏" not in rules_build.BG_TOOL.get(bg,"").split() or "custom_name" in selected:return False
-        if len(selected["gaming_set"])!=1 or selected["gaming_set"][0] not in rules_build.GAMES:return False
+        if "游戏" not in rules_build.BG_TOOL.get(bg,"").split() or "custom_name" in selected:
+            return _fail(errors, "当前背景没有自选赌具熟练。")
+        if len(selected["gaming_set"])!=1 or selected["gaming_set"][0] not in rules_build.GAMES:
+            return _fail(errors, f"赌具熟练可选：{'、'.join(rules_build.GAMES)}。")
         op.setdefault("tools",{})["游戏"]=selected["gaming_set"]
-    if len(set(selected)&set(ability_generation.METHODS))>1:return False
+    if len(set(selected)&set(ability_generation.METHODS))>1:
+        return _fail(errors, "初始属性生成方式只能选一种（标准数组、27点购点或掷骰）。")
     for method in ability_generation.METHODS:
         if method not in selected:continue
         scores={ABILITY_KEYS[s[:2]]:int(s[2:]) for s in selected[method]}
-        if len(selected[method])!=6 or set(scores)!=set(rules_catalog.ABILITIES):return False
-        if method=="array" and sorted(scores.values())!=[8,10,12,13,14,15]:return False
-        if method=="point_buy" and sum(ability_generation.COST[v-8] for v in scores.values())>27:return False
+        if len(selected[method])!=6 or set(scores)!=set(rules_catalog.ABILITIES):
+            return _fail(errors, "请完整分配力量、敏捷、体质、智力、感知、魅力这六项属性。")
+        if method=="array" and sorted(scores.values())!=[8,10,12,13,14,15]:
+            return _fail(errors, "标准数组必须使用 15、14、13、12、10、8 这六个数值。")
+        if method=="point_buy" and sum(ability_generation.COST[v-8] for v in scores.values())>27:
+            return _fail(errors, "27 点购点的总消耗不能超过 27 点。")
         op["abilities"]=scores
         op["score_method"]=method
     if "equipment" in selected:
         gear=[group.replace("和","+").replace("×","*") for group in selected["equipment"]]
-        if len(gear)!=len(rules_catalog.START[job].split(",")):return False
-        if any(item in characters.GEAR_DEFAULT for group in gear for item in group.split("+")):return False
+        if len(gear)!=len(rules_catalog.START[job].split(",")):
+            return _fail(errors, f"{job}的起始装备组数量不符。")
+        if any(item in characters.GEAR_DEFAULT for group in gear for item in group.split("+")):
+            return _fail(errors, "请把泛称武器或乐器写明具体名称（如长剑、战锤、长笛）。")
         op["equipment"]=gear
     if "languages" in selected:
-        if not set(selected["languages"])<=STANDARD_LANGUAGES:return False
+        if not set(selected["languages"])<=STANDARD_LANGUAGES:
+            return _fail(errors, f"额外语言需从标准语言中选择：{'、'.join(sorted(STANDARD_LANGUAGES))}。")
         op["languages"]=selected["languages"]
     if "skills" in selected:
-        if op["race"]=="半兽人" and "威吓" in selected["skills"]:return False
+        if op["race"]=="半兽人" and "威吓" in selected["skills"]:
+            return _fail(errors, "半兽人天生自带「威吓」，职业技能请改选其他项。")
         op["skills"]=selected["skills"]
-    if not custom_background.selections(op,selected,STANDARD_LANGUAGES):return False
+    if not custom_background.selections(op,selected,STANDARD_LANGUAGES):
+        return _fail(errors, "自定义背景的设定不完整或有冲突。")
     if "style" in selected:
         styles=selected["style"]
-        if job!="战士" or len(styles)!=1 or styles[0] not in rules_build.FIGHTER_STYLE_REFS:return False
+        if job!="战士":return _fail(errors, f"{job}在 1 级没有战斗风格选项。")
+        if len(styles)!=1 or styles[0] not in rules_build.FIGHTER_STYLE_REFS:
+            return _fail(errors, f"1 级战士可选的战斗风格为：{'、'.join(rules_build.FIGHTER_STYLE_REFS)}。")
         op["style"]=styles[0]
     level,subclasses=rules_catalog.SUBCLASS[job]
     subclass=selected.get("subclass",[subclasses.split()[0] if level==1 else ""])[0]
     if "subclass" in selected:
-        if level!=1 or subclass not in subclasses.split():return False
+        if level!=1:
+            return _fail(errors, f"{job}在 {level} 级才选择职业分支（子职），1 级建卡无需选择。")
+        if subclass not in subclasses.split():
+            return _fail(errors, f"1 级{job}可选的职业分支（子职）为：{'、'.join(subclasses.split())}。")
         op["subclass"]=subclass
     if "dragon_ancestor" in selected:
         ancestors=selected["dragon_ancestor"]
-        if subclass!="龙族血脉" or len(ancestors)!=1 or ancestors[0] not in rules_build.DRAGONS:return False
+        if subclass!="龙族血脉":
+            return _fail(errors, "只有选择「龙族血脉」分支的术士才需要选巨龙先祖。")
+        if len(ancestors)!=1 or ancestors[0] not in rules_build.DRAGONS:
+            return _fail(errors, f"巨龙先祖可选：{'、'.join(rules_build.DRAGONS)}。")
         op.setdefault("choices",{})["巨龙先祖"]=ancestors
     for field,key in (("knowledge_skills","知识祝福"),("knowledge_languages","知识祝福语言")):
         if field in selected:
-            if subclass!="知识领域" or job!="牧师" or len(selected[field])!=2:return False
-            if field=="knowledge_languages" and not set(selected[field])<=STANDARD_LANGUAGES:return False
+            if subclass!="知识领域" or job!="牧师" or len(selected[field])!=2:
+                return _fail(errors, "知识领域牧师的知识祝福需要选 2 项技能与 2 门语言。")
+            if field=="knowledge_languages" and not set(selected[field])<=STANDARD_LANGUAGES:
+                return _fail(errors, f"知识祝福语言需从标准语言中选：{'、'.join(sorted(STANDARD_LANGUAGES))}。")
             op.setdefault("choices",{})[key]=selected[field]
     mode="book" if job=="法师" else "prepared" if job in ("牧师","德鲁伊","奇械师") else "known"
     pool=characters.spells_for({"class":job,"subclass":subclass})
     if ("book" in selected and mode!="book") or ("known" in selected and mode!="known"):
-        return False
+        return _fail(errors, f"{job}不使用这种法术栏位。")
     if "prepared" in selected:
-        if mode=="known":return False
+        if mode=="known":return _fail(errors, f"{job}在 1 级使用固定已知法术，不需要单独挑选每日准备法术。")
         if job=="牧师":
             automatic=characters.DOMAIN.get(subclass,"").split()[:2]
             selected={**selected,"prepared":[s for s in selected["prepared"] if s not in automatic]}
@@ -441,21 +484,35 @@ def apply_selections(op, selected, fill=False, approved_languages=()):
         recommended=[s for s in candidates if pool.get(s)==1 and s not in domain][:prepared_for(op)]
     for field,rank in (("cantrips",0),(mode,1)):
         group=selected.get(field,[s for s in recommended if pool.get(s)==rank])
+        if fill and field=="cantrips" and field in selected:
+            limit=2 if job=="奇械师" else characters.CANTRIPS.get(job,0)
+            if len(group)>limit:
+                return _fail(errors, f"1 级{job}最多选 {limit} 个戏法（随手可放的小法术），目前选了 {len(group)} 个。")
         if fill and field=="known" and field in selected and job in QUICK_SPELLS:
             limit=characters.KNOWN[job][0]
-            if len(group)>limit:return False
+            if len(group)>limit:
+                return _fail(errors, f"1 级{job}最多选 {limit} 个 1 环法术，目前选了 {len(group)} 个。")
             defaults=[s for s in recommended if pool.get(s)==rank]
             group=list(dict.fromkeys([*group,*defaults]))[:limit]
         if fill and field=="book" and ("book" in selected or "prepared" in selected):
             named=list(dict.fromkeys([*selected.get("book",[]),*selected.get("prepared",[])]))
             defaults=[s for s in recommended if pool.get(s)==1]
-            if len(named)>len(defaults):return False
+            if len(named)>len(defaults):
+                return _fail(errors, f"1 级法师法术书最多收录 {len(defaults)} 个 1 环法术。")
             group=list(dict.fromkeys([*named,*defaults]))[:len(defaults)]
             if "prepared" in selected:
                 preferred=selected["prepared"]
-                if len(preferred)>prepared_for(op):return False
+                if len(preferred)>prepared_for(op):
+                    return _fail(errors, f"1 级法师今日最多准备 {prepared_for(op)} 个 1 环法术。")
                 op["prepared"]=preferred
-        if any(pool.get(s)!=rank for s in group):return False
+        bad=[s for s in group if pool.get(s)!=rank]
+        if bad:
+            rank_label="戏法（随手可放的小法术）" if rank==0 else "1 环法术"
+            legal=[s for s,r in pool.items() if r==rank]
+            if not legal:
+                return _fail(errors, f"1 级{job}没有{rank_label}选项，无需挑选法术。")
+            sample="、".join(legal[:8])
+            return _fail(errors, f"「{'、'.join(bad)}」不在 1 级{job}可选的{rank_label}中。可选如：{sample}。")
         spell_list.extend(group)
     if spell_list:op["spells"]=spell_list
     return True
@@ -721,73 +778,333 @@ def resume_patron_spell(text,state,world,recent):
     return checkpoint(draft["request"],state,world,known_override=spells)
 
 
+_NAME_PLACEHOLDER=re.compile(r"待定|未定|未命名|没想好|还没想好|随便起|你来取|由你决定|暂不确定")
+_NAME_SEP=re.compile(r"[\s·•・．.\-_「」《》“”\"'’（）()【】\[\]]+")
+_CONSENT_RE=re.compile(
+    r"随便起|帮我起|你来起|你起个|你起名|你取名|全听你的|都听你的|听你的|你说了算|你来定|"
+    r"你帮我配|你帮我选|帮我配|帮我选|就这个|就这样|照这个|就按你|确认|同意|好的|好吧|行行行|没问题|"
+    r"快建|直接建|按手册|代选|其余.{0,10}(?:推荐|交给你|你|补齐|安排)"
+)
+_NAME_DELEGATE_RE=re.compile(
+    r"随便(?:给我)?起|帮我起(?:个)?名|你(?:来)?起(?:个)?名|你(?:来)?取(?:个)?名|帮我取(?:个)?名|"
+    r"名字(?:你|随便|交给你|都听|全听|按你)"
+)
+_EXPLICIT_NAME_RE=re.compile(
+    r"(?:我(?:的)?名字?(?:还是|就)?叫|名字(?:就|还是)?叫|我(?:就)?叫|叫我|起名叫|取名叫|(?:^|[，,。！!\s])叫)\s*[「《“\"']?([\u3400-\u9fffA-Za-z·•・\-]{1,24})"
+)
+_CLASS_CHAT_ALIAS={**rules_catalog.supplements.ALIASES,"魔契师":"邪术师","盗贼":"游荡者","圣骑士":"圣武士","术师":"术士"}
+_BG_CHAT_ALIAS={**BACKGROUND_ALIAS,"贤者":"智者","侍祭":"侍僧","浪人":"化外之民","民间英雄":"平民英雄","街童":"流浪儿","江湖骗子":"骗子","孤儿":"流浪儿"}
+
+
+def _norm_name(value):
+    return _NAME_SEP.sub("",value).lower() if isinstance(value,str) else ""
+
+
+def _valid_name(value):
+    if not isinstance(value,str):return False
+    clean=value.strip()
+    return bool(clean and NAME.fullmatch(clean) and any(ch.isalpha() for ch in clean) and not _NAME_PLACEHOLDER.search(clean))
+
+
+@lru_cache(maxsize=2)
+def _english_spell_map(signature):
+    from books.catalog import spell_details
+    known=set(spell_details().keys())
+    mapping={}
+    with closing(sqlite3.connect(library.DB)) as db:
+        rows=db.execute("SELECT name FROM records WHERE kind='phb' AND start BETWEEN 211 AND 289")
+        for (title,) in rows:
+            m=re.match(r"^([\u3400-\u9fff·/]+)\s*([A-Za-z][A-Za-z'’/\- ]*?)\s+(?:\d+环|戏法|防护|咒法|预言|附魔|塑能|幻术|死灵|变化)",title)
+            if not m:continue
+            cn=characters.SPELL_ALIAS.get(m[1],m[1])
+            if cn in known:
+                eng=re.sub(r"\s+"," ",m[2].replace("’","'")).strip().lower()
+                mapping[eng]=cn
+    return mapping
+
+
+def _resolve_spell_name(value):
+    if not isinstance(value,str):return ""
+    clean=value.strip().strip("「」《》“”\"'")
+    if not clean:return ""
+    from books.catalog import spell_details
+    known=spell_details()
+    if clean in known:return clean
+    if clean in characters.SPELL_ALIAS:return characters.SPELL_ALIAS[clean]
+    base=re.split(r"[（(]",clean,maxsplit=1)[0].strip()
+    if base in known:return base
+    if base in characters.SPELL_ALIAS:return characters.SPELL_ALIAS[base]
+    library.prepare()
+    eng_map=_english_spell_map(library._ready)
+    for phrase in re.findall(r"[A-Za-z][A-Za-z'’/\- ]*",clean):
+        key=re.sub(r"\s+"," ",phrase.replace("’","'")).strip().lower()
+        if key in eng_map:return eng_map[key]
+    return clean
+
+
+def _canonical_ancestry(race,value):
+    if not isinstance(value,str) or not value.strip():return ""
+    raw=value.strip().replace("紫晶","紫水晶").removesuffix("龙")+"龙"
+    options=rules_catalog.supplements.ANCESTRIES.get(race,rules_build.DRAGONS)
+    return raw if raw in options else value.strip()
+
+
+def _canonical_fields(raw):
+    data={k:v for k,v in raw.items() if v not in (None,"",[])}
+    for key,aliases in (("race",RACE_ALIAS),("background",_BG_CHAT_ALIAS),("class",_CLASS_CHAT_ALIAS),("subclass",rules_catalog.supplements.ALIASES)):
+        if isinstance(data.get(key),str):
+            cleaned=data[key].strip()
+            data[key]=aliases.get(cleaned,cleaned)
+    if isinstance(data.get("name"),str):data["name"]=data["name"].strip().strip("「」《》“”\"'")
+    if isinstance(data.get("ancestry"),str):data["ancestry"]=_canonical_ancestry(data.get("race","龙裔"),data["ancestry"])
+    if isinstance(data.get("dragon_ancestor"),str):
+        val=data["dragon_ancestor"].strip().removesuffix("龙")+"龙"
+        if val in rules_build.DRAGONS:data["dragon_ancestor"]=val
+    return data
+
+
+def _draft_summary(state):
+    draft=state.get("unfinished_hero",{})
+    if not isinstance(draft,dict):return {}
+    summary={k:v for k,v in draft.items() if k in ("name","race","class","background","subclass","style") and isinstance(v,str) and v.strip()}
+    if "name" not in summary and isinstance(draft.get("proposed_name"),str) and draft["proposed_name"].strip():
+        summary["proposed_name"]=draft["proposed_name"].strip()
+    choices_map=draft.get("choices") if isinstance(draft.get("choices"),dict) else {}
+    anc=choices_map.get("龙族先祖")
+    if isinstance(anc,str) and anc.strip():summary["ancestry"]=anc.strip()
+    lineage=choices_map.get("巨龙先祖")
+    if isinstance(lineage,list) and lineage and isinstance(lineage[0],str) and lineage[0].strip():
+        summary["dragon_ancestor"]=lineage[0].strip()
+    return summary
+
+
+def _extract_explicit_name(text):
+    if not isinstance(text,str):return ""
+    m=_EXPLICIT_NAME_RE.search(text.strip())
+    if not m:return ""
+    cand=re.sub(r"(?:啊|呀|吧|嘛|呢|好了|就行|就好)+$","",m[1]).strip()
+    return cand if _valid_name(cand) else ""
+
+
+def _merge_creation_draft(state,data,*,user_text="",confirm_name=False):
+    """Persist validated character-creation draft fields into unfinished_hero across turns."""
+    if not isinstance(data,dict) or not data:return
+    clean=_canonical_fields(data)
+    draft=state.setdefault("unfinished_hero",{})
+    prev_race,prev_class=draft.get("race"),draft.get("class")
+    cand_name=clean.get("name")
+    if _valid_name(cand_name):
+        user_mentioned=bool(user_text and _norm_name(cand_name) in _norm_name(user_text))
+        if confirm_name or user_mentioned:
+            draft["name"]=cand_name
+            draft.pop("proposed_name",None)
+        elif not draft.get("name"):
+            draft["proposed_name"]=cand_name
+    if clean.get("race") in RACE:
+        if prev_race and prev_race!=clean["race"]:
+            for k in ("racial_spells","feats"):draft.pop(k,None)
+            if isinstance(draft.get("choices"),dict):
+                for k in ("龙族先祖","种族属性加值","种族技能","矮人工艺"):draft["choices"].pop(k,None)
+        draft["race"]=clean["race"]
+    if clean.get("class") in CLASS:
+        if prev_class and prev_class!=clean["class"]:
+            for k in ("subclass","style","spells","prepared"):draft.pop(k,None)
+            if isinstance(draft.get("choices"),dict):
+                for k in ("巨龙先祖","职业技能","知识祝福","知识祝福语言"):draft["choices"].pop(k,None)
+        draft["class"]=clean["class"]
+    if clean.get("background") in {*BACKGROUND,*BG_VARIANTS}:
+        draft["background"]=clean["background"]
+    job=draft.get("class")
+    race=draft.get("race")
+    if job in CLASS and isinstance(clean.get("subclass"),str):
+        unlock,options=rules_catalog.SUBCLASS[job]
+        if unlock==1 and clean["subclass"] in options.split():
+            draft["subclass"]=clean["subclass"]
+    if job=="战士" and clean.get("style") in rules_build.FIGHTER_STYLE_REFS:
+        draft["style"]=clean["style"]
+    if race in ("龙裔",*rules_catalog.supplements.ANCESTRIES) and isinstance(clean.get("ancestry"),str):
+        options=rules_catalog.supplements.ANCESTRIES.get(race,rules_build.DRAGONS)
+        if clean["ancestry"] in options:
+            draft.setdefault("choices",{})["龙族先祖"]=clean["ancestry"]
+    if job=="术士" and draft.get("subclass")=="龙族血脉" and clean.get("dragon_ancestor") in rules_build.DRAGONS:
+        draft.setdefault("choices",{})["巨龙先祖"]=[clean["dragon_ancestor"]]
+
+
+def _resolve_create_name(name,user_text,assistant_text,draft_name,proposed_name=""):
+    if not _valid_name(name):return None
+    norm=_norm_name(name)
+    norm_user=_norm_name(user_text)
+    if norm and norm in norm_user:
+        compact=re.sub(r"[·•・\s]+","",name)
+        return compact if name not in user_text and compact in user_text else name
+    if draft_name and _norm_name(draft_name)==norm:
+        return draft_name
+    if _CONSENT_RE.search(user_text):
+        if proposed_name and _norm_name(proposed_name)==norm:
+            return proposed_name
+        if norm and norm in _norm_name(assistant_text):
+            return name
+    if _NAME_DELEGATE_RE.search(user_text):
+        return name
+    return None
+
+
+def _expand_choice_text(text,race):
+    expanded=text
+    for ancestry in rules_catalog.supplements.ANCESTRIES.get(race,{}):
+        if ancestry.removesuffix("龙") in expanded.replace("紫晶","紫水晶"):expanded+=" "+ancestry
+    for dragon in rules_build.DRAGONS:
+        if dragon.removesuffix("龙") in expanded:expanded+=" "+dragon
+    for alias,canonical in rules_catalog.supplements.ALIASES.items():
+        if alias in expanded:expanded+=" "+canonical
+    for alias,name in characters.SPELL_ALIAS.items():
+        if alias in expanded:expanded+=" "+name
+    if re.search(r"[A-Za-z]{4,}",expanded):
+        library.prepare()
+        low=expanded.lower()
+        for eng,cn in _english_spell_map(library._ready).items():
+            if eng in low:expanded+=" "+cn
+    return expanded
+
+
 def setup_dialogue(text,state,world,recent):
     """Interpret free text once; only a validated creation operation can change the party."""
     from llm import deepseek
+    draft_before=_draft_summary(state)
     decision=deepseek.ask(
-        "你是D&D建卡解释器。JSON mode=discuss/create/premature_action。讨论返回reply和下一步问题；"
-        "未建卡的冒险行动返回premature_action。只有玩家明确授权创建或代为补齐其余选项才能create。"
-        '创建严格返回 {"mode":"create","operation":{"op":"create","name":"…","class":"…","race":"…","background":"…"}}。'
-        "只填玩家指定的可选字段：subclass，龙裔种族用ancestry，术士龙族血脉用dragon_ancestor，"
-        "两者均为如红龙的名称。若同时选龙裔术士红龙血统，把两项都写明。"
-        "法术用字符串数组cantrips、known（已知）、book（法师法术书）、prepared（明确准备）。"
-        "种族体型size、弹性加值race_abilities（中文属性名数组）、技能skills、种族戏法racial_spell、矮人工艺dwarf_tool、战斗风格style等可选。"
-        "未指定的字段省略，不擅自选择，缺姓名等身份信息先询问。不能输出剧情。",
-        {"本轮":text,"最近对话":recent[-6:],"未完成角色":{k:v for k,v in state.get("unfinished_hero",{}).items()
-         if k in ("name","race","class","background")},"职业":list(CLASS),"种族":list(RACE),"背景":list(BACKGROUND)},
-        stage="建卡意图",temperature=0,max_tokens=650)
+        "你是面向中文玩家的 D&D 建卡助手与意图解释器。只返回 JSON，mode=discuss/create/premature_action。"
+        "未建卡却直接进行冒险行动返回 premature_action。"
+        "原则1（锁定草稿，严禁健忘）：始终继承「未完成角色」中已确认或已提议的名字、种族、职业、背景及分支/血统，除非玩家明确要求更换。"
+        "原则2（新手友好，禁止含糊）：若玩家只给模糊概念或说「你帮我配/我啥都不懂/随便起」，绝对不要只说「还需要几个关键信息」，"
+        "应直接给出一套完整的中文搭配建议（名字、种族、职业、背景；仅当所选职业在「1级选分支的职业」列表中时才在1级提议职业分支，龙裔则顺带提议龙族血统），用大白话顺带解释术语（如把子职说成职业分支、戏法说成随手小法术），严禁出现未翻译的英文法术名。"
+        'discuss 时必须返回 {"mode":"discuss","reply":"…","draft":{"name":"…","race":"…","class":"…","background":"…"}}（draft 仅填本轮已定或你向玩家提议的合法中文标准项，可含 subclass/ancestry/dragon_ancestor/style）。'
+        "原则3（爽快放行）：当玩家同意当前方案或明确授权你代选/直接建卡（如「就这个」「确认吧」「都听你的」「随便起名直接建」），立即返回 create。"
+        'create 严格返回 {"mode":"create","operation":{"op":"create","name":"…","class":"…","race":"…","background":"…"}}，继承未完成角色中的已定字段。'
+        "只填玩家指定或已同意的可选字段：subclass，龙裔种族用 ancestry，术士龙族血脉用 dragon_ancestor（如红龙）。"
+        "玩家未亲自点名具体法术时，不要填 cantrips/known/book/prepared，交由系统按中文手册自动补齐。"
+        "若玩家指定了法术，用标准中文法术名数组 cantrips/known/book/prepared；size/race_abilities/skills/racial_spell/dwarf_tool/style 等可选。不能输出剧情。",
+        {"本轮":text,"最近对话":recent[-12:],"未完成角色":draft_before,
+         "1级选分支的职业":{j:opts.split() for j,(lv,opts) in rules_catalog.SUBCLASS.items() if lv==1},
+         "职业":list(CLASS),"种族":list(RACE),"背景":list(BACKGROUND)},
+        stage="建卡意图",temperature=0,max_tokens=720)
     mode=decision.get("mode")
     if mode=="premature_action":return None
     ck={"sources":[],"state":state,"world":world,"plan":{},"outcomes":[],"creation_discussion":True}
+    explicit_name=_extract_explicit_name(text)
+    user_raw=" ".join([*(m["text"] for m in recent if m["role"]=="user"),text])
+    assistant_raw=" ".join(m["text"] for m in recent if m["role"]=="assistant")
     if mode=="discuss":
-        return {**ck,"fixed_reply":str(decision.get("reply") or "你想创建怎样的角色？")}
+        draft_payload=decision.get("draft") if isinstance(decision.get("draft"),dict) else {}
+        if explicit_name and not draft_payload.get("name"):
+            draft_payload={**draft_payload,"name":explicit_name}
+        _merge_creation_draft(state,draft_payload,user_text=user_raw,confirm_name=bool(explicit_name and _norm_name(draft_payload.get("name",""))==_norm_name(explicit_name)))
+        return {**ck,"fixed_reply":str(decision.get("reply") or "你想创建怎样的角色？可以告诉我名字、性格或擅长的事，剩下的我也可以帮你配好。")}
     raw=decision.get("operation")
     if mode!="create" or not isinstance(raw,dict) or raw.get("op")!="create":
-        return {**ck,"fixed_reply":"我还需要确认你的建卡选择。你希望保留哪些设定？"}
-    raw={k:v for k,v in raw.items() if v not in (None,"",[])}
-    for key,aliases in (("race",RACE_ALIAS),("background",BACKGROUND_ALIAS),("class",rules_catalog.supplements.ALIASES),("subclass",rules_catalog.supplements.ALIASES)):
-        if isinstance(raw.get(key),str):raw[key]=aliases.get(raw[key],raw[key])
+        if explicit_name:_merge_creation_draft(state,{"name":explicit_name},user_text=user_raw,confirm_name=True)
+        return {**ck,"fixed_reply":"我还需要确认你的建卡选择。你希望保留哪些设定，或者直接说「剩下的你帮我配好」？"}
+    raw=_canonical_fields(raw)
+    if explicit_name and not raw.get("name"):
+        raw["name"]=explicit_name
+    for key in ("name","race","class","background"):
+        if key not in raw and key in draft_before:
+            raw[key]=draft_before[key]
+    if "name" not in raw and "proposed_name" in draft_before:
+        raw["name"]=draft_before["proposed_name"]
+    if raw.get("class")==draft_before.get("class"):
+        for key in ("subclass","style","dragon_ancestor"):
+            if key not in raw and key in draft_before:raw[key]=draft_before[key]
+    if raw.get("race")==draft_before.get("race") and "ancestry" not in raw and "ancestry" in draft_before:
+        raw["ancestry"]=draft_before["ancestry"]
+    # Save non-name identity/build fields immediately; lock name here only when the user actually stated it.
+    _merge_creation_draft(state,{k:v for k,v in raw.items() if k!="name"},user_text=user_raw)
+    if explicit_name:
+        _merge_creation_draft(state,{"name":explicit_name},user_text=user_raw,confirm_name=True)
+    elif _valid_name(raw.get("name")) and _norm_name(raw["name"]) in _norm_name(user_raw):
+        _merge_creation_draft(state,{"name":raw["name"]},user_text=user_raw,confirm_name=True)
     fields=("name","class","race","background")
     allowed={"op","actor",*fields,"cantrips","known","book","prepared","spells","subclass","dragon_ancestor",
              "ancestry","skills","racial_spell","dwarf_tool","style","languages","feat","race_skills","race_abilities","size"}
-    if (set(raw)-allowed or raw.get("actor","hero")!="hero" or not all(isinstance(raw.get(k),str) and raw[k].strip() for k in fields)
-            or raw["class"] not in CLASS or raw["race"] not in RACE or raw["background"] not in {*BACKGROUND,*BG_VARIANTS}):
-        return {**ck,"fixed_reply":"请确认角色姓名、具体种族、职业和背景，再保存角色卡。"}
+    missing=[]
+    if not _valid_name(raw.get("name")):missing.append("名字")
+    if raw.get("race") not in RACE:missing.append("种族")
+    if raw.get("class") not in CLASS:missing.append("职业")
+    if raw.get("background") not in {*BACKGROUND,*BG_VARIANTS}:missing.append("背景")
+    if set(raw)-allowed or raw.get("actor","hero")!="hero" or missing:
+        locked=_draft_summary(state)
+        have="、".join(f"{lbl}「{locked[k]}」" for k,lbl in (("name","名字"),("race","种族"),("class","职业"),("background","背景")) if k in locked)
+        need="、".join(missing) if missing else "建卡选项"
+        prefix=f"已为你暂存：{have}。" if have else ""
+        return {**ck,"fixed_reply":f"{prefix}建卡前还差确认：{need}。你可以直接告诉我，或者说「剩下的你帮我配好」。"}
     op={k:raw[k] for k in fields}
-    choices_text=" ".join([*(m["text"] for m in recent if m["role"]=="user"),text])
-    for ancestry in rules_catalog.supplements.ANCESTRIES.get(op["race"],{}):
-        if ancestry.removesuffix("龙") in choices_text.replace("紫晶","紫水晶"):choices_text+=" "+ancestry
-    for alias,canonical in rules_catalog.supplements.ALIASES.items():
-        if alias in choices_text:choices_text+=" "+canonical
-    if op["name"] not in choices_text and op["name"]!=state.get("unfinished_hero",{}).get("name"):
-        return {**ck,"fixed_reply":"你想给这位角色起什么名字？"}
+    draft_raw=" ".join(str(v) for v in _draft_summary(state).values())
+    user_text=_expand_choice_text(user_raw,op["race"])
+    dialog_text=_expand_choice_text(user_raw+" "+assistant_raw+" "+draft_raw,op["race"])
+    delegated=bool(_CONSENT_RE.search(user_raw))
+    resolved_name=_resolve_create_name(op["name"],user_raw,assistant_raw,draft_before.get("name",""),draft_before.get("proposed_name",""))
+    if not resolved_name:
+        return {**ck,"fixed_reply":f"方案已先为你记下（{op['race']} · {op['class']} · {op['background']}背景），就差一个名字了。你想给这位角色起什么名字？如果没想法，也可以说「你随便帮我起一个」。"}
+    op["name"]=resolved_name
+    _merge_creation_draft(state,{"name":resolved_name},user_text=user_raw,confirm_name=True)
     unlock,options=rules_catalog.SUBCLASS[op["class"]]
     named=[name for name in options.split() if name in text]
     if unlock==1 and len(named)==1:raw["subclass"]=named[0]
-    for alias,name in characters.SPELL_ALIAS.items():
-        if alias in choices_text:choices_text+=" "+name
+    scope_text=dialog_text if delegated else (user_text+" "+draft_raw)
     selections={}
+    spell_keys=("spells","book","known","prepared","cantrips")
+    spell_mode="book" if op["class"]=="法师" else "prepared" if op["class"] in ("牧师","德鲁伊","奇械师") else "known"
     for key,value in raw.items():
         if key in (*fields,"op","actor"):continue
         values=value if isinstance(value,list) else [value]
         if not values or not all(isinstance(v,str) and v.strip() for v in values):
-            return {**ck,"fixed_reply":"有一项建卡选择格式不对，请把所选内容逐项告诉我。"}
-        if key=="ancestry" and op["race"] in rules_catalog.supplements.ANCESTRIES:
-            values=[v.replace("紫晶","紫水晶").removesuffix("龙")+"龙" for v in values]
-            if any(v not in rules_catalog.supplements.ANCESTRIES[op["race"]] for v in values):
-                return {**ck,"fixed_reply":op["race"]+"可选血统："+"、".join(rules_catalog.supplements.ANCESTRIES[op["race"]])+"。"}
-        values=[v for v in values if v in choices_text or (key=="subclass" and v=="龙族血脉" and raw.get("dragon_ancestor") in rules_build.DRAGONS)]
-        if not values:continue
-        if key in ("spells","book","known","prepared","cantrips"):
-            values=[characters.SPELL_ALIAS.get(v,v) for v in values]
-        if key=="spells":
+            return {**ck,"fixed_reply":"有一项建卡选择格式不对，请把所选内容逐项告诉我，或说「其余按推荐帮我补齐」。"}
+        if key=="ancestry" and op["race"] in ("龙裔",*rules_catalog.supplements.ANCESTRIES):
+            allowed_anc=rules_catalog.supplements.ANCESTRIES.get(op["race"],rules_build.DRAGONS)
+            values=[_canonical_ancestry(op["race"],v) for v in values]
+            if any(v not in allowed_anc for v in values):
+                return {**ck,"fixed_reply":op["race"]+"可选的龙族先祖（血统）："+"、".join(allowed_anc)+"。请选一项。"}
+        if key in spell_keys:
+            resolved_pairs=[(v,_resolve_spell_name(v)) for v in values]
+            kept=[(orig,canon) for orig,canon in resolved_pairs if orig in scope_text or canon in scope_text]
+            if not kept:continue
             pool=characters.spells_for({"class":op["class"],"subclass":raw.get("subclass","")})
-            group="book" if op["class"]=="法师" else "prepared" if op["class"] in ("牧师","德鲁伊","奇械师") else "known"
-            for v in values:selections.setdefault("cantrips" if pool.get(v)==0 else group,[]).append(v)
-        else:selections[key]=values
+            if delegated:
+                cleaned=[]
+                for orig,canon in kept:
+                    user_named=(orig in user_text or canon in user_text)
+                    valid_spell=(canon in pool and pool.get(canon) in (0,1))
+                    if valid_spell or user_named:
+                        cleaned.append(canon)
+                values=list(dict.fromkeys(cleaned))
+            else:
+                values=list(dict.fromkeys(canon for _,canon in kept))
+            if not values:continue
+            for v in values:
+                rank=pool.get(v)
+                if rank==0:
+                    target_key="cantrips"
+                elif rank==1:
+                    target_key="prepared" if (key=="prepared" and spell_mode in ("book","prepared")) else spell_mode
+                else:
+                    target_key="cantrips" if key=="cantrips" else (spell_mode if key=="spells" else key)
+                bucket=selections.setdefault(target_key,[])
+                if v not in bucket:bucket.append(v)
+            continue
+        else:
+            if key=="subclass" and unlock!=1 and delegated and all(v not in user_text for v in values):
+                continue
+            values=[v for v in values if v in scope_text or (key=="subclass" and v=="龙族血脉" and raw.get("dragon_ancestor") in rules_build.DRAGONS)]
+            if not values:continue
+        selections[key]=values
+    if (op["class"]=="术士" and "dragon_ancestor" not in selections
+            and selections.get("subclass",["龙族血脉"])==["龙族血脉"]
+            and selections.get("ancestry") and selections["ancestry"][0] in rules_build.DRAGONS):
+        selections["dragon_ancestor"]=list(selections["ancestry"])
     op.update(op="create",actor="hero",selection=selections,complete_choices=True)
-    result=commit_creation(text,state,world,op)
-    return result or {**ck,"fixed_reply":"这组建卡选择未通过手册校验，请确认子职和所选法术。没有扣除资源或推进剧情。"}
+    result=commit_creation(text,state,world,op,explain_failure=True)
+    if result and not result.get("outcomes"):
+        result["creation_discussion"]=True
+    return result or {**ck,"fixed_reply":"暂时还没能建好角色卡。你可以告诉我哪里想调整，或者直接说「其余按手册推荐帮我补齐」。"}
 
 
 def delegated_focus(text,state,world):
@@ -932,7 +1249,7 @@ def checkpoint(text,state,world,*,known_override=None):
     return commit_creation(text,state,world,op,physique,known_override)
 
 
-def commit_creation(text,state,world,op,physique=None,known_override=None):
+def commit_creation(text,state,world,op,physique=None,known_override=None,*,explain_failure=False):
     from engine import rules_physique
     role=op["actor"];label="主角" if role=="hero" else "同伴"
     current=state["party"].get(role)
@@ -1003,7 +1320,12 @@ def commit_creation(text,state,world,op,physique=None,known_override=None):
         ck["evidence"]=player_languages.evidence(player_languages.RULE,player_languages.EXOTIC)
         ck["open_hero_builder"]=role=="hero"
         return ck
-    if not apply_selections(op,selected,fill,approved):return None
+    errors=[] if explain_failure else None
+    if not apply_selections(op,selected,fill,approved,errors=errors):
+        if explain_failure:
+            reason=errors[0] if errors else "部分建卡选择不符合该职业或种族的 1 级规则。"
+            return {**ck,"fixed_reply":f"暂时还没能建好角色卡：{reason}你可以告诉我怎么调整，或直接说「其余按手册推荐帮我补齐」。"}
+        return None
     score_refs=(ability_generation.refs(op["score_method"])
                 if set(selected)&set(ability_generation.METHODS) else [])
     # rules.apply atomically replaces the input mapping. Keep its proposed
@@ -1016,9 +1338,14 @@ def commit_creation(text,state,world,op,physique=None,known_override=None):
     except rules_physique.PhysiqueError as err:
         ck.update(fixed_reply=f"建卡草稿暂未保存。{err}",evidence=rules_physique.evidence([rules_physique.HEIGHT,rules_physique.TABLE]))
         return ck
-    except ValueError:
+    except ValueError as err:
+        if explain_failure:
+            return {**ck,"fixed_reply":f"暂时还没能建好角色卡：{err}你可以直接回复你的选择，或者让我按推荐替你配好。"}
         return None
-    if not retained(proposed["party"][role],selected,fill):return None
+    if not retained(proposed["party"][role],selected,fill):
+        if explain_failure:
+            return {**ck,"fixed_reply":"暂时还没能建好角色卡：部分自选法术的数量或类型与 1 级规则不符。你可以告诉我具体想调整哪项，或说「法术按推荐帮我补齐」。"}
+        return None
     refs=evidence(op,selected)
     refs.extend(row["table_evidence"] for row in proposed["rolls"][len(state["rolls"]):] if "table_evidence" in row)
     if op.get("starting_wealth"):

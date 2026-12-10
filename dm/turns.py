@@ -575,6 +575,13 @@ def _run(action_id, text):
                 adventure_hooks.for_campaign(world).adventure_delivery.observe(after,ctx,draft)
                 adventure_hooks.for_campaign(world).adventure_road.sync_campsite(after,ctx,ck["plan"],draft)
             elapsed = max(0,after.get("minutes",0)-state.get("minutes",0))
+            old_scene_loc=state.get("scene_location")
+            draft_loc=draft.get("location")
+            if (old_scene_loc and draft_loc and draft_loc!=old_scene_loc
+                    and not any(o.get("op")=="travel" for o in ck["plan"].get("ops",[]))):
+                for card in after["party"].values():
+                    if not card.get("travel_separated") and card.get("travel_location")==old_scene_loc:
+                        card["travel_location"]=draft_loc
             ck["witness_receipt"]=party_witnesses.settle(after,ck["plan"],draft,text)
             if "witnessed_for" in ck["witness_receipt"]:
                 draft["_hero_saw_doors"]="hero" in ck["witness_receipt"]["witnessed_for"]
@@ -588,6 +595,10 @@ def _run(action_id, text):
             if state.get("scene_location")!=world["location"]:
                 for row in after.get("scene_defects",{}).get(state.get("scene_location"),[]):
                     if row["anchor"] is None:row["reach"]=False
+                if old_scene_loc:
+                    for card in after["party"].values():
+                        if not card.get("travel_separated") and card.get("travel_location")==old_scene_loc:
+                            card["travel_location"]=world["location"]
             after["scene_location"]=world["location"]
             rules_mage_hand.service(after,[])
             if state.get("scene_location")!=world["location"]:after.pop("help_actions",None)
