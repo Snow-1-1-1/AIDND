@@ -24,6 +24,7 @@ from engine import rules_stabilizing
 from engine import rules_supplies
 from engine import rules_web
 from engine import spell_material_story
+from engine import world_clock
 from adventures import hooks as adventure_hooks
 
 from dm import check_request
@@ -51,7 +52,7 @@ MEMORY_SCHEMA = """你在桌边直接主持。先写当前主角实际读到的�
 {"kind":"secret","topic":"稳定秘密代号","audience":"dm","text":"已确定且能够解释迹象的隐蔽真相","source":"原创主持设定","actor":"造成迹象的具体人、团体或事物","motive":"为何这样做或发生的机制","evidence":["实际能查证的独立证据一","实际能查证的独立证据二"]}。
 秘密应能回答谁做了什么、为什么、从哪里还可佐证，真相一经创建不改写。允许玩家提出未列出的合理取证办法。不得在公开信息中透露尚未查到的幕后设定。NPC自己知道的事须有证据或来源。
 私下进展记为thread，给出行动者、条件与经过时间。过去的承诺会继续影响人物。新建 ruling 记录当桌裁定和出处。minutes 填本轮具体经过时间（含已结算休息，不重复累加）。已入账的成交与花费已经发生，正文须按实际结果描述。只叙述已结算的数值与行动。若玩家明确休养或等待数天/数晚并已演出完成，场景时间要算足中间的昼夜；单次长休的8小时只占这段时间的一部分。不要把守卫看不见的行动或暗骰细节说给玩家。
-若规则意图中标出了可见风险，只需按情境自然融入叙事描写即可，不必单独另起系统提示段。"""
+若规则意图中标出了可见风险，只需按情境自然融入叙事描写即可，不必单独另起系统提示段。天色、日照、早晚与昼夜描写须严格符合「当前世界时间」及本轮实际经过时间，不得与当前时辰矛盾。"""
 
 
 def scene_paragraphs(scene):
@@ -260,13 +261,16 @@ def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=No
     elapsed = max(0,state.get("minutes",0)-before.get("minutes",0))
     guide="""你核对游戏的最终叙述和记账。仅返回 JSON {"ok":true,"issues":""} 或 {"ok":false,"issues":"直接指出具体矛盾，以及应按何种已发生的事实修订"}。
 引擎结算具有权威。尚未实际执行攻击或敌对施法时，不得宣告命中、法术喷发、伤害或击倒；开战仅掷先攻时，停在双方就位。本轮没有trade或item操作时，本轮场景不得叙述钱货已交付、物品已经到手；没有cast等相应操作时不能叙述本轮实际施法。可呈现未完成的前置条件。核对文本中声称的剩余背包数量与结算后行囊。provisions 是实物装载与饮食，travel.forage 仅发现当地食水；按实际扣除与分配区分现场存量、容器内水量和每人已摄入量。检查物品名称与数量、成交价（1金币=10银币=100铜币）、是否已完成、法术/生命/休息/死亡状态、行动与检定成败。已入账的成交不能叙成还在还价或让玩家再决定；不得把失败写成成功、把未花费写成已经花费。不需要在正文逐项重复引擎的数值。
-检查实际经过的时间。赴约最低分钟若为正，表示玩家明确从上次现场等到次日，本轮合计包含两次会面之间的整段时间。传入的引擎耗时是本轮最低耗时，minutes是场景本轮合计；最终用两者较大值。如果行动用了更长的剧情时间，minutes必须充分包括整段。明确在旅店住了两晚后到了第三天，不可能只过去8小时；住若干晚需要跨相邻夜晚。不把过去传闻、未来期限或尚未做的计划算在本轮内。若等待被事件提前打断，则只计实际经过的时间。
+检查实际经过的时间。赴约最低分钟若为正，表示玩家明确从上次现场等到次日，本轮合计包含两次会面之间的整段时间。传入的引擎耗时是本轮最低耗时，minutes是场景本轮合计；最终用两者较大值。如果行动用了更长的剧情时间，minutes必须充分包括整段。明确在旅店住了两晚后到了第三天，不可能只过去8小时；住若干晚需要跨相邻夜晚。不把过去传闻、未来期限或尚未做的计划算在本轮内。若等待被事件提前打断，则只计实际经过的时间。同时核对正文的天色、日照、早晚与昼夜描写是否与「本轮开始世界时间」「本轮结束世界时间」相符，不得把清晨写成日落或把白昼写成深夜。
 逐项核对保管承诺，逐句查正文、对白及对昨夜的追述。人物自称“一夜没动”不能抵消随后描述的触摸或重新收放。承诺不碰的物件不能凭手感获得新线索；留在原处和不触碰是两个独立条件。玩家回访问变化时，若承诺物品留在原处，场景却取出、转交或挪动，须指出原句并要求改写；允许观察、打开容器或玩家明确授权的移动。隔柜听声和看见朝外表面的痕迹都可直接发生，不能仅因观察距离近就推断曾触碰。
 若传入辨认依据，核对正文及拟写入的记忆。成功可以凭知识认出原文指定的对象；新增可复查的身份证据（例如铭文、家徽、署名）须在现场原文或此前已见事实中有依据。检定只揭示身份或传说；不能顺带确认原文没有的可调查痕迹，或替既有现象补设成因（如地基被暗中撬动），除非此前事实已记载该变化。失败时保留未辨认的信息。氛围描写和人物感想不需要逐字对应。
 若提供沉默术的声音传播结算，逐人检查。交谈双方可以传声时，可以选择不答，但不能把沉默区域写成说话者失声或提问者听不到的原因。旁听者可能独自在沉默区域内。
 若有个人听闻记录，检查每位角色对那次巨响的陈述与待记事实。听见巨响本身仅支持听觉，不足以确认地面震动、看见声源、声音来自某个方向或其他人也听见。若另有已发生的现场见闻可支持这些陈述，则可保留；角色表达猜测或不知道也合理。继续处理玩家同时提出的动作。
 不要对创作偏好、文字风格或不必重复的细节报错。未经查证的NPC消息可以作为传闻。只判定真正矛盾。"""
+    start_min = ctx.get("累计游戏分钟", before.get("minutes", 0))
+    end_min = start_min + max(elapsed, draft.get("minutes", 0) if isinstance(draft.get("minutes", 0), (int, float)) else 0)
     payload={"用户本轮行动":ctx.get("输入",""),"执行的动作":plan.get("ops",[]),"已发生的权威结算":public,"本轮玩家明确请求的已结算检定":plan.get("requested_check_results",[]),
+         "本轮开始世界时间":world_clock.summary(start_min),"本轮结束世界时间":world_clock.summary(end_min),
          "引擎本轮已耗分钟":elapsed,"场景本轮合计分钟":draft.get("minutes",0),
          "赴约含跨日等待的最低分钟":return_time(ctx),
            "本轮开始时的持续规则":[(v.get("name"),v.get("subject")) for v in before.get("book_bindings",{}).values()],
@@ -501,6 +505,11 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
     lens=(retrieval.survey_context(ctx) if ctx.get("此处原模组与实际变化") and retrieval.ordinary_survey(ctx.get("输入",""),state)
           and all(o.get("op")=="check" for o in plan.get("ops",[])) else ctx)
     request = {k:v for k,v in lens.items() if k not in ("权威角色与战局","资料摘录","_prior_secrets","_registered_story","_engine_settled")}
+    before_min = ctx.get("累计游戏分钟", 0)
+    after_min = max(before_min, state.get("minutes", 0))
+    request["当前世界时间"] = world_clock.summary(after_min)
+    if after_min > before_min:
+        request["本轮开始世界时间"] = world_clock.summary(before_min)
     if (leg:=state.get("travel",{}).get("hero_last",{})).get("arrived") and any(op.get("op")=="travel" for op in plan.get("ops",[])):
         request["抵达现场"]="已到达"+leg["location"]+"。演出角色看见的场所及可互动对象。"
     if route:=state.get("road_journey"):

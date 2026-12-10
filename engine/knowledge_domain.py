@@ -130,7 +130,7 @@ def check_tool(state,card,op,scene=None):
     tool=op.get("tool")
     if tool is None:return None
     tool=tool_category(tool)
-    checks.require(isinstance(tool,str) and tool in rules_build.TOOLS and not op.get("save"),"工具须属于工具熟练列表，且用于属性检定。")
+    checks.require(isinstance(tool,str) and tool in rules_build.TOOLS and not op.get("save"),"工具须属于工具熟练列表，且用于属性检定；若并非使用标准熟练工具，请去掉 tool 字段改做普通属性检定。")
     scene=scene or {}
     site=scene.get("origin");epoch=scene.get("downtime_epoch")
     workshop=site and epoch is not None and rules_downtime.grant(state,"workshop",tool,site,epoch,learner=card.get("id"))
@@ -143,7 +143,7 @@ def check_tool(state,card,op,scene=None):
         held=held or state["road_journey"].get("wagon",False)
     hand=rules_mage_hand.current(state,op.get("actor","hero")) if scene.get("mage_hand_tools") is True else None
     remote=bool(hand and hand["owner_id"]==card["id"] and hand.get("cargo",{}).get("item")==tool)
-    checks.require(held or workshop or remote or rules_help.shared_tool(state,card,tool,op,physical_names),"本次工具检定需要实际可用的"+tool+"。")
+    checks.require(held or workshop or remote or rules_help.shared_tool(state,card,tool,op,physical_names),"本次工具检定需要实际可用的"+tool+"；若主角未持有该工具且不享有工具熟练加值，请去掉 tool 字段改做普通属性检定，或空 ops 说明缺少工具。")
     return tool
 
 

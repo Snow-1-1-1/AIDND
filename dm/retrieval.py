@@ -31,6 +31,7 @@ from engine import rules_social
 from engine import rules_supplies
 from engine import rules_thoughts
 from engine import rules_wild_shape
+from engine import world_clock
 from adventures import hooks as adventure_hooks
 
 from dm import check_request
@@ -518,7 +519,7 @@ def context(text, recent, state, world, sources, recall):
             local_research.setdefault("在场查阅见证",{})[role]=[m["text"][-1200:] for m in recent if m.get("role")=="assistant"
                 and m.get("scene_place")==world["location"] and m.get("witnessed_for",{}).get(role)==card["id"]][-4:]
     ctx = {"campaign_id":world.get("campaign_id","lost_mine"),**wagon,**local_research,**check_request.retry_context(text,state,recent),**scene_position.guidance(text),**({"此处原模组与实际变化":site} if site else {}),"输入":text,"近期对话":compact_dialogue(recent),"权威角色与战局":engine,
-            "当前地点":world["location"],"累计游戏分钟":world["elapsed"],
+            "当前地点":world["location"],"累计游戏分钟":world["elapsed"],"当前世界时间":world_clock.summary(world["elapsed"]),
             "对照的旧委托":{k:v for k,v in match.items() if k!="turn"} if match else None,
             "当前主角视角编号":world["epoch"],
             "世界档案":entries(world, near),

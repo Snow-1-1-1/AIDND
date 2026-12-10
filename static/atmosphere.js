@@ -154,8 +154,8 @@
     return "night";
   }
 
-  function syncDaylight(minutes, inCombat) {
-    document.body.dataset.time = timePhase(minutes);
+  function syncDaylight(minutes, inCombat, phaseOverride) {
+    document.body.dataset.time = phaseOverride || timePhase(minutes);
     if (inCombat && !lastCombat) play("combat");
     lastCombat = !!inCombat;
   }

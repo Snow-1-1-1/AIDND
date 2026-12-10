@@ -70,11 +70,17 @@ def process(state,op,out,sources,*,ki_movement=False):
     elif kind=="assign_abilities":ability_generation.assign(state,key,op.get("abilities"),out)
     elif kind=="oathbreak":dmg_options.oathbreak(state,op,out)
     elif kind=="spawn":
-        from books.library import monster
+        from books.library import monster, resolve_monster, monster_suggestions
         sid=checks.string(op.get("id"),"敌人编号")
         checks.require(sid not in {*state["enemies"],"hero","companion","hero_beast","companion_beast","hero_familiar","companion_familiar"},"编号已存在，沿用原有敌人")
-        m=monster(checks.string(op.get("monster"),"怪物名称"))
-        checks.require(m is not None,"无法匹配怪物手册数据块")
+        raw_monster=checks.string(op.get("monster"),"怪物名称")
+        m=resolve_monster(raw_monster)
+        if m is None:
+            near=monster_suggestions(raw_monster,5)
+            hint=("；相近条目："+"、".join(near)) if near else ""
+            if "平民" not in near:
+                hint+="；人类NPC可用模板：平民、警卫、匪徒、斥候、暴徒、贵族、老兵、骑士、魔法师、祭司"
+            checks.require(False,"无法匹配怪物手册数据块"+hint)
         if op.get("name") and op["name"]!=m["name"]:
             variant=monster(op["name"])
             if variant and variant.get("base")==m["name"]: m=variant

@@ -21,6 +21,16 @@ WORKING = "phb:r175-832"
 HELP = "phb:r192-1647"
 REFS = (WORKING, HELP)
 WORDS = re.compile(r"协助|协力|从旁|搭把手|打下手|打掩护|分散.{0,15}注意|为.{1,12}创造.{0,5}机会|帮(?:忙|我|他|她|同伴)|我帮|帮[\u4e00-\u9fff]{1,8}(?:抬|推|撬|核对|辨认|比对)")
+EXPLICIT_HELP = re.compile(r"协助|协力|从旁|打掩护|分散.{0,15}注意|为.{1,12}创造.{0,5}机会")
+
+
+def applicable(state, question):
+    """Only expose formal Help schema when explicit Help wording is used or >=2 registered units exist."""
+    if not WORDS.search(question):
+        return False
+    if EXPLICIT_HELP.search(question) or state.get("help_actions"):
+        return True
+    return len(rules_effects.all_units(state)) >= 2
 SCHEMA = """help: actor 是实际帮忙者，ally 是主事者。攻击填 target（帮忙者5尺内的生物）及 method（如何干扰）；只在帮忙者自己的先攻回合花动作，到其下回合开始前，盟友对该目标的首次攻击检定有优势。无需盟友也在目标旁。
 合作一件事填 task（明确同一件工作与对象）、ability、可选 skill/tool、method。仅主事者做相关 check，把同一 task 填在 help_task，并在 reason 具体描述该工作；不额外让帮忙者掷同样的骰。战斗外实际持续合作，战斗中须由帮忙者花动作。两人都能独立尝试且方法确实有益才能协助；开锁需盗贼工具熟练，独自穿针等不能靠多一个人得到优势。模组锁的难度、物品、地点及结果沿用既有证据。若是大家共同承担成败，改用 group_check；卸甲与长休活动使用其已有规则。不要用裸 advantage、effect 或 ruling 复制协助。"""
 LOCK = re.compile(r"撬.{0,4}锁|开锁|挑锁|拨.{0,3}锁芯|挑开.{0,6}锁|解开.{0,8}(?:门锁|挂锁|铜锁)|打开.{0,5}(?:挂锁|门锁|铜锁)")
@@ -141,6 +151,8 @@ def register(state,op,out,context=None):
     from engine import rules_group_checks as group
     key=op.get("actor","hero");ally=op.get("ally")
     checks_module.require(isinstance(ally,str) and key!=ally,"协助需要另一位实际参与者。")
+    units=rules_effects.all_units(state)
+    checks_module.require(ally in units,"协助（help）仅用于已登记的队友或在场机制单位；若对象是未登记的普通叙事NPC，不要使用 help，请改用主角自身的普通属性检定（check）或纯叙事处理。")
     battle=state["combat"].get("active");place=state.get("scene_location","")
     helper=group._unit(state,key,place);lead=group._unit(state,ally,place)
     checks_module.require(not rules_familiar.own(state,key) and not rules_beasts.owner_of(state,key),"魔宠和野兽伙伴按各自的指令与实际回合执行协助。")

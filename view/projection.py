@@ -12,7 +12,7 @@ from engine import rules_build
 from books import catalog as rules_catalog
 from engine import rules_conditions
 from engine import rules_d4
-from engine import rules_downtime
+from engine import rules_downtime, world_clock
 from engine import rules_effects
 from engine import rules_exploration_magic
 from engine import rules_familiar
@@ -190,7 +190,7 @@ def snapshot():
         row = db.execute("SELECT * FROM turns WHERE stage!='done'").fetchone()
         chat = party_witnesses.player_messages(persistence.messages(db,world["epoch"]))
         notes = player_journal.notebook(world,chat)
-        return {"combat_difficulty":state.get("combat_difficulty","raw"),"difficulty_options":MODES,"id":(table_store.current.get() or {}).get("id","local"),"campaign_id":world.get("campaign_id","lost_mine"),"party":public_party(state),"location":world["location"],"minutes":world["elapsed"],"rules_minutes":state["minutes"],
+        return {"combat_difficulty":state.get("combat_difficulty","raw"),"difficulty_options":MODES,"id":(table_store.current.get() or {}).get("id","local"),"campaign_id":world.get("campaign_id","lost_mine"),"party":public_party(state),"location":world["location"],"minutes":world["elapsed"],"rules_minutes":state["minutes"],"clock":world_clock.describe(world["elapsed"]),
                 "unfinished_hero_name":state.get("unfinished_hero",{}).get("name",""),
                 "unfinished_ability_allocation":ability_generation.recover_fixed(state),
                 "unfinished_hero_choices":{k:v for k,v in state.get("unfinished_hero",{}).items()

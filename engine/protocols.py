@@ -148,7 +148,7 @@ FIELD_OPERATIONS = {
 def field_contracts(state, ctx):
     """Operations enabled by a local scene, an affected unit or a requested action."""
     question = ctx.get("输入", "")
-    if cooperation.WORDS.search(question):
+    if cooperation.applicable(state, question):
         yield cooperation.SCHEMA
     if state.get("help_actions") and not state.get("combat", {}).get("active"):
         yield "abandon_help(actor) 停止当前的非战斗合作。"

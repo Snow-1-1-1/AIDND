@@ -581,6 +581,46 @@ def monster(name):
     return record
 
 
+# General Chinese role aliases mapping improvised everyday NPCs to canonical Monster Manual Appendix B statblocks.
+NPC_ARCHETYPE_ALIASES = {
+    **dict.fromkeys(("普通人","村民","镇民","市民","乡民","路人","旅人","行旅","过路人","商贩","商人","小贩","行商","货郎","店主","掌柜","伙计","车夫","马夫","农夫","渔夫","樵夫","工匠","铁匠","木匠","学徒","水手","仆人","侍者","酒保","旅店老板","老人","孩子"), "平民"),
+    **dict.fromkeys(("守卫","护卫","卫兵","哨兵","城卫","巡卫","士兵","民兵","看守","狱卒","镖师"), "警卫"),
+    **dict.fromkeys(("强盗","盗匪","山贼","劫匪","土匪","马贼","毛贼","盗贼","海盗","歹徒"), "匪徒"),
+    **dict.fromkeys(("强盗首领","强盗头目","匪首","山贼头目","盗匪首领"), "匪帮队长"),
+    **dict.fromkeys(("密探","探子","暗探","细作","线人"), "间谍"),
+    **dict.fromkeys(("侦察兵","探路者","猎手","游骑兵"), "斥候"),
+    **dict.fromkeys(("法师","施法者","奥术师"), "魔法师"),
+    **dict.fromkeys(("牧师","神官","神父","修女"), "祭司"),
+    **dict.fromkeys(("打手","恶棍","地痞","混混","帮派成员"), "暴徒"),
+    **dict.fromkeys(("野蛮人","狂徒"), "狂战士"),
+    **dict.fromkeys(("部落战士","蛮族战士"), "部族武者"),
+    **dict.fromkeys(("佣兵","雇佣兵","退伍兵","队长"), "老兵"),
+}
+
+
+def resolve_monster(name):
+    """Resolve an exact statblock or a standard MM Appendix B humanoid archetype alias."""
+    found = monster(name)
+    if found:
+        return found
+    key = unicodedata.normalize("NFKC", str(name or "")).strip().casefold()
+    alias = NPC_ARCHETYPE_ALIASES.get(key)
+    return monster(alias) if alias else None
+
+
+def monster_suggestions(name, limit=5):
+    """Return close local monster names to help callers self-correct without blind guessing."""
+    import difflib
+    prepare()
+    key = unicodedata.normalize("NFKC", str(name or "")).strip().casefold()
+    with closing(sqlite3.connect(DB)) as db:
+        names = [r[0] for r in db.execute("SELECT name FROM monsters")]
+    hits = difflib.get_close_matches(key, names, n=limit, cutoff=0.35)
+    if not hits and key:
+        hits = [n for n in names if key in n or (len(n) >= 2 and n in key)][:limit]
+    return hits
+
+
 def xp_thresholds():
     return json.loads(_single("SELECT value FROM facts WHERE key=?",("xp",)))
 

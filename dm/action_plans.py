@@ -191,6 +191,7 @@ def apply_plan(ctx, state, sources, *, world=None):
     prior_block=None
     errors=0
     lookups=0
+    last_error=""
     while errors<4:
         source_count=len(sources)
         try:
@@ -512,11 +513,13 @@ def apply_plan(ctx, state, sources, *, world=None):
             if block==prior_block and any(label and label in request for label in labels):
                 return {"ops":[],"unrolled":f"{card.get('name',exc.actor)}：{exc}。本次行动未执行。"},state,[],[]
             prior_block=block
+            last_error=str(exc).strip()
             errors+=1
             feedback=f"上一批动作全部未执行。{exc}。请核对行动者、回合与剩余资源。"
         except (ImpossibleImage,encounters.WagerUnavailable) as exc:
             return {"ops":[],"unrolled":str(exc)},state,[],[]
         except check_request.MissingCheck as exc:
+            last_error=str(exc).strip()
             errors+=1
             missing_checks+=1
             if missing_checks>=2:return check_request.paused(),state,[],[]
@@ -531,6 +534,7 @@ def apply_plan(ctx, state, sources, *, world=None):
                 else:
                     note+="你打算去哪里取车？"
                 return {"ops":[],"unrolled":note},state,[],[]
+            last_error=str(exc).strip()
             supplied = []
             if lookups < 4 and isinstance(exc, ValueError):
                 refs = re.findall(r"(?<![A-Za-z0-9_])(?:phb|dmg):r[0-9]+-[0-9]+(?![A-Za-z0-9_])", str(exc))
@@ -543,4 +547,8 @@ def apply_plan(ctx, state, sources, *, world=None):
             feedback = "上一批动作全部未执行。请修正：" + str(exc)[:600] + " 上一批：" + persistence.dump(locals().get("plan",{}))[:2200]
             if supplied:
                 feedback += " 已补入资料摘录：" + "、".join(supplied) + "。请直接阅读并引用。"
-    raise deepseek.ModelError("本轮动作未通过规则校验。请重试本回合。")
+            if errors==3:
+                feedback += "\n【最终修正提示】这是最后一次修正机会。若专用操作（如 help、工具检定或特殊裁定）前提不成立，切勿重复相同报错路径；请改用合法的普通属性检定（不带不成立的 tool/help 字段），或返回空 ops 并在 guidance 中说明缺失前提，由地下城主向玩家自然确认。"
+    reason = re.sub(r"\s+", " ", last_error).strip()[:120]
+    detail = f"（{reason}）" if reason else ""
+    raise deepseek.ModelError(f"本轮动作未通过规则校验{detail}。请补充说明具体做法或重试本回合。")

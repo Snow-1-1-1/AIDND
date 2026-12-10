@@ -84,10 +84,11 @@ function durationText(minutes) {
   return parts.length ? parts.map(([n,u])=>n+" "+u).join(" ") : "0 分钟";
 }
 function worldClock(minutes) {
-  // Engine day boundary is 1440m per dawn (0 = Day 1 06:00; >=720 mod 1440 = nightfall 18:00).
+  // Mirrors backend engine/world_clock.py (0 = Day 1 06:00 dawn; day increments at 00:00 midnight).
   const total = Math.max(0, Number(minutes) || 0);
-  const day = Math.floor(total / 1440) + 1;
-  const clockMins = Math.floor((total + 360) % 1440);
+  const clockTotal = Math.floor(total) + 360;
+  const day = Math.floor(clockTotal / 1440) + 1;
+  const clockMins = clockTotal % 1440;
   const hh = String(Math.floor(clockMins / 60)).padStart(2, "0");
   const mm = String(clockMins % 60).padStart(2, "0");
   const h = clockMins / 60;
@@ -620,13 +621,13 @@ function accept(snapshot, animateId = null) {
   selector.value = game.combat_difficulty;
   $("#location").textContent = game.location || "冒险桌";
   const timeEl = $("#game-time");
-  const clk = worldClock(game.minutes);
+  const clk = game.clock || worldClock(game.minutes);
   const elapsed = durationText(game.minutes);
   timeEl.replaceChildren(
     element("span", "clock-now", clk.label),
     element("span", "clock-elapsed", "历时 " + elapsed)
   );
-  timeEl.title = `当前游戏时间：第 ${clk.day} 天 ${clk.hh}:${clk.mm}（${clk.period}，以第 1 天 06:00 黎明启程计）· 累计历时 ${elapsed}`;
+  timeEl.title = `当前游戏时间：第 ${clk.day} 天 ${clk.hh}:${clk.mm}（${clk.period}${clk.daylight ? "，" + clk.daylight : ""}，以第 1 天 06:00 黎明启程计）· 累计历时 ${elapsed}`;
   const combat = game.combat || {};
   renderTactics(combat,game.id);
   const combatBadge = $("#combat-badge");
@@ -637,7 +638,7 @@ function accept(snapshot, animateId = null) {
   }
   renderMessages(true, animateId);
   renderOverview();
-  window.tabletopFX?.syncDaylight(game.minutes, !!combat.round);
+  window.tabletopFX?.syncDaylight(game.minutes, !!combat.round, clk.phase);
   if (animateId) {
     const latestReply = (game.messages || []).find(m => m.action_id === animateId && m.role === "assistant");
     if (latestReply?.rolls?.length) {
