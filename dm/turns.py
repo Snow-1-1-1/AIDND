@@ -347,6 +347,7 @@ def _run(action_id, text):
             topic=recall.get("topic","") if isinstance(recall,dict) else recall
             data = {"sources":sources,"recall":topic,"missing":missing,"mode":mode,"ground":isinstance(recall,dict),
                     "time_skip":recall.get("time_skip","none") if isinstance(recall,dict) else "none",
+                    "position_limit":recall.get("position_limit") if isinstance(recall,dict) else None,
                     "operation_choices":recall.get("operation_choices",[]) if isinstance(recall,dict) else [],
                     "protocol_intents":recall.get("protocol_intents",[]) if isinstance(recall,dict) else [],
                     "route_hint":recall.get("route_hint","沿用") if isinstance(recall,dict) else "沿用"}
@@ -374,11 +375,13 @@ def _run(action_id, text):
             if rules_travel.relevant(text):
                 present={hit["id"] for hit in ck["sources"]}
                 ck["sources"].extend(hit for hit in rules_travel.references(text,state) if hit["id"] not in present)
-        ctx = retrieval.context(ck.get("bardic_original",text),recent,state,world,ck["sources"],ck.get("recall","")) if stage!="resolved" else {}
+        ctx = retrieval.context(ck.get("bardic_original",text),recent,state,world,ck["sources"],ck.get("recall",""),position_limit=ck.get("position_limit")) if stage!="resolved" else {}
         if ck.get("wager"):ctx["本轮约定比赛"]=ck["wager"]
         ctx["operation_choices"]=ck.get("operation_choices",[])
         ctx["protocol_intents"]=ck.get("protocol_intents",[])
         ctx["time_skip"]=ck.get("time_skip","none")
+        ctx["position_limit"]=ck.get("position_limit")
+        ctx["mode"]=ck.get("mode","行动")
         ctx["玩家选择的路线"]=ck.get("route_hint","沿用")
         if ck.get("missing"):
             ctx["无法执行的部分"] = {"不存在于背包的声称持有物":ck["missing"],"处理":"忽略依赖该物品的动作。明确说明缺少该物。"}

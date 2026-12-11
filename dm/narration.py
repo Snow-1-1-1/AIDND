@@ -187,7 +187,8 @@ def _validate_scene(draft, ctx, state=None, *, last_attempt=False):
         raise ValueError("请写出最终可见的完整场景")
     journey_miles=None
     from dm import renown
-    renown.validate_scene(scene)
+    if not last_attempt:
+        renown.validate_scene(scene)
     if worldbook.is_lost(ctx):
         adventure_hooks.for_campaign(ctx).adventure_threshold.validate(draft,ctx,state)
 
@@ -200,7 +201,7 @@ def _validate_scene(draft, ctx, state=None, *, last_attempt=False):
         adventure_hooks.for_campaign(ctx).adventure_mine_route.validate(draft,ctx,state)
     from dm import player_languages
     player_languages.validate(draft,ctx)
-    scene_position.validate(draft,ctx,state)
+    scene_position.validate(draft,ctx,state,last_attempt=last_attempt)
     rows = draft.get("memories",[])
     if not isinstance(rows,list) or len(rows)>24:
         if last_attempt:
@@ -255,15 +256,24 @@ def _validate_scene(draft, ctx, state=None, *, last_attempt=False):
     if last_attempt:
         draft["memories"]=final_rows
     duration = draft.get("minutes",0)
-    if not isinstance(duration,(float,int)) or not 0<=duration<=525600:
-        raise ValueError("请按实际经过填写非负分钟数")
+    if isinstance(duration,bool) or not isinstance(duration,(float,int)) or not 0<=duration<=525600:
+        if last_attempt:
+            try:
+                coerced = float(duration) if isinstance(duration, str) else 0
+            except ValueError:
+                coerced = 0
+            draft["minutes"] = coerced if 0 <= coerced <= 525600 else 0
+        else:
+            raise ValueError("请按实际经过填写非负分钟数")
     return journey_miles
 
 
 def _needs_review(ctx, plan, public, state=None, draft=None):
     if public or plan.get("ops"):
         return True
-    if "custody" in ctx.get("protocol_intents", ()):
+    if ctx.get("protocol_intents"):
+        return True
+    if ctx.get("time_skip") == "next_day_return":
         return True
     if state and custody_state.active_pending(state, ctx.get("当前地点", ""), state.get("minutes", 0)):
         return True
@@ -721,7 +731,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
     if town_visit.fits(ctx):
         request["拜访现场"]="玩家已经说出口的问题，请在本轮演出店主的实际回应。若不愿透露姓名或修理活，也让玩家听到或看到对方的反应。"
     for attempt in range(3):
-        work_guide=rules_downtime.OFFER_SCHEMA if rules_downtime.INTEREST.search(ctx.get("输入","")) else ""
+        work_guide=rules_downtime.OFFER_SCHEMA if ("downtime" in ctx.get("protocol_intents",()) or rules_downtime.INTEREST.search(ctx.get("输入",""))) else ""
         if ctx.get("本桌组织往来"):
             from dm import renown
             work_guide+="\n"+renown.GUIDE
@@ -762,7 +772,11 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
 
                 adventure_hooks.for_campaign(ctx).adventure_bridge.validate(ctx,draft,state,ops,rolls)
             rules_images.check_scene(draft,state,ops,ctx.get("输入",""))
-            rules_inspiration.validate_awards(draft,state,ctx.get("输入",""))
+            try:
+                rules_inspiration.validate_awards(draft,state,ctx.get("输入",""))
+            except ValueError:
+                if attempt<2:raise
+                draft["inspiration_awards"]=[]
             try:
                 worldbook.validate(draft,ctx,last_attempt=attempt==2)
             except ValueError:

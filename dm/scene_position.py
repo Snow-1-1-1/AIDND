@@ -47,8 +47,12 @@ def _interaction(text,scene,clauses):
         if _HORIZONTAL.search(scene) or not _VERTICAL.search(scene):
             raise ValueError("场景说伸手够不到。松手只能让物件向下掉；目标与手之间有横向距离时，请停在未完成的动作上，让玩家决定是否抛过去。")
 
-def constraint(text):
+def constraint(text, position_limit=None):
     """Return the player's own explicit limit; dialogue and orders for others do not count."""
+    if position_limit == "none":
+        return ""
+    if position_limit in ("hold", "avoid"):
+        return position_limit
     plain=_QUOTED.sub("",text or "")
     clauses=re.split(r"[，,。！!？?；;\n]",plain)
     # Orders such as “走到树下，然后留在原地观察” explicitly permit a move.
@@ -78,8 +82,8 @@ def observation(text):
     return bool(constraint(text) and _MEASURE.search(text))
 
 
-def guidance(text):
-    mode=constraint(text)
+def guidance(text, position_limit=None):
+    mode=constraint(text, position_limit=position_limit)
     if not mode:return {}
     cue=("按玩家选定的观察点写动作和地点。原地能伸手、俯身、转身；够不到的动作应停在选择处，投掷或走近由玩家决定。"
          if mode=="hold" else "保留玩家与目标的距离，只叙述不用走近即可完成的动作；够不到就停在可选办法处。")
@@ -155,17 +159,21 @@ def speaker_distance(ctx,state):
         return None
 
 
-def validate(draft,ctx,after=None):
+def validate(draft,ctx,after=None,*,last_attempt=False):
     reconcile_return(draft,ctx,after)
     distance=speaker_distance(ctx,after)
-    if distance is not None and distance>5:
+    if distance is not None and distance>5 and not last_attempt:
         name=ctx["权威角色与战局"]["这次交谈的双方"][-1]
         near=re.compile(re.escape(name)+r"(?:就|正|仍|还)?(?:站|坐|蹲|跪|缩|趴|伏)?在你(?:的)?(?:脚边|脚旁|脚下|身旁|手边)")
         if _affirmed(near,draft.get("observations","")):
             raise ValueError(f"{name}与主角相距{distance:g}尺。请按结算后的位置描写交谈。")
-    text=ctx.get("输入","");limit=constraint(text)
+    text=ctx.get("输入","");limit=constraint(text, position_limit=ctx.get("position_limit"))
     if route_study(text) and not _moved(ctx,after):
         place=ctx.get("当前地点")
+        if last_attempt:
+            if place and draft.get("location",place)!=place:
+                draft["location"]=place
+            return
         crossed=False
         for sentence in re.split(r"[。！？!?；;\n]",_QUOTED.sub("",draft.get("observations",""))):
             if re.search(r"若|如果|可以|只要|打算|能否|是否|尚未|还没|并未|没有|要不要|准备好|似乎能|才能|能够",sentence):continue
@@ -175,7 +183,12 @@ def validate(draft,ctx,after=None):
     if not limit or _moved(ctx,after):return
     place=ctx.get("当前地点")
     if limit=="hold" and place and draft.get("location",place)!=place:
-        raise ValueError("玩家决定留在原处，本轮没有已结算的移动。请保留地点 "+place+"，在原处描写能完成的尝试。")
+        if last_attempt:
+            draft["location"]=place
+        else:
+            raise ValueError("玩家决定留在原处，本轮没有已结算的移动。请保留地点 "+place+"，在原处描写能完成的尝试。")
+    if last_attempt:
+        return
     hero=ctx.get("权威角色与战局",{}).get("party",{}).get("hero",{})
     clauses=list(_hero_clauses(draft["observations"],hero.get("name","")))
     _interaction(text,draft["observations"],clauses)

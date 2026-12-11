@@ -309,9 +309,10 @@ def _auto_wagon(state, existing_names, existing_ids):
 def _auto_adventure_terrain(state, existing_names, existing_ids):
     rows = []
     combat = state.get("combat") or {}
-    if combat.get("lookout") and "auto-lookout-brush" not in existing_ids and not any(re.search(r"荆棘|灌木", n) for n in existing_names):
-        near = combat["lookout"].get("near", 15)
-        far = combat["lookout"].get("far", 25)
+    lookout = combat.get("lookout")
+    if lookout and "auto-lookout-brush" not in existing_ids and not any(re.search(r"荆棘|灌木", n) for n in existing_names):
+        near = lookout.get("near", 15) if isinstance(lookout, dict) else 15
+        far = lookout.get("far", 25) if isinstance(lookout, dict) else 25
         rows.append({
             "id": "auto-lookout-brush",
             "name": "荆棘灌木丛",

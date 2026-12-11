@@ -136,7 +136,8 @@ def lookup_hints(text,recent,state,world):
         custody_extra["当前地点待交接实物"] = pending_here
     if escrow_list:
         custody_extra["已抵押托管在外"] = escrow_list
-    return deepseek.ask("""提取中文玩家动作涉及的前提和查书关键词。仅返回 JSON {"mode":"行动或交谈或查规则或结束回合","time_skip":"none或next_day_return","searches":[{"kind":"phb|dmg|monster|campaign","q":"一个确切术语或章节名"}],"recall":"地点、物品、人物、旧承诺关键词","claims":[{"item":"声称已经拥有的具体携带物","owner":"hero或companion","inventory_key":"背包中对应的确切键或空串"}],"requires_items":true}。
+    return deepseek.ask("""提取中文玩家动作涉及的前提和查书关键词。仅返回 JSON {"mode":"行动或交谈或查规则或结束回合","time_skip":"none或next_day_return","position_limit":"none或hold或avoid","searches":[{"kind":"phb|dmg|monster|campaign","q":"一个确切术语或章节名"}],"recall":"地点、物品、人物、旧承诺关键词","claims":[{"item":"声称已经拥有的具体携带物","owner":"hero或companion","inventory_key":"背包中对应的确切键或空串"}],"requires_items":true}。
+position_limit 仅在玩家明确要求自己留在原地不挪步时填 "hold"，明确要求保持距离不靠近时填 "avoid"，其余情况一律填 "none"。
 time_skip 仅在玩家明确要求把时间跳过并推进到次日赴约/回访（如“等到第二天再去铺子”“次日一早我回来”）时填 "next_day_return"；口头承诺、谈判报价或未来期限（如“我说五十金币，明天中午前回来”）一律填 "none"。
 若当前战斗正轮到主角行动，且玩家整句话只是在表示本回合不打算再做新动作、想把回合交给对方或下一位行动（如“就这样，该他们了”“我这边完事了，轮到他们”“先不做了看对面怎么动”等任何同类口语），mode 填"结束回合"且 searches 留空；若句中同时要求移动、攻击、施法或使用能力，则仍填"行动"。
 若玩家明确授权一场有赌注的比赛（含紧接上一场的“再来一把”），直接返回 wager 对象：stake_cp是双方各押的铜币整数，place是实际地点，opponent是对手名（首次可创作，续局照抄上轮），ignored表示明知劝退仍坚持，profile是首次对手画像，包含性格、底线、作风、态度、利害关系、手段（守信、止损或灰色）。骰桌允许按普通一赔一对赌开局；玩家仅打听、条件未谈妥或拒绝某个约定时不返回wager。赌资由引擎从整只钱袋核验，不放入claims。此类行动mode为行动。玩家不能靠口头声明上一次获胜。
@@ -187,9 +188,11 @@ def look_up(text, recent, state, world):
             and (hero_status in ("dying", "stable") or combat.get("active"))):
         hints["mode"] = "交谈"
     missing = []
-    looting_action = bool(re.search(r"收起来|收好|收进|装进|塞进|揣进|收入|捡起|拾起|捡回|拾回|拿上|拿走|带走|接过|收下|点清|搜出|摸出|取走|拿过来|捡来", text))
+    custody_intent = "custody" in (hints.get("protocol_intents") or [])
+    looting_action = custody_intent or bool(re.search(r"收起来|收好|收进|装进|塞进|揣进|收入|捡起|拾起|捡回|拾回|拿上|拿走|带走|接过|收下|点清|搜出|摸出|取走|拿过来|捡来", text))
     recent_scene = "\n".join(m.get("text", "") for m in recent[-2:] if m.get("role") == "assistant")
     ground_names = {row.get("item", "") for row in visible_ground(state, world.get("location", ""))}
+    pending_names = {row.get("item", "") for row in custody.active_pending(state, world.get("location", ""), state.get("minutes", 0))}
 
     for claim in hints.get("claims",[])[:12]:
         if not isinstance(claim,dict) or not isinstance(claim.get("item"),str):
@@ -202,7 +205,7 @@ def look_up(text, recent, state, world):
                   (re.search(r"这[张件个把瓶枚封串辆]|那[张件个把瓶枚封串辆]|这东西|它",mention)
                    or re.search(r"(?:出示|掏出|亮出|拿出|递给|交出|交付|随身带着|用掉|取出|我有).{0,4}"+re.escape(mention),text)))
         if not named and not pointing:continue
-        if looting_action and (item in ground_names or any(len(term)>=2 and term in recent_scene for term in library._terms(item))):
+        if item in pending_names or (looting_action and (item in ground_names or any(len(term)>=2 and term in recent_scene for term in library._terms(item)))):
             continue
         if worldbook.is_lost(world) and adventure_hooks.for_campaign(world).adventure_road.entrusted_wagon(item,text,state,world):continue
         if item and not (inv.get(str(claim.get("inventory_key",""))) or inv.get(item)):
@@ -360,7 +363,8 @@ def look_up(text, recent, state, world):
     if hints.get("mode")!="交谈" and not any(h["kind"] in handbook.PUBLIC_BOOKS for h in hits.values()):
         for h in query_hits(text)[:3]: hits[h["id"]]=h
     time_skip = hints.get("time_skip") if hints.get("time_skip") in ("none", "next_day_return") else "none"
-    return list(hits.values()), {"topic":recall,"mode":hints.get("mode","行动"),"time_skip":time_skip,"route_hint":route,"protocol_intents":[k for k in ("build","combat","downtime","mount","travel",*protocols.FIELD_OPERATIONS) if k in (hints.get("protocol_intents") or [])],"operation_choices":hints.get("operation_choices",[]),"wager":hints.get("wager")}, missing, bool(hints.get("requires_items"))
+    position_limit = hints.get("position_limit") if hints.get("position_limit") in ("none", "hold", "avoid") else None
+    return list(hits.values()), {"topic":recall,"mode":hints.get("mode","行动"),"time_skip":time_skip,"position_limit":position_limit,"route_hint":route,"protocol_intents":[k for k in ("build","combat","downtime","mount","travel",*protocols.FIELD_OPERATIONS) if k in (hints.get("protocol_intents") or [])],"operation_choices":hints.get("operation_choices",[]),"wager":hints.get("wager")}, missing, bool(hints.get("requires_items"))
 
 
 def compact_dialogue(recent):
@@ -468,7 +472,7 @@ def survey_context(ctx):
     return view
 
 
-def context(text, recent, state, world, sources, recall):
+def context(text, recent, state, world, sources, recall, *, position_limit=None):
     private={m.get("action_id") for m in recent if m.get("private_spell") and m.get("action_id")}
     if private:recent=[m for m in recent if m.get("action_id") not in private]
     engine = {k:v for k,v in state.items() if k not in ("concealed_threats","rolls","fallen","book_history","bardic_pending","parry_pending","primal_pending","relentless_pending","weapon_die_pending","endurance_pending","fighter_save_pending","diamond_pending","research_plans","social_magic_memory")}
@@ -576,7 +580,7 @@ def context(text, recent, state, world, sources, recall):
         for role,card in state["party"].items():
             local_research.setdefault("在场查阅见证",{})[role]=[m["text"][-1200:] for m in recent if m.get("role")=="assistant"
                 and m.get("scene_place")==world["location"] and m.get("witnessed_for",{}).get(role)==card["id"]][-4:]
-    ctx = {"campaign_id":world.get("campaign_id","lost_mine"),**wagon,**local_research,**check_request.retry_context(text,state,recent),**scene_position.guidance(text),**({"此处原模组与实际变化":site} if site else {}),"输入":text,"近期对话":compact_dialogue(recent),"权威角色与战局":engine,
+    ctx = {"campaign_id":world.get("campaign_id","lost_mine"),**wagon,**local_research,**check_request.retry_context(text,state,recent),**scene_position.guidance(text,position_limit=position_limit),**({"此处原模组与实际变化":site} if site else {}),"输入":text,"近期对话":compact_dialogue(recent),"权威角色与战局":engine,
             "当前地点":world["location"],"累计游戏分钟":world["elapsed"],"当前世界时间":world_clock.summary(world["elapsed"]),
             "对照的旧委托":{k:v for k,v in match.items() if k!="turn"} if match else None,
             "当前主角视角编号":world["epoch"],
