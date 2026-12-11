@@ -22,8 +22,13 @@ from books import library
 from engine import trade as library_trade
 from builder import quick_build
 import re
+from dm import text_match
 from dm import worldbook
 from storage import persistence
+
+_JOURNEY_EXCLUDES = ("之前", "以前", "之后", "以后", "要先", "需要", "能否", "能不能", "可以吗", "怎么办", "的原因", "的理由", "的动机", "的背景", "是原因", "是理由", "是动机", "是背景")
+_DEPARTURE_BACKSTORY = ("原因", "理由", "动机", "经历", "身世", "背景")
+_DEPARTURE_DELAY = ("为什么", "为何", "当年", "当初", "曾经", "不急着", "暂不", "先不", "不要")
 
 
 def plain_short_rest(text):
@@ -219,7 +224,7 @@ def departure_before_creation(text,recent):
         r"(?:那就|好[，,])?(?:我们?)?(?:现在|这就|决定|打算|要)?(?:独自|一个人|单独)?"
         r"(?:赶着(?:那辆|这辆)?(?:马车|货车)|驾着(?:马车|货车)|驾车|赶车|骑马|步行)?"
         r"(?:出发去|启程去|动身去|前往|赶往|向着)([^，,。！？!?；;]{1,36}?)(?:出发|启程|上路)?[。！!]*",line)
-    if journey and not re.search(r"之前|以前|之后|以后|要先|需要|能否|能不能|可以吗|怎么办|吗$|呢$|(?:的|是)(?:原因|理由|动机|背景)",journey[1]):return True
+    if journey and not text_match.has_any(journey[1],_JOURNEY_EXCLUDES) and not journey[1].endswith(("吗","呢")):return True
     if re.fullmatch(
         r"(?:那(?:就)?|好[的啊]?[，,]?)?(?:我(?:们)?(?:是|想|要|决定)?|现在|直接|先)*"
         r"(?:一个人|独自|单独|自己)?(?:赶着马车|赶车|驾车|骑马|步行)?"
@@ -229,16 +234,17 @@ def departure_before_creation(text,recent):
     last=next((m["text"] for m in reversed(recent) if m.get("role")=="assistant"),"")
     last=last.rstrip()
     if not last.endswith(("？","?")):return False
-    question=re.split(r"[。！？!?\n]",last.rstrip("？? "))[-1]
+    question=text_match.split_sentences(last.rstrip("？? "))[-1]
     # A departure mentioned only as the time of a build choice is not an offer to leave.
     def offers_departure(option):
         # A quoted motto or a question about the hero's past belongs to the sheet.
-        option=re.sub(r'“[^”]*”|「[^」]*」|"[^"]*"',"",option)
+        option=text_match.strip_quotes(option)
         option=re.sub(r"(?:上路|出发|启程|动身)(?:之|以)?前","",option)
         for match in re.finditer(r"上路|出发|启程|动身",option):
             before,after=option[:match.start()],option[match.end():]
-            if re.search(r"(?:原因|理由|动机|经历|身世|背景)",after):continue
-            if re.search(r"(?:为什么|为何|当年|当初|曾经|不急着|暂不|先不|不要)[^，,]*$",before):continue
+            if text_match.has_any(after,_DEPARTURE_BACKSTORY):continue
+            clause_before=before.rsplit("，",1)[-1].rsplit(",",1)[-1]
+            if text_match.has_any(clause_before,_DEPARTURE_DELAY):continue
             return True
         return False
     # Resolve a positional answer against the option the player actually chose.
@@ -359,7 +365,7 @@ def known_answer(text,state,world,recent,*,consult_book=True):
                 else:
                     quote="通道离开这个房间后天花板只有5尺高。"
                     reply=quote
-                    if not re.search("离开房间后|出房间后",text):
+                    if not text_match.has_any(text,("离开房间后","出房间后")):
                         ceiling=library.read("campaign:L1978:1")
                         if not ceiling or "房间有20尺高的天花板" not in ceiling["text"]:return None
                         extra_sources.append(ceiling)

@@ -1,35 +1,44 @@
 """A player's explicit request for a present, uncertain check needs a fresh engine result."""
 import re
 from books.catalog import SKILL, SKILL_ALIAS
+from dm import text_match
 
 PHB="phb:p174-s1:1"
 REQUEST=re.compile(r"(?:让|由|用|交给)(?:这次|本次|一颗|实际(?:的)?)?(?:骰子|骰点|掷骰(?:的结果)?|骰面|d20)(?:来|去|实际)?(?:决定|判定|裁定|判断|说了算)|(?:请|帮我|给我|现在|这次|我要|我来|直接|实际|正式)(?:为我|给我|帮我|按规则|进行|再|实际|投一次|做一次|进行一次|作一次|做|作|当场|用|替我|先)*[一项次个]*(?:投骰|掷骰|掷出?d20|骰一次|检定)|我(?:选|要|决定|现在|想)?(?:实际)?(?:投骰|掷骰)|掷骰(?:子)?(?:来|以)?(?:决定|判定|看看|试试)|请.{0,12}(?:用|掷).{0,3}骰.{0,6}(?:决定|判定|结算)",re.I)
-ROLL_WORD=re.compile(r"检定|骰子|骰点|骰面|掷骰|投骰|d20",re.I)
-PAST=re.compile(r"上次|昨天|上一(?:轮|回合|次)|之前|刚才|刚刚|先前|历史(?:记录|骰据|骰点|掷骰记录)|当时")
+ROLL_TERMS=("检定","骰子","骰点","骰面","掷骰","投骰","d20")
+PAST_TERMS=("上次","昨天","上一轮","上一回合","上一次","之前","刚才","刚刚","先前","历史记录","历史骰据","历史骰点","历史掷骰记录","当时")
 NAMED_CHECK=re.compile(r"(?:请|帮我|给我|现在|这次|我要|我来)(?:为我|给我|帮我|按规则)?(?:做|作|进行|掷)(?:一次|一项|一个)?"
                        r"(?:公开|主动|秘密|隐蔽|实际|暗中)?的?\s*(?:力量|敏捷|体质|智力|感知|魅力)?\s*[（(]?(?:"
                        +"|".join(map(re.escape,(*SKILL,*SKILL_ALIAS)))+r")[）)]?\s*检定")
 NOW=re.compile(r"现在.{0,8}(?:再试|执行|掷|投|重试|试一次|尝试)|这次(?:我|请|再|用)|这回(?:我|请|再)|重新(?:掷|投|尝试)|再试一(?:次|遍)|这一次")
 QUERY=re.compile(r"(?:能否|可以|可不可以|能不能|是否|怎么|怎样|如何|何时|什么时候).{0,6}(?:让|用|由)?(?:骰子|掷骰|投骰)|怎么(?:判断|掷|投|骰|检定|算)|如何(?:决定|判断|进行|掷|投|检定)|规则.{0,8}(?:是什么|怎么|如何)|(?:需要|应该|能不能|可不可以|是否(?:要|该|需要)?).{0,5}(?:掷骰|投骰|用骰子)|(?:结果|点数|DC|难度).{0,5}(?:多少|是什么|是什么来着)|当时.{0,8}(?:通过|过关|成功|失败)|记得吗|帮我回顾|只(?:问|想了解|想知道)|是怎么|什么情况下")
 NEG=re.compile(r"(?:先不|暂不|不用|别|不要|不能|不打算)(?:真的|立即|实际|再|请)?(?:检定|掷骰|投骰|掷|用骰子|让骰子)|不(?:要)?重(?:掷|骰)")
+_NON_CHECK_ROLLS=("伤害骰","生命骰","初始属性","随机遭遇表","随机表","4d6","掷先攻","掷一次先攻")
+_FUTURE_HYPO=("假如","假设","如果下次","如果以后","如果要","如果想","下次再","下次让","将来","万一","以后再用","以后再")
+_HIDDEN_ROLL_TERMS=("暗骰","暗投","暗掷","暗中","秘密","隐藏检定","隐藏骰","隐藏结果","不公开")
+_BLOCK_TERMS=("不许","不准","不能","不可","不再","不接受","不允许","拒绝","必须先","需先","缺少","已经离开","已经碎裂","已经锁死","已经结束","尚未开放","不在场")
+_NATIVE_OPS={"attack":("攻击","瞄准","射击","命中"),"cast":("施法","施展","施放","法术"),
+             "social_request":("游说","说服","交涉","威吓","欺瞒","谈判"),"beast":("野兽伙伴","兽伴"),
+             "feature":("使用能力","发动能力","使用特性","发动特性")}
+_SCENE_COND=("如果","要是","假如","倘若","才算","否则","上次","先前","下回","下次","前一次","上一轮","考不过就","考不过不收","过了就","过了才")
+_SCENE_PASS=("通过了","顺利通过","成功过关","成功通过","顺利过关","过关了","考过了","检定成功")
+_SCENE_FAIL=("没通过","没有通过","没过关","没有过关","没考过","没有考过","没成功","没有成功","未通过","未能通过","未过关","未能过关","未考过","未能考过")
 INSTRUCTIONS="玩家要求用本轮骰子判定这次具体尝试。可行且不确定时先提交该行动者的主动 check（ability、skill、dc、具体 reason）；沿用相同考验已确认的条件。攻击等有自带检定的动作沿用它的原生骰。以前的骰、无关骰、被动值或单纯经过时间都不能代替。若现场确实不允许，请给 blocked_check，逐字摘取最近公开现场中阻止这次尝试的原句。真实检定完成前，不宣布考核过关、失败或授课。"
 
 
 def intent(text):
-    if not ROLL_WORD.search(text):return ""
-    # Choosing a route at random, generating ability scores and rolling damage use
-    # different rules and must not be turned into a success/failure check.
-    if re.search(r"伤害骰|生命骰|初始属性|随机遭遇表|随机表|4d6|掷.{0,4}先攻|骰子.{0,4}决定.{0,10}(?:角色名|职业|种族|出身|颜色|去哪|走哪|选哪|吃什么|属性值)",text,re.I):return ""
-    parts=re.split(r"[。！？!?；;\n]",re.sub(r"[“「][^”」]*[”」]","",text))
+    if not text_match.has_any(text,ROLL_TERMS,ci=True):return ""
+    if text_match.has_any(text,_NON_CHECK_ROLLS,ci=True) or re.search(r"掷.{0,4}先攻|骰子.{0,4}决定.{0,10}(?:角色名|职业|种族|出身|颜色|去哪|走哪|选哪|吃什么|属性值)",text,re.I):return ""
+    parts=text_match.split_sentences(text_match.strip_quotes(text))
     current=False
     for part in parts:
         if not (REQUEST.search(part) or NAMED_CHECK.search(part)) or NEG.search(part):continue
         if re.search(r"(?:不要|别|暂不|先不|不用)(?:为我|帮我|给我)?(?:做|进行|作|掷).{0,16}检定",part):continue
-        if re.search(r"假如|假设|如果(?:下次|以后|要|想)|下次(?:再|让)|将来|万一|以后(?:再|用)|等.{0,8}再掷",part):continue
-        if (PAST.search(part) or QUERY.search(part)) and not NOW.search(part):continue
+        if text_match.has_any(part,_FUTURE_HYPO) or re.search(r"等.{0,8}再掷",part):continue
+        if (text_match.has_any(part,PAST_TERMS) or QUERY.search(part)) and not NOW.search(part):continue
         current=True
     if current:return "current"
-    if QUERY.search(text) or PAST.search(text) or NEG.search(text):return "reference"
+    if QUERY.search(text) or text_match.has_any(text,PAST_TERMS) or NEG.search(text):return "reference"
     return ""
 
 
@@ -100,12 +109,12 @@ def paused(reason=""):
 
 def witnessed(block,ctx):
     if not isinstance(block,str) or not 5<=len(block)<=200:return ""
-    if not re.search(r"不(?:许|准|能|可|再|接受|允许)|拒绝|必须先|需先|缺少|已经(?:离开|碎裂|锁死)|已经结束|尚未开放|不在场",block):return ""
+    if not text_match.has_any(block,_BLOCK_TERMS):return ""
     public=[m.get("text","") for m in ctx.get("世界档案",[]) if m.get("visible")]
     public.extend(m.get("text","") for m in ctx.get("近期对话",[]) if m.get("role")=="assistant")
     index=next((i for i in reversed(range(len(public))) if block in public[i]),None)
     if index is None:return ""
-    if NOW.search(ctx.get("输入","")) and any(re.search(r"(?:允许|同意|可以|现在|要么).{0,10}(?:再试|重考|再来一次)",line) for line in public[index+1:]):return ""
+    if NOW.search(ctx.get("输入","")) and any(text_match.has_any(line,("允许","同意","可以","现在","要么")) and text_match.has_any(line,("再试","重考","再来一次")) for line in public[index+1:]):return ""
     return "当前仍适用的现场条件是“"+block+"”。"
 
 
@@ -113,22 +122,22 @@ def validate_plan(ctx,state,plan):
     tag=intent(ctx["输入"]);ops=plan.get("ops",[])
     plan.pop("unrolled",None);plan.pop("requested_check_results",None)
     if tag=="reference":
-        if any(o.get("op") in {"check","contest","group_check","group_join"} for o in ops) and not re.search(r"我(?:尝试|试着|再试|动手|决定)|现在.{0,8}(?:动手|尝试|试一次)",ctx["输入"]):
+        if any(o.get("op") in {"check","contest","group_check","group_join"} for o in ops) and not text_match.has_any(ctx["输入"],("我尝试","我试着","我再试","我动手","我决定","现在动手","现在尝试","现在试一次")):
             raise ValueError("玩家在问既有骰据、规则或明确要求暂缓。请沿用记录回答。")
         return
     if tag!="current":return
     actors=options(ctx,state)
     if not actors:return paused("指定角色目前无法执行这项尝试。")
     # A player calling for their own active roll expects to see the dice in chat.
-    if not re.search(r"暗骰|暗投|暗掷|暗中|秘密|隐藏(?:检定|骰|结果)|不公开", ctx["输入"]):
+    if not text_match.has_any(ctx["输入"],_HIDDEN_ROLL_TERMS):
         for op in ops:
             if op.get("op") == "check" and op.get("actor", "hero") == "hero" and "hero" in actors and not op.get("passive"):
                 op["hidden"] = False
     if not ops and (why:=witnessed(plan.get("blocked_check"),ctx)):return paused(why)
     allowed={"check","contest","group_join"}
-    native={"attack":"攻击|瞄准|射击|命中","cast":"施法|施展|施放|法术","social_request":"游说|说服|交涉|威吓|欺瞒|谈判",
-            "beast":"野兽伙伴|兽伴","feature":"使用.{0,8}能力|发动.{0,8}特性"}
-    allowed.update(k for k,p in native.items() if re.search(p,ctx["输入"]))
+    allowed.update(k for k,terms in _NATIVE_OPS.items() if text_match.has_any(ctx["输入"],terms))
+    if any(t in ctx["输入"] for t in ("能力","特性")) and any(v in ctx["输入"] for v in ("使用","发动")):
+        allowed.add("feature")
     if any(o.get("op")=="downtime" and o.get("mode")=="research" and o.get("actor","hero") in actors for o in ops):return
     from engine import rules_contests
     ops=[o.get("action_op",{}) if o.get("op")=="bardic" and o.get("mode")=="preview" else o for o in ops]
@@ -159,9 +168,9 @@ def verify_scene(draft,plan):
     if "group_pending" in rs[0]:return
     if rs[0].get("contest_outcome")=="tie":return
     succeeded=rs[0]["success"]
-    for line in re.split(r"[。！？!?；;，,\n]",draft.get("observations","")):
-        if re.search(r"如果|要是|假如|倘若|才算|否则|上次|先前|下回|下次|前一次|上一轮|考不过.{0,4}(?:就|不收)|过了.{0,4}(?:就|才)",line):continue
-        failed=bool(re.search(r"没(?:有)?(?:通过|过关|考过|成功)|未(?:能)?(?:通过|过关|考过)|(?:本轮|这次|这一项|你的检定|这场检定|这项考核).{0,7}(?:失败|没过|未过)",line))
-        passed=bool(re.search(r"(?:通过了|顺利通过|成功过关|成功通过|顺利过关|过关了|考过了|检定成功)",line))
+    for line in text_match.split_clauses(draft.get("observations","")):
+        if text_match.has_any(line,_SCENE_COND):continue
+        failed=text_match.has_any(line,_SCENE_FAIL) or (text_match.has_any(line,("本轮","这次","这一项","你的检定","这场检定","这项考核")) and text_match.has_any(line,("失败","没过","未过")))
+        passed=text_match.has_any(line,_SCENE_PASS)
         if (succeeded and failed) or (not succeeded and passed and not failed):
             raise ValueError("本轮实际检定"+("成功" if succeeded else "失败")+"。请让本次尝试的叙事与它相符，保留现场尚未定下的选择。")

@@ -23,11 +23,23 @@ from llm import deepseek
 from engine import rules_inspiration
 from books import handbook_equipment
 from books import library
-from dm import page_search
+from dm import page_search, text_match
 from books import page_overview
 from books import book_tables
 from books import source_context
 from books import handbook_titles
+
+
+_CONSULT_BLOCK=("然后","随后","再帮我","接着我","并帮我","帮我选","给我选","帮我建","我要用","我决定","我问他","我问她","我试")
+_CONSULT_TOPICS=("规则书","手册","专长","子职","种族","职业","戏法","法术","熟练","豁免","法术位","ac","施法","伤害骰","先攻","夹击","短休","长休","兼职","多职业","护甲等级","装备","射程","属性值","突袭","攻击检定")
+_CONSULT_ASKS=("是什么","有什么","哪些","怎么","多少","几级","多久","介绍","请解释","区别","条件","能否","能不能")
+_EXPLICIT_VERBS=("立即建卡","为主角建卡","为同伴建卡","为我建卡","帮我建","我授权","我决定","我要购买","我要买","我要升级","我要施放","我要施展","我要装备","我要攻击","我施放","我举起","我攻击","直接付款","直接结账","直接升级")
+_RITUAL_BLOCK=("如果","假如","要是","能否","能不能","可以","是否","没有","不打算","并未","先不","不想","会不会","吗")
+_RAW_REQUEST_TERMS=("查看原文","只看原文","直接给我原文","直接看原文","直接给我书中原文","直接看书中原文","打开原文")
+_PERSONAL_TERMS=("我","队伍","同伴","他","她","我的","现在","本次","这次")
+_CONTEXT_REFS=("刚才","上面","那项","那个","这个","这项","它","前面")
+_INCOMPLETE_PROSE=("截断","未能确认","未给出","未列出","未找到","未明确","不足以","无法确认","无法判断","无法确定","无法给出","无法直接","无法回答","没有给出","没有记载","未提及")
+_SHEET_PHRASE_EXCLUDES=("，",",","。","；",";","怎么","为什么","如果","能不能","假如","是否可以","然后","之后","查规则","规则书","我要")
 
 
 def consultation(text):
@@ -35,12 +47,12 @@ def consultation(text):
     if handbook_titles.standalone_reading(text) or handbook_titles.contents_request(text):return True
     if text.startswith(("查规则","查手册","规则咨询","查条文","查看原文","只看原文","打开原文")):
         return True
-    if re.search(r"(然后|随后|再帮我|接着我|并帮我|帮我选|给我选|帮我建|我要用|我决定|我问他|我问她|我试)",text):
+    if text_match.has_any(text,_CONSULT_BLOCK):
         return False
-    if ("仪式" in text and re.fullmatch(r"[^。！？?]*(?:要多久|需要多久|要多长时间|需要多长时间|要几分钟)[呢啊]?[？?。]?",text.strip())):
+    stripped=text.strip()
+    if "仪式" in text and not text_match.has_any(stripped,("。","！","?")) and stripped.rstrip("？?。呢啊").endswith(("要多久","需要多久","要多长时间","需要多长时间","要几分钟")):
         return True
-    return bool(re.search(r"(规则书|手册|专长|子职|种族|职业|戏法|法术|熟练|豁免|法术位|AC|施法|伤害骰|先攻|夹击|短休|长休|兼职|多职业|护甲等级|装备|射程|属性值|突袭|攻击检定)",text,re.I)
-                and re.search(r"是什么|有什么|哪些|怎么|多少|几级|多久|介绍|请解释|区别|条件|能否|能不能|吗[？?]?$|[？?]$",text))
+    return text_match.has_any(text,_CONSULT_TOPICS,ci=True) and (text_match.has_any(text,_CONSULT_ASKS) or stripped.endswith(("吗","吗？","吗?","？","?")))
 
 
 def explicit_action(text):
@@ -49,16 +61,16 @@ def explicit_action(text):
     if declared(text):return True
     if action_request(text):return True
     action_text=re.sub(r"^我(?:只)?用[^。！？?\n]+[。；;]\s*(?=我(?:以|用)仪式(?:施放|施展))","",text.strip())
-    first=re.split(r"([。！？!?])",action_text,1)
+    first=re.split(r"([。！？!?])",action_text,maxsplit=1)
     declaration=first[0]
-    if "仪式" in declaration and re.search(r"念完|施放|施展",declaration):
-        if (re.search(r"如果|假如|要是|能否|能不能|可以|是否|没有|不打算|并未|先不|不想|会不会|吗",declaration)
-                or re.search(r"(?:多久|多长时间|几分钟)[呢啊]?$",declaration)
+    if "仪式" in declaration and text_match.has_any(declaration,("念完","施放","施展")):
+        if (text_match.has_any(declaration,_RITUAL_BLOCK)
+                or declaration.rstrip("呢啊").endswith(("多久","多长时间","几分钟"))
                 or len(first)>1 and first[1] in "?？"):
             return False
-        if declaration.startswith("我") and re.search(r"(?:念完[^，,]{0,20}仪式|以仪式(?:施放|施展)|用仪式(?:施放|施展))",declaration):
+        if declaration.startswith("我") and (text_match.has_any(declaration,("以仪式施放","以仪式施展","用仪式施放","用仪式施展")) or ("念完" in declaration and "仪式" in declaration and not text_match.has_any(declaration[declaration.find("念完"):declaration.find("仪式")],("，",",")))):
             return True
-    return bool(re.search(r"立即建卡|为(?:主角|同伴|我)建卡|帮我建|我授权|我决定|我要(?:购买|买|升级|施放|施展|装备|攻击)|我(?:施放|举起|攻击)|直接(?:付款|结账|升级)",text))
+    return text_match.has_any(text,_EXPLICIT_VERBS)
 
 
 def local_facts(question,state=None):
@@ -180,7 +192,7 @@ def answer(question,state,prior,*,offline_excerpt=True):
     """Memoize only verified answers; character-specific or follow-up facts enter the key."""
     if reading:=page_overview.markdown_notice(question):return reading
     if handbook_titles.contents_request(question) and (toc:=named_reading(question)):return toc
-    if handbook_titles.raw_request(question) or re.search(r"查看原文|只看原文|直接(?:给我|看)(?:书中)?原文|打开原文",question):
+    if handbook_titles.raw_request(question) or text_match.has_any(question,_RAW_REQUEST_TERMS):
         return original_passages(question)
     if handbook_titles.heading_only(question):
         selected=handbook_titles.groups(question,requested_books(question))
@@ -189,7 +201,7 @@ def answer(question,state,prior,*,offline_excerpt=True):
     if physical is not None:return physical
     direct=local_facts(question,state)
     if direct is not None:return direct
-    personal=bool(re.search(r"我|队伍|同伴|他|她|我的|现在|本次|这次",question))
+    personal=text_match.has_any(question,_PERSONAL_TERMS)
     fields=("name","class","class_levels","subclass","subclasses","level","race","abilities","feats","spells","prepared","hands","armor","skills","tools","choices","resources","slots","pact_slots","inventory","effects","conditions","ac","hp","max_hp","concentration","status","attuned","worn_magic","item_charges")
     party={}
     if personal:
@@ -197,7 +209,7 @@ def answer(question,state,prior,*,offline_excerpt=True):
         for k,c in state["party"].items():
             party[k]={a:c[a] for a in (*fields,"temp_hp","temp_hp_source","nutrition") if a in c}
             party[k].update(rules_forms.sheet(c))
-    history=[] if question.startswith(("查规则","查手册","查条文")) and not re.search("刚才|上面|那[项个]|这[个项]|它|前面",question) else [m["text"][-400:] for m in prior[-2:]]
+    history=[] if question.startswith(("查规则","查手册","查条文")) and not text_match.has_any(question,_CONTEXT_REFS) else [m["text"][-400:] for m in prior[-2:]]
     books=library._files()
     refs=[(k,p.stat().st_mtime_ns,p.stat().st_size) for k,p in books.items()]
     from books import handbook_heading_evidence
@@ -295,7 +307,7 @@ def _answer(question, party, history):
                 prose=prose.strip()+" [1]";numbers={1}
             if not evidence or not prose.strip() or not numbers or not numbers.issubset(set(range(1,len(evidence)+1))):
                 raise ValueError("答案须带与证据一一对应的序号")
-            if attempt<2 and re.search(r"截断|未能确认|未(?:给出|列出|找到|明确)|不足以|无法(?:确认|判断|确定|给出|直接|回答)|没有(?:给出|记载)|未提及|(?:现有|本地|当前|这些)?(?:资料|条文|原文).{0,18}(?:没有|缺少|缺乏|只说明|不足|未含|不含)",prose):
+            if attempt<2 and (text_match.has_any(prose,_INCOMPLETE_PROSE) or (text_match.has_any(prose,("资料","条文","原文")) and text_match.has_any(prose,("没有","缺少","缺乏","只说明","不足","未含","不含")))):
                 raise ValueError("优先补查其他同名条目、上下页及原表以解答缺失的部分")
             passages={h["id"]:normalize(h["text"]) for h in materials}
             rules_inspiration.check_holding_answer(question,prose,evidence,materials)
@@ -571,10 +583,10 @@ def _other_sheet_answer(text,state):
     subject=match[1] if match else None
     if not subject:
         phrase=text.strip("。！？?？ ").replace("目前","现在")
-        if len(phrase)>45 or re.search(r"[，,。；;]|怎么|为什么|如果|能不能|假如|是否可以|然后|之后|查规则|规则书|施放.{1,15}(?:给|对|在)|我要",phrase):return None
-        if not re.search(r"我|主角|同伴|角色卡",phrase):return None
+        if len(phrase)>45 or text_match.has_any(phrase,_SHEET_PHRASE_EXCLUDES) or ("施放" in phrase and text_match.has_any(phrase,("给","对","在"))):return None
+        if not text_match.has_any(phrase,("我","主角","同伴","角色卡")):return None
         suffix=r"(?:呀|呢|啊|了|吗)?$"
-        if re.search(r"(?:施放|施展|使用|受到|受伤|命中|喝下|治疗|变形|升级|卸下|脱下|换上|换成).{0,20}(?:后|时|会|能剩)|将会|之后",phrase):return None
+        if text_match.has_any(phrase,("将会","之后")) or (text_match.has_any(phrase,("施放","施展","使用","受到","受伤","命中","喝下","治疗","变形","升级","卸下","脱下","换上","换成")) and text_match.has_any(phrase,("后","时","会","能剩"))):return None
         categories=[
             ("临时生命值",r"(?:临时生命值?|临时[Hh][Pp]).{0,5}(?:多少|几点)|(?:多少|几点)(?:的)?临时(?:生命值?|[Hh][Pp])"),
             ("生命值",r"(?:生命值|[Hh][Pp]|血量).{0,5}(?:多少|几点)|(?:多少|几点)(?:生命值|[Hh][Pp]|血)"),

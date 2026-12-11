@@ -5,6 +5,7 @@ import re
 
 from books import library
 from books.catalog import RACE_ALIAS
+from dm import text_match
 
 
 # Page numbers refer to the local edition. Some name lists continue after a sidebar or page break.
@@ -54,20 +55,35 @@ ALIASES={**{n:n for n in (*NAMES,*PARENTS)},**RACE_ALIAS,
          "wood elf":"木精灵","high elf":"高等精灵","drow":"卓尔","half-elf":"半精灵","half-orc":"半兽人",
          "halfling":"半身人","dragonborn":"龙裔","tiefling":"提夫林","dwarf":"矮人","gnome":"侏儒"}
 RACES=re.compile("|".join(map(re.escape,sorted(ALIASES,key=len,reverse=True))),re.I)
-NAMING=re.compile(r"姓氏|姓什么|姓在|姓怎么|取姓|家族姓|先报|氏族名|宗族名|家族名|家名|取[个什一女男]?名|起[个什一女男]?名|命名|名[字姓]|姓[名和]|叫(?:什么|啥)|称呼|[幼乳小本真成化绰别教艺女男全德]名|名号|昵称|外号|绰号|起(?:个|一个|几个|些)|名表|名录|起.{0,6}名|取.{0,6}名")
-LANGUAGE=re.compile(r"语言|方言|母语|文字|语种|通用语|矮人语|半身人语|侏儒语|兽人语|精灵语|炼狱语|龙语|深渊语|说.{0,5}(?:什么|哪|几).{0,4}(?:话|语)|读写|会.{0,5}(?:几|哪|什么).{0,4}语")
-CULTURAL=re.compile(r"文化|习俗|风俗|传统|性格|个性|社会|社群|聚居|家乡|居住|住在|住哪|故乡|归属|氏族|信仰|罗丝|阵营|善良|邪恶|守序|混乱|典型|怎样生活|生活习惯|必须.*(?:像|遵守)")
-PERSONALITY=re.compile(r"性格|个性|阵营|善良|邪恶|守序|混乱|一定|天生|必须|强制")
-PERSON=re.compile(r"我(?:的)?(?:角色|主角|人物|同伴)|我的(?:种族|名字|姓名|母语)|同伴(?:现在|当前|的)|我(?:现在|目前|已经|到底)(?:叫|会)")
-ACTION=re.compile(r"为(?:主角|同伴).{0,40}建卡|我(?:要|决定)?(?:创建|建立|新建|更名|改名|改叫|改成|决定叫|就叫|取名叫)|把.{0,10}名(?:字)?改|记[入到]角色卡|我(?:用|改用).{0,12}(?:语|话)(?:向|对|跟|问|喊|说)|替我(?:登|改)|(?:打听|询问|问问)(?:那位|眼前|这个)|(?:对|朝|跟|向).{0,10}(?:说|喊|搭话)|施放|施展")
-REGIONS=re.compile("|".join(ETHNIC))
+NAMING_TERMS=("姓氏","姓什么","姓在","姓怎么","取姓","家族姓","先报","氏族名","宗族名","家族名","家名","命名","名字","名姓","姓名","姓和","叫什么","叫啥","称呼","幼名","乳名","小名","本名","真名","成名","化名","绰名","别名","教名","艺名","女名","男名","全名","德名","名号","昵称","外号","绰号","名表","名录","取名","起名","取个名","起个名","取个","起个")
+LANGUAGE_TERMS=("语言","方言","母语","文字","语种","通用语","矮人语","半身人语","侏儒语","兽人语","精灵语","炼狱语","龙语","深渊语","读写")
+CULTURAL_TERMS=("文化","习俗","风俗","传统","性格","个性","社会","社群","聚居","家乡","居住","住在","住哪","故乡","归属","氏族","信仰","罗丝","阵营","善良","邪恶","守序","混乱","典型","怎样生活","生活习惯")
+PERSONALITY_TERMS=("性格","个性","阵营","善良","邪恶","守序","混乱","一定","天生","必须","强制")
+PERSON_TERMS=("我的角色","我的主角","我的人物","我的同伴","我角色","我主角","我人物","我同伴","我的种族","我的名字","我的姓名","我的母语","同伴现在","同伴当前","同伴的","我现在叫","我现在会","我目前叫","我目前会","我已经会","我到底叫","我到底会")
+ACTION_TERMS=("为主角","为同伴","我创建","我要创建","我决定创建","我建立","我要建立","我新建","更名","改名","改叫","改成","决定叫","就叫","取名叫","记入角色卡","记到角色卡","施放","施展")
+_NON_HERITAGE_TERMS=("城主指南","dmg","只看原文","打开原文","原文页面","逐字展示","地底侏儒","灰矮人","怪物","法术","怎么发音")
+_DIALOGUE_EXCLUDES=("我问","我们问","上前问","问问","打听","假称","假扮","冒充","试探","搭讪","请教")
+_SCRIPT_TERMS=("文字","字母","哪种字","哪套字","书写系统","什么字")
+_SELECT_LANG_TERMS=("自选","额外","任选","能选","可选")
+_EXOTIC_LANG_TERMS=("地底通用语","深渊语","特种语言","秘密语言","德鲁伊语","盗贼黑话")
+_LOOKUP_TERMS=("哪种","哪一类","哪类","属于","算是","是否","是不是","有没有","列为","列在","列入","名单","还是","是氏族","是姓氏","是家族","是男名","是女名","是幼名","是美德","作氏族","作姓氏","作家族","作男名","作女名","作幼名","作美德")
+_ALL_REGION_TERMS=("各地区","各族","各地","每个地区","九种","九个","全部","所有","全表")
+_ALL_NAME_TERMS=("全部","全表","完整名单","完整清单","全列","所有")
+_FORM_TERMS=("推荐","生成","候选","组合","起名","取名","起个","取个","想几个","全名","名字")
+_FAMILY_TERMS=("家族名","家族姓","家名","姓氏","姓什么","氏族名","宗族名","姓和名")
+_NAME_CATS=(
+    (("女性","女孩","女名","女名字"),["女名"]),
+    (("男性","男孩","男名","男名字"),["男名"]),
+    (_FAMILY_TERMS,["氏族名","姓氏"]),
+    (("小名","幼名","乳名","童名","小时候","儿童"),["幼名"]),
+    (("绰号","外号","昵称"),["绰号","幼名"]),
+    (("美德","德名","化名"),["美德化名"]),
+)
 GROUPS=re.compile(r"(?P<男名>(?:成年男性名字|男性名字|男性兽人名字|男性地狱名)\s+[A-Za-z ]+[:：]|（\s*男\s*性\s*male\s*）)|"
                   r"(?P<女名>(?:成年女性名字|女性名字|女性兽人名|女性地狱名)\s+[A-Za-z ]+[:：]|（\s*女\s*性\s*female\s*）)|"
                   r"(?P<氏族名>氏族名称\s+Clan Names\s*[:：])|(?P<姓氏>家族姓氏\s+Family Names\s*(?:（通用语译名）\s*)?[:：]|（\s*姓\s*氏\s*surnames\s*）)|"
                   r"(?P<幼名>(?:小名|乳名)\s+(?:Child|Childhood) Names\s*[:：])|(?P<绰号>绰号\s+Nicknames\s*[:：])|"
                   r"(?P<美德化名>“美德”化名\s+“Virtue” Names\s*[:：])",re.I)
-FAMILY_WORDS=r"家族名|家族姓|家名|姓氏|姓什么|氏族名|宗族名|姓和名"
-FORM=re.compile(r"推荐|生成|候选|组合|起.{0,7}名|取.{0,7}名|给我.{0,8}(?:全名|名字)|想几个|取个|起个")
 
 def clean(text):
     return re.sub(r"(?<=[\u3400-\u9fff])\s+(?=[\u3400-\u9fff])","",re.sub(r"\s+"," ",text)).strip()
@@ -110,7 +126,7 @@ def _groups(version,codes):
             page=library.read(f"phb:p{number}")
             # Several human cultures on one page reuse exactly the same headings.
             # Matching the first entry as well ties the quotation to this list.
-            evidence=clip(page,m[0]+re.split("[、，]",block,1)[0],130)
+            evidence=clip(page,m[0]+re.split("[、，]",block,maxsplit=1)[0],130)
             result[m.lastgroup]=(names,evidence)
     return result
 
@@ -121,32 +137,47 @@ def choices(base,region=None):
     return _groups(library._ready,(code,) if code else NAMES[base])
 
 
+def _is_action_request(q):
+    if text_match.has_any(q,ACTION_TERMS):
+        if "建卡" in q or not text_match.has_any(q,("为主角","为同伴")):
+            return True
+    if "把" in q and ("名改" in q or "名字改" in q):return True
+    if ("替我登" in q or "替我改" in q):return True
+    if text_match.has_any(q,("打听","询问","问问")) and text_match.has_any(q,("那位","眼前","这个")):return True
+    if re.search(r"我(?:用|改用).{0,12}(?:语|话)(?:向|对|跟|问|喊|说)|(?:对|朝|跟|向).{0,10}(?:说|喊|搭话)",q):return True
+    return False
+
+
 def answer(question,state=None):
-    if not isinstance(question,str) or len(question)>300 or ACTION.search(question) or re.search(r"城主指南|\bDMG\b|只看原文|打开原文|原文页面|逐字展示|地底侏儒|灰矮人|怪物|法术|译.{0,5}(?:成|为)|翻译(?:这|成)|怎么发音|用.{0,9}语(?:怎么说|说[「“])|有个.{0,5}(?:叫|名叫)",question,re.I):return
+    if (not isinstance(question,str) or len(question)>300 or _is_action_request(question)
+            or text_match.has_any(question,_NON_HERITAGE_TERMS,ci=True)
+            or re.search(r"译.{0,5}(?:成|为)|翻译(?:这|成)|用.{0,9}语(?:怎么说|说[「“])|有个.{0,5}(?:叫|名叫)",question)):return
     q=question.strip()
-    if re.search(r"(?:我|我们).{0,5}(?:上前问|问问|问|打听|假称|假扮|冒充|试探|搭讪|向.{0,7}请教)",q) and not re.search(r"问(?:一下|问)?(?:规则|手册)|问.{0,3}取名习俗",q):return
-    if re.search(r"那位|这位|眼前的|面前的|刚才遇到的",q) and re.search(r"叫(?:什么|啥)|名字是|实际(?:名字|姓氏)|他(?:叫|姓)|她(?:叫|姓)",q) and not re.search("传统|手册|例子|习俗|推荐",q):return
-    name=bool(NAMING.search(q));lang=bool(LANGUAGE.search(q));social=bool(CULTURAL.search(q))
+    if text_match.has_any(q,("我","我们")) and text_match.has_any(q,_DIALOGUE_EXCLUDES) and not text_match.has_any(q,("规则","手册","取名习俗")):return
+    if text_match.has_any(q,("那位","这位","眼前的","面前的","刚才遇到的")) and text_match.has_any(q,("叫什么","叫啥","名字是","实际名字","实际姓氏","他叫","他姓","她叫","她姓")) and not text_match.has_any(q,("传统","手册","例子","习俗","推荐")):return
+    name=text_match.has_any(q,NAMING_TERMS) or bool(re.search(r"(?:起|取).{0,6}名",q))
+    lang=text_match.has_any(q,LANGUAGE_TERMS) or bool(re.search(r"(?:说|会).{0,5}(?:什么|哪|几).{0,4}(?:话|语)",q))
+    social=text_match.has_any(q,CULTURAL_TERMS) or ("必须" in q and text_match.has_any(q,("像","遵守")))
     if not (name or lang or social):return
-    regions=list(dict.fromkeys(REGIONS.findall(q)))
+    regions=[reg for reg in ETHNIC if reg in q]
     hits=list(RACES.finditer(q))
     subjects=[m for m in hits if q[m.end():m.end()+1]!="语"]
     races=list(dict.fromkeys(ALIASES[m[0].lower()] for m in subjects or hits))
     if name:
         for mixed,parents in (("半精灵",("人类","精灵")),("半兽人",("人类",))):
-            if mixed in races and not re.search(rf"{mixed}(?:和|与|对比|跟|、)(?:人类|精灵)|(?:人类|精灵)(?:和|与|对比|跟|、){mixed}",q):
+            if mixed in races and not any(f"{mixed}{sep}{p}" in q or f"{p}{sep}{mixed}" in q for p in parents for sep in ("和","与","对比","跟","、")):
                 races=[r for r in races if r not in parents]
     if regions and not races:races=["人类"]
-    personal=bool(PERSON.search(q) or races and re.search("我的(?:"+RACES.pattern+")",q,re.I));card=(state or {}).get("party",{}).get("companion" if "同伴" in q else "hero",{})
+    personal=text_match.has_any(q,PERSON_TERMS) or bool(races and any("我的"+m[0] in q for m in hits));card=(state or {}).get("party",{}).get("companion" if "同伴" in q else "hero",{})
     if not races and personal and card.get("race"):races=[card["race"]]
     if not races or any(PARENTS.get(r,r) not in NAMES for r in races):return
-    if name and not lang and not PERSONALITY.search(q) and not re.search(r"社会|文化|风俗|习俗|生活习惯",q):social=False
-    if lang and not name and personal and re.search(r"现在|目前|已经|卡上|会说|掌握",q) and card and races==[card.get("race")] and not re.search("建卡|天生|种族赋予|血统",q):
+    if name and not lang and not text_match.has_any(q,PERSONALITY_TERMS) and not text_match.has_any(q,("社会","文化","风俗","习俗","生活习惯")):social=False
+    if lang and not name and personal and text_match.has_any(q,("现在","目前","已经","卡上","会说","掌握")) and card and races==[card.get("race")] and not text_match.has_any(q,("建卡","天生","种族赋予","血统")):
         return card["name"]+"的角色卡登记了"+"、".join(card.get("languages",[]))+"。",[]
-    if name and personal and re.search(r"(?:现在|当前|本来|卡上)?叫(?:什么|啥)|(?:我的名字|我的姓名|同伴的名字)是(?:啥|什么)",q) and not re.search(r"通常|习俗|取|起|推荐|例|一般|手册",q):
+    if name and personal and text_match.has_any(q,("叫什么","叫啥","我的名字是","我的姓名是","同伴的名字是")) and not text_match.has_any(q,("通常","习俗","取","起","推荐","例","一般","手册")):
         return (("角色卡登记的名字是"+card["name"]+"。",[]) if card else None)
-    if re.search(r"法术|技能|检定|伤害|职业|交易|买卖",q) and not re.search("取名|命名|姓氏",q):return
-    if re.search(r"哪些种族|所有种族|各个种族|每个种族",q) and len(races)==1:return
+    if text_match.has_any(q,("法术","技能","检定","伤害","职业","交易","买卖")) and not text_match.has_any(q,("取名","命名","姓氏")):return
+    if text_match.has_any(q,("哪些种族","所有种族","各个种族","每个种族")) and len(races)==1:return
     refs=[];lines=[]
     def cite(e):
         if e not in refs:refs.append(e)
@@ -160,7 +191,7 @@ def answer(question,state=None):
             m=re.search(r"(?:^|\n)(语言\s*(?:languages?)?\s*。\s*你[^。]+。)",page["text"],re.I)
             if m:
                 parts.append(clean(m[1]).partition("。")[2].replace("你能够","能够").replace("你可以","能够")+cite(clip(page,m[1])))
-                if re.search(r"文字|字母|哪种字|哪套字|书写系统|什么字",q):
+                if text_match.has_any(q,_SCRIPT_TERMS):
                     script_page=library.read("phb:p123")
                     native=re.findall(r"(通用语|矮人语|精灵语|半身人语|龙语|侏儒语|兽人语|炼狱语)",clean(m[1]))
                     for language in dict.fromkeys(native):
@@ -170,16 +201,16 @@ def answer(question,state=None):
                             parts.append(f"{language}采用{words[-1]}文字。"+cite(e))
             if race=="高等精灵":
                 h=hit("23-2248");parts.append("高等精灵另选一门语言。"+cite(clip(h,"额外语言 Extra Language")))
-            selecting=bool(re.search(r"(?:自选|额外|任选|能选|可选).{0,10}(?:哪些|选择|什么|语言)|(?:哪些|什么)语言.{0,8}(?:自选|选)",q)) and (race=="高等精灵" or base in ("人类","半精灵"))
+            selecting=text_match.has_any(q,_SELECT_LANG_TERMS) and text_match.has_any(q,("哪些","选择","什么","语言")) and (race=="高等精灵" or base in ("人类","半精灵"))
             if selecting:
                 p=library.read("phb:p123");start=p["text"].index("标准语言 Standard Languages");end=p["text"].index("特种语言 Exotic Languages",start)
                 options=re.findall(r"^([\u3400-\u9fff]+语) [A-Za-z]",p["text"][start:end],re.M)
                 parts.append("一般可选战役中的常用语言，也可从标准语言表选取："+"、".join(options)+"。"+cite(clip(p,"标准语言 Standard Languages")))
-            if selecting or re.search(r"地底通用语|深渊语|特种语言|秘密语言|德鲁伊语|盗贼黑话",q):
+            if selecting or text_match.has_any(q,_EXOTIC_LANG_TERMS):
                 h=library.read("phb:p123");parts.append("角色若有额外的自选语言名额，选特种语言或秘密语言需要 DM 准许。"+cite(clip(h,"通过 DM 准许")))
                 if race=="卓尔" and "地底通用语" in q:parts.append("《玩家手册》的卓尔亚种条目没有额外授予地底通用语。"+cite(clip(hit("24-675"),"卓尔传承")))
         if social:
-            if PERSONALITY.search(q):
+            if text_match.has_any(q,PERSONALITY_TERMS):
                 page=library.read(f"phb:p{ALIGN[base]}");e=clip(page,"阵营 Alignment")
                 body=clean(e["quote"]).partition("。")[2]
                 parts.append(body+cite(e))
@@ -200,7 +231,7 @@ def naming(q,base,race,regions,cite):
     parts=[TRADITION[base]+cite(clip(hit(NAMES[base][0])))]
     if race!=base:parts.append(f"本书的{race}沿用{base}姓名条目。")
     lookup=re.search(r"[「『“‘\"]([^」』”’\"]{1,55})[」』”’\"]",q)
-    if lookup and re.search(r"哪(?:种|一类|类)|属于|算是|是否|是不是|有没有|列[为在入]|名单|(?:是|作)(?:氏族|姓氏|家族|男名|女名|幼名|美德)|还是",q):
+    if lookup and text_match.has_any(q,_LOOKUP_TERMS):
         key=lookup[1].strip().casefold()
         sets=[(base,None)] if base not in ("人类","半精灵") else [("人类",area) for area in regions or ETHNIC]
         if base=="半精灵":sets.insert(0,("精灵",None))
@@ -215,26 +246,24 @@ def naming(q,base,race,regions,cite):
                     matches.append((area+"人" if area else which)+f"的示例里，“{item}”列在{kind}。"+cite(clip(source,item)))
         return [*parts,*(matches or ["在上述传统的本地示例名单里未找到这个写法。你仍然可以为自己的角色选用它。"])]
     if base=="人类" and not regions:parts.append("费伦例举的传统有"+"、".join(ETHNIC)+"。")
-    if base=="人类" and not regions and re.search(r"各(?:地区|族|地)|每个地区|九种|九个|全部|所有|全表",q):regions=list(ETHNIC)
+    if base=="人类" and not regions and text_match.has_any(q,_ALL_REGION_TERMS):regions=list(ETHNIC)
     human_example=regions[0] if regions else "琼达斯"
     sources=([("精灵传统","精灵",None),("人类传统（"+human_example+"人）","人类",human_example)] if base=="半精灵" else
              [(reg+"人","人类",reg) for reg in regions or ["琼达斯"]] if base=="人类" else [("",base,None)])
-    if base=="半兽人" and re.search("人类名|人类姓|人类传统",q):sources=[("人类传统","人类",regions[0] if regions else "琼达斯")]
+    if base=="半兽人" and text_match.has_any(q,("人类名","人类姓","人类传统")):sources=[("人类传统","人类",regions[0] if regions else "琼达斯")]
     for label,which,reg in sources:
         if reg=="泰瑟尔":parts.append("泰瑟尔人大多采用琼达斯命名法。"+cite(clip(hit(ETHNIC[reg]),"泰瑟尔人大多")))
         if reg=="受国":parts.append("受国人通常姓在名前。"+cite(clip(hit(ETHNIC[reg]),"受国人的姓氏")))
         groups=choices(which,reg)
         wanted=[]
-        for pattern,keys in [(r"女性|女孩|女名|女[性孩]?(?:.{0,3}名字)",["女名"]),(r"男性|男孩|男名|男[性孩]?(?:.{0,3}名字)",["男名"]),
-                             (FAMILY_WORDS,["氏族名","姓氏"]),(r"小名|幼名|乳名|童名|小时候|儿童",["幼名"]),
-                             (r"绰号|外号|昵称",["绰号","幼名"]),(r"美德|德名|化名",["美德化名"])]:
-            if re.search(pattern,q):wanted.extend(keys)
-        full=bool(re.search(r"全名|组合|名和姓|姓和名",q))
+        for terms,keys in _NAME_CATS:
+            if text_match.has_any(q,terms):wanted.extend(keys)
+        full=text_match.has_any(q,("全名","组合","名和姓","姓和名"))
         if full:wanted.extend(("男名","女名","氏族名","姓氏"))
         show=[k for k in groups if not wanted or k in wanted]
         if not show:
             parts.append((label or base)+"的这一节没有单列所问类别的示例。");continue
-        all_names=bool(re.search(r"全部|全表|完整名单|完整清单|全列|所有",q))
+        all_names=text_match.has_any(q,_ALL_NAME_TERMS)
         counts=re.findall(r"([一二两三四五六七八九十\d]+)\s*(?:组|例|个)(?!人(?:物|类)|角色|族|地区)",q)
         n=3
         if counts:
@@ -243,9 +272,9 @@ def naming(q,base,race,regions,cite):
         if full and not all_names:
             family=groups.get("氏族名") or groups.get("姓氏")
             if family:
-                firsts=[groups[k] for k in ("男名","女名") if k in groups and not (k=="女名" and re.search("男",q) or k=="男名" and re.search("女",q))]
+                firsts=[groups[k] for k in ("男名","女名") if k in groups and not (k=="女名" and "男" in q or k=="男名" and "女" in q)]
                 if firsts:
-                    def cn(x):return re.split("[A-Za-z]",x,1)[0].strip()
+                    def cn(x):return re.split("[A-Za-z]",x,maxsplit=1)[0].strip()
                     combined=[]
                     for i in range(min(n,min(len(first[0]) for first in firsts),len(family[0]))):
                         first=firsts[i%len(firsts)]
@@ -255,5 +284,5 @@ def naming(q,base,race,regions,cite):
             else:parts.append("这一姓名条目没有提供姓氏表，下面列出书中的个人名。")
         rows=[key+"："+"、".join(groups[key][0] if all_names else groups[key][0][:n])+cite(groups[key][1]) for key in show]
         parts.append((label+"\n" if label else "")+"\n".join(rows))
-    if FORM.search(q):parts.append("这些都是备选，角色最后使用哪个名字由你决定。")
+    if text_match.has_any(q,_FORM_TERMS):parts.append("这些都是备选，角色最后使用哪个名字由你决定。")
     return parts

@@ -45,7 +45,27 @@ from books import library
 import re
 from dm import scene_doors
 from dm import scene_position
+from dm import text_match
 from dm import worldbook
+
+_BERRY_ACTION_TERMS = ("释放", "施放", "施展", "施法", "吃", "咽", "摘", "送", "给", "递", "丢", "放下", "捡", "拾", "等候")
+_LOOT_ACTION_TERMS = (
+    "收起来", "收好", "收进", "装进", "塞进", "揣进", "收入", "捡起", "拾起", "捡回", "拾回",
+    "拿上", "拿走", "带走", "接过", "收下", "点清", "搜出", "摸出", "取走", "拿过来", "捡来",
+)
+_DEMONSTRATIVE_MENTIONS = (
+    "这张", "这件", "这个", "这把", "这瓶", "这枚", "这封", "这串", "这辆",
+    "那张", "那件", "那个", "那把", "那瓶", "那枚", "那封", "那串", "那辆",
+    "这东西", "它",
+)
+_CAST_VERBS = ("释放", "施放", "施展", "施法")
+_SURVEY_CUES = ("侧耳", "听一听", "听听", "倾听", "仔细观察", "仔细打量", "扫视", "打量四周")
+_SURVEY_BLOCKS = (
+    "施法", "释放", "施放", "施展", "攻击", "射击", "法术", "追踪", "循迹", "陷阱",
+    "交涉", "谈判", "借", "购买", "进入", "打开", "搜身", "拿出", "能力", "专长",
+    "隐身", "变形", "幻影", "幻像", "幻象", "侦测", "逃离", "下令", "休息", "雇", "消耗", "偷窃",
+)
+_HIDING_TERMS = ("躲藏", "藏身", "隐匿", "藏起", "野性面具", "天生善匿")
 
 
 
@@ -169,7 +189,7 @@ def look_up(text, recent, state, world):
     wake_sleep=rules_sleep.wake_request(state,text)
     if wake_sleep and hints.get("mode")!="查规则":hints["mode"]="行动"
     berry_request=rules_goodberry.related(text,state,recent)
-    if berry_request and hints.get("mode")!="查规则" and re.search("释放|施放|施展|施法|吃|咽|摘|送|给|递|丢|放下|捡|拾|等候",text):hints["mode"]="行动"
+    if berry_request and hints.get("mode")!="查规则" and text_match.has_any(text,_BERRY_ACTION_TERMS):hints["mode"]="行动"
     from dm import simple_cast
     personal_ward=simple_cast.parse(text)
     if personal_ward:hints["mode"]="行动"
@@ -195,7 +215,7 @@ def look_up(text, recent, state, world):
         hints["mode"] = "交谈"
     missing = []
     custody_intent = "custody" in (hints.get("protocol_intents") or [])
-    looting_action = custody_intent or bool(re.search(r"收起来|收好|收进|装进|塞进|揣进|收入|捡起|拾起|捡回|拾回|拿上|拿走|带走|接过|收下|点清|搜出|摸出|取走|拿过来|捡来", text))
+    looting_action = custody_intent or text_match.has_any(text, _LOOT_ACTION_TERMS)
     recent_scene = "\n".join(m.get("text", "") for m in recent[-2:] if m.get("role") == "assistant")
     ground_names = {row.get("item", "") for row in visible_ground(state, world.get("location", ""))}
     pending_names = {row.get("item", "") for row in custody.active_pending(state, world.get("location", ""), state.get("minutes", 0))}
@@ -208,7 +228,7 @@ def look_up(text, recent, state, world):
         mention=claim.get("mention")
         named=any(len(term)>=2 and term in text for term in library._terms(item))
         pointing=(isinstance(mention,str) and len(mention)>=2 and mention in text and
-                  (re.search(r"这[张件个把瓶枚封串辆]|那[张件个把瓶枚封串辆]|这东西|它",mention)
+                  (text_match.has_any(mention,_DEMONSTRATIVE_MENTIONS)
                    or re.search(r"(?:出示|掏出|亮出|拿出|递给|交出|交付|随身带着|用掉|取出|我有).{0,4}"+re.escape(mention),text)))
         if not named and not pointing:continue
         if item in pending_names or (looting_action and (item in ground_names or any(len(term)>=2 and term in recent_scene for term in library._terms(item)))):
@@ -266,7 +286,7 @@ def look_up(text, recent, state, world):
     for name,sid in rules_minor_magic.REF.items():
         if name in text:
             if h:=library.read(sid):hits[h["id"]]=h
-            if name==rules_minor_magic.DRUID and re.search("天气|预报|天候",text):
+            if name==rules_minor_magic.DRUID and text_match.has_any(text,("天气","预报","天候")):
                 if h:=library.read(rules_minor_magic.WEATHER):hits[h["id"]]=h
     if rules_silence.NAME in text or state.get("silence_areas"):
         if h:=library.read(rules_silence.REF):hits[h["id"]]=h
@@ -329,14 +349,14 @@ def look_up(text, recent, state, world):
             for hit in handbook.spell_references(spell):hits[hit["id"]]=hit
     for h in handbook.spell_references(text):
         hits[h["id"]]=h
-    if re.search("释放|施放|施展|施法",text):
+    if text_match.has_any(text,_CAST_VERBS):
         if any(c.get("hands",{}).get("main") and c.get("hands",{}).get("off") for c in state["party"].values()):
             for sid in ("phb:r203-310","phb:r190-519"):
                 if h:=library.read(sid):hits[sid]=h
         if "仪式" in text:
             if h:=library.read("phb:r201-1938"):hits[h["id"]]=h
     for h in rules_inspiration.references(text):hits[h["id"]]=h
-    if re.search(r"激励骰|诗人激励",text):
+    if text_match.has_any(text,("激励骰","诗人激励")):
         h=library.read(rules_bardic.SOURCE);hits[h["id"]]=h
     from dm import feature_rules
     for card in state["party"].values():
@@ -400,8 +420,8 @@ def targeted_cantrip(text,state):
 
 def ordinary_survey(text,state):
     if len(text)>170 or state.get("combat",{}).get("active"):return False
-    if not (re.search(r"侧耳|听一听|听听|倾听|仔细观察|仔细打量|扫视|打量四周|看看.{0,5}(?:动静|反应)",text) or scene_position.observation(text)):return False
-    return not re.search(r"施法|释放|施放|施展|攻击|射击|法术|检定后.{0,5}再|如果.{0,18}就|追踪|循迹|陷阱|交涉|谈判|借|购买|施展|进入|打开|搜身|拿出|使用.{0,10}(?:道具|工具)|能力|专长|隐身|变形|幻[像影象]|侦测|逃离|下令|休息|雇|消耗|偷窃",text)
+    if not (text_match.has_any(text,_SURVEY_CUES) or re.search(r"看看.{0,5}(?:动静|反应)",text) or scene_position.observation(text)):return False
+    return not (text_match.has_any(text,_SURVEY_BLOCKS) or re.search(r"检定后.{0,5}再|如果.{0,18}就|使用.{0,10}(?:道具|工具)",text))
 
 
 def visible_ground(state,place):
@@ -535,7 +555,7 @@ def context(text, recent, state, world, sources, recall, *, position_limit=None)
                   or record["name"] in query or "动物信使" in query
                   or (record.get("origin") and (record["origin"]==world["location"] or record["origin"] in query))]
         if relevant:card["动物信使施法记录（期限不代表送达）"]=relevant
-        if records and "信使" in text and re.search(r"这里|此地|当地",text):
+        if records and "信使" in text and text_match.has_any(text,("这里","此地","当地")):
             card["当前地点的信使施法记录"]={"地点":world["location"],"信使":[r["name"] for r in records if r.get("origin")==world["location"]]}
     engine["遗物保管"] = [{k:c.get(k) for k in ("id","name","inventory","died_location","died_at")} for c in state.get("fallen",[])]
     near = text+" "+recall+" "+world["location"]
@@ -576,7 +596,7 @@ def context(text, recent, state, world, sources, recall, *, position_limit=None)
         ctx["跳跃的现场见闻"]=rules_mobility.witnesses(recent,state,world["location"])
     if doors:=scene_doors.view(world,text):
         ctx["已见门扇"]=doors
-    if state.get("hiding") or re.search(r"躲藏|藏身|隐匿|藏起|野性面具|天生善匿",text):
+    if state.get("hiding") or text_match.has_any(text,_HIDING_TERMS):
         ctx["身边遮蔽见闻"]=rules_hiding.witnesses(recent,state,world["location"])
     from engine import rules_group_checks
     if witnesses:=rules_group_checks.scene_witnesses(recent,state,world["location"]):

@@ -9,11 +9,15 @@ import re
 
 from books import library
 from books.catalog import spell_details
+from dm import text_match
 
 
 SCROLL = "dmg:r148-980"
 RITUAL = "phb:r169-0"
 COPY_VERB = r"(?:抄写|抄录|誊写|誊抄|抄)"
+_COPY_VERBS = ("抄写", "抄录", "誊写", "誊抄", "抄")
+_BOOK_TERMS = ("法术书", "卷轴", "仪式书")
+_EXTRA_ACTIVITY_TERMS = ("等待", "等候", "等上", "等一", "等两", "等半", "休息", "停留", "赶路", "旅行", "读信", "用餐", "吃饭")
 COIN_CAP=re.compile(r"(?:最多(?:花|用|付)?|至多(?:花|用|付)?|不超过|只花|只付|预算(?:为|是)?)\s*"
                     r"(?:\d+|[零一二两三四五六七八九十百千]+)\s*(?:枚|个)?\s*(?:铂金|银金|金|银|铜)币")
 DEST = r"(?:到|入|进)(?:我(?:自己)?的|自己的|我的那本)?(?P<dest>法术书|仪式书)(?:中|里|上)?"
@@ -50,7 +54,7 @@ def parse(text):
 
 
 def references(text):
-    if not re.search(COPY_VERB,text) or not re.search(r"法术书|卷轴|仪式书",text):return []
+    if not text_match.has_any(text,_COPY_VERBS) or not text_match.has_any(text,_BOOK_TERMS):return []
     refs=[RITUAL if "仪式书" in text else BOOK]
     if "卷轴" in text:refs.append(SCROLL)
     return [h for ref in refs if (h:=library.read(ref))]
@@ -67,15 +71,16 @@ def reconcile(plan,request):
     for o in plan["ops"]:
         kind=o.get("op")
         if kind=="check" and o.get("skill")=="奥秘" and (
-            re.search(COPY_VERB+"|解读卷轴",str(o.get("reason",""))) or parse(request)):
+            text_match.has_any(str(o.get("reason","")),(*_COPY_VERBS,"解读卷轴")) or parse(request)):
             raise ValueError("卷轴抄录动作本身包含智力（奥秘）检定，不重复掷骰。")
         if kind=="item" and o.get("quantity",0)<0 and o.get("item") in items|COINS.keys() and (
-            o.get("item") in items or re.search(COPY_VERB+"|墨水",str(o.get("reason",""))) or parse(request)):
+            o.get("item") in items or text_match.has_any(str(o.get("reason","")),(*_COPY_VERBS,"墨水")) or parse(request)):
             raise ValueError("抄录会实际扣除价款并处理卷轴，不另行扣费或销毁原本。")
         if kind=="advance":
             extra=o.get("additional_for")
-            separate=isinstance(extra,str) and len(extra.strip())>=3 and extra in request and re.search(
-                r"等(?:待|候|上|[一两半\d])|休息|停留|赶路|旅行|读信|用餐|吃饭",extra) and not re.search(COPY_VERB,extra)
+            separate=(isinstance(extra,str) and len(extra.strip())>=3 and extra in request
+                      and (text_match.has_any(extra,_EXTRA_ACTIVITY_TERMS) or bool(re.search(r"等\d",extra)))
+                      and not text_match.has_any(extra,_COPY_VERBS))
             if not separate:raise ValueError("抄录本身包含工时。另有等候或旅行时，用 additional_for 引用玩家安排的额外活动。")
 
 

@@ -63,16 +63,23 @@ from books import handbook
 from books import library
 import re
 from books.catalog import spell_details
+from dm import text_match
 from dm import worldbook
 from dm import local_actions
 from storage import persistence
+
+_OWN_TURN_EXTRA_TERMS = ("等待", "等候", "等到", "等上", "小时", "分钟", "休息", "旅行", "赶路", "行军", "停留", "抄写", "搜索", "施法仪式")
+_ARMOR_EXTRA_TERMS = ("等待", "等候", "等上", "赶路", "旅行", "用餐", "停留")
+_PREPARE_EXTRA_TERMS = ("等待", "等候", "等上", "赶路", "旅行", "用餐", "读信", "停留")
+_INTRINSIC_DURATION_TERMS = ("施法", "施放", "仪式", "长休", "短休")
+_OVERNIGHT_TERMS = ("过夜", "次日", "翌日", "明天", "明早", "明晨")
 
 
 def own_turn_boundary(request):
     boundary=r"(?:直到|直至|等到)(?:再次|重新|又|下一次)?轮到(?:我|主角)(?:的回合|行动)?"
     if not re.search(boundary,request):return False
     rest=re.sub(boundary,"",request)
-    return not re.search(r"等(?:待|候|到|上)|小时|分钟|休息|旅行|赶路|行军|停留|抄写|搜索|施法仪式",rest)
+    return not text_match.has_any(rest,_OWN_TURN_EXTRA_TERMS)
 
 
 def reconcile_action_time(plan,request,now=None):
@@ -82,14 +89,14 @@ def reconcile_action_time(plan,request,now=None):
         for op in plan["ops"]:
             if op.get("op")=="advance":
                 extra=op.get("additional_for")
-                if not isinstance(extra,str) or extra not in request or not re.search(r"等(?:待|候|上)|赶路|旅行|用餐|停留",extra):
+                if not isinstance(extra,str) or extra not in request or not text_match.has_any(extra,_ARMOR_EXTRA_TERMS):
                     raise ValueError("穿脱甲由引擎按类别直接计时。另有独立活动时，请引用玩家的额外活动原话。")
         if all(o.get("op")=="equip" for o in plan["ops"]):plan["intrinsic_time_only"]=True
     if any(o.get("op")=="prepare" for o in plan["ops"] if isinstance(o,dict)):
         for op in plan["ops"]:
             if op.get("op")=="advance":
                 extra=op.get("additional_for")
-                if not isinstance(extra,str) or len(extra.strip())<3 or extra not in request or not re.search("等(?:待|候|上)|赶路|旅行|用餐|读信|停留",extra):
+                if not isinstance(extra,str) or len(extra.strip())<3 or extra not in request or not text_match.has_any(extra,_PREPARE_EXTRA_TERMS):
                     raise ValueError("更换准备法术由引擎计时。另有独立活动时，请引用玩家安排该活动的原话。")
         if all(o.get("op") in {"rest","prepare"} for o in plan["ops"]):plan["intrinsic_time_only"]=True
     if any(o.get("op")=="recuperate" for o in plan["ops"] if isinstance(o,dict)):
@@ -125,7 +132,7 @@ def reconcile_action_time(plan,request,now=None):
         same_activity=r"(?:(?:我|也|愿意|可以|总共|为此|多|花费|用时|耗时|花|用|需要|等候?)*[\d.一二三四五六七八九十百半个]+(?:分钟|小时))|(?:.*(?:施法|施放|仪式|长休|短休|休息)(?:所需|需要|耗时|用时|共|的)?[\d.一二三四五六七八九十百半个]+(?:分钟|小时))"
         if isinstance(quote,str) and len(quote.strip())>=2 and quote.strip() in request and not re.fullmatch(same_activity,quote.strip(" 。。，")):
             result.append(op);continue
-        quoted_duration=isinstance(quote,str) and quote.strip() in request and re.search(r"施法|施放|仪式|长休|短休",quote)
+        quoted_duration=isinstance(quote,str) and quote.strip() in request and text_match.has_any(quote,_INTRINSIC_DURATION_TERMS)
         if separate and not quoted_duration:
             raise ValueError("施法或休息本身已计时。另有同样长的独立活动时，请用 advance.additional_for 引用玩家安排额外活动的原话。")
         plan["intrinsic_time_only"]=True
@@ -255,7 +262,7 @@ def apply_plan(ctx, state, sources, *, world=None):
                     from engine.trade import _number
                     casts[0]["rank"]=_number(explicit["rank"])
                     if explicit["pool"]!="法术位":casts[0]["pact"]=explicit["pool"].startswith("契约")
-            if re.search(r"过夜|次日|翌日|明[天早晨]",request):
+            if text_match.has_any(request,_OVERNIGHT_TERMS):
                 for op in plan["ops"]:
                     if op.get("op")=="rest" and op.get("kind")=="long":op["overnight"]=True
             if not plan.get("need") and not plan["ops"]:

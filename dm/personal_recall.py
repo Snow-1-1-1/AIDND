@@ -1,17 +1,29 @@
 """Consult the current character's witnessed campaign history without advancing play."""
 import re
 
+from dm import text_match
 from view import player_journal
 
 
-RECALL=re.compile(r"回想|回忆|回顾|想起|翻看(?:我的|之前的)?(?:冒险)?(?:日志|笔记)|查看(?:我的|之前的)?(?:冒险)?(?:日志|笔记)")
-SPEECH=re.compile(r"“[^”]*”|‘[^’]*’|「[^」]*」|『[^』]*』|\"[^\"]*\"|'[^']*'")
-QUEST=re.compile(r"委托|托付|差事|护送|受托|交付|报酬|雇主|交货|货车|定金|赏金")
-TERMS=re.compile(r"约定|约好|相认|认出|口令|暗号|接头|挑句话|再来.{0,5}说")
-VISIT=re.compile(r"拜访|那位|那人|那次交谈|那间|那家|刚才.{0,9}(?:谈|聊|说)|跟他|跟她|刚认识|最近一次见面")
-PERSON=re.compile(r"称呼|人名|名字|叫什么|是谁|怎么叫")
-SENSE=re.compile(r"原话|怎么说|说过|见闻|目击|谈.{0,3}什么|听到|听见|看到|看见")
-KNOWN=re.compile(r"能力|技能|宗教|历史检定|奥秘检定|自然检定|知识检定|能否辨认|知识储备|失忆|恢复记忆|记忆法术|教义|古代传说")
+RECALL_TERMS=("回想","回忆","回顾","想起","翻看日志","翻看笔记","翻看我的日志","翻看我的笔记","翻看冒险日志","翻看冒险笔记","翻看之前的日志","翻看之前的笔记","查看日志","查看笔记","查看我的日志","查看我的笔记","查看冒险日志","查看冒险笔记","查看之前的日志","查看之前的笔记")
+RECALL=re.compile("|".join(map(re.escape,sorted(RECALL_TERMS,key=len,reverse=True))))
+QUEST_TERMS=("委托","托付","差事","护送","受托","交付","报酬","雇主","交货","货车","定金","赏金")
+TERMS_VOCAB=("约定","约好","相认","认出","口令","暗号","接头","挑句话")
+VISIT_TERMS=("拜访","那位","那人","那次交谈","那间","那家","刚才谈","刚才聊","刚才说","跟他","跟她","刚认识","最近一次见面")
+PERSON_TERMS=("称呼","人名","名字","叫什么","是谁","怎么叫")
+KNOWN_TERMS=("能力","技能","宗教","历史检定","奥秘检定","自然检定","知识检定","能否辨认","知识储备","失忆","恢复记忆","记忆法术","教义","古代传说")
+_BOOK_EXCLUDES=("查书","规则书","玩家手册","地下城主指南")
+_OTHER_RECALL_ACTORS=("同伴","队友","路人","老板","店主","手艺人","她","他")
+_SEQ_JOINERS=("顺便","接着","随后","随即","并且","同时","然后")
+_PAST_CUES=("当时","后来","那时","发生了什么","说了什么","是谁","怎么说","做了什么")
+_CLAUSE_PAST_HEADS=("当时","那时","之前","当初","原本","原来","过去","曾经")
+_RECALL_META_TERMS=("口令","暗号","名字","约定","报酬","当时","当初","那时","之前","原来","上回","以前","先前","曾经","当年","刚才","回头再说","后来","什么","谁","哪","多少","为何","怎么","了吗","过吗","的话","说过","没透露","不清楚","若","如果","照实","照说","只看记录","先别推进","不要往前演","只查日志")
+_RECOG_TERMS=("认出","辨认","认得","识别","刻的是谁","画的是谁")
+_IDENTIFIED_TERMS=("认出","辨认","认得","名字","名叫","英雄","没能对上","说不清")
+_INTRO_CUES=("叫我","自称","人称","名叫","我叫","名字也是我的")
+_SELF_SUBJ_TERMS=("刚才","上次","当时","以前","我们","他们","店主","对方")
+_UNFINISHED_Q=("未完成","没完成","还要","还剩","交付了吗","完成了吗")
+_DELIVERED_TERMS=("已经交货","已交付","收下了补给","报酬已到账","已结清","交货","支付了报酬")
 PRESENT=re.compile(r"(?:也|现在|当场|自己|亲自|马上|立即|立刻|就|仍然|先|顺便|准备|开始|要|想要|想|试着|试试|尝试|打算|决定){0,3}(?:去|出发|动身|走|返回|回到|回车旁|向.{0,8}(?:打听|喊|核实|问|说)|拜访|核实|询问|问|告诉|交给|递给|给|付款|支付|攻击|拿|买|施放|施展|翻找|翻开|打开|搜|检查|察看|查看|调查|握|驱|驾|动手|掷|找|靠近|跟上|跟踪|进去|进入|退出|记下|记录|登记|留下|扔|冲|推|敲|开口|喊|说|站起|坐下|等候|等待)")
 NEXT=re.compile(r"(?:然后|接着|之后|此后|随即|随后|顺便|同时还要|同时我|一边.{0,30}一边|并且|并|再)(?:我|我们)?"+PRESENT.pattern)
 CLAUSE_ACT=re.compile(r"(?:^|[，,；;。！？!?：:\n])\s*(?:请替我|请帮我|让(?:同伴|队友)|咱们|我们|我|现在|先)?"+PRESENT.pattern)
@@ -42,30 +54,33 @@ DEPICTED_PERSON=re.compile(
 def wants(text):
     # Retelling someone's quoted instruction never executes it. Current action
     # clauses on either side of that quotation are still the player's choice.
-    q=SPEECH.sub("引语",text.strip())
+    q=text_match.strip_quotes(text.strip(),"引语")
     if RECENT_RECOGNITION.fullmatch(q) or DEPICTED_PERSON.fullmatch(q) or RECENT_NAME.fullmatch(q) or (OBSERVATION_QUESTION.fullmatch(q) and not NEXT.search(q)):
         return True
     hit=RECALL.search(q)
-    if not hit or KNOWN.search(q):return False
+    if not hit or text_match.has_any(q,KNOWN_TERMS):return False
     if not re.search(r"(?:^|[。！？，,；;：:\n])\s*(?:DM[，, ]*)?(?:我(?:们)?|请(?:帮我|让我)?|现在|只|先|想|要|再|只想|先想|仔细|静静|独自|试着|想要|在心里|只在心里|在脑海里){0,4}(?:"+RECALL.pattern+")",q):return False
-    if re.search(r"(?:问|询问|请求|请|让|叫)(?:同伴|队友|路人|老板|店主|手艺人|她|他).{0,14}(?:回想|回忆|回顾)",q):return False
-    if re.search(r"查书|规则书|玩家手册|地下城主指南",q):return False
+    if text_match.has_any(q,("问","询问","请求","请","让","叫")) and text_match.has_any(q,_OTHER_RECALL_ACTORS) and any(q.find(a)<hit.start() for a in _OTHER_RECALL_ACTORS if a in q):
+        if any(q.find(v)<q.find(a)<hit.start() for v in ("问","询问","请求","请","让","叫") if v in q for a in _OTHER_RECALL_ACTORS if a in q):
+            return False
+    if text_match.has_any(q,_BOOK_EXCLUDES):return False
     sequence=re.sub(r"后(?:来)?(?:我|他|她)?(?:去|给|问|拿|买|付|送到)(?:了|过)?(?:谁|哪[里家处个]|几[个枚次]|多少|什么)", "",q[hit.end():])
     if re.search(r"(?:完.{0,18}(?:就|便|再)|(?<!以)后(?:便|就|我)?|便|接下来|接着|随即)(?:把|将|我|自己|由我|并|就|再|立刻|随即)*(?:"+PRESENT.pattern+r"|.{0,12}(?:敲门|递给|交给|放下|拿起|打开|扶起|敲响))",sequence):return False
     cleaned=q
     for expr in IGNORED:cleaned=re.sub(expr,"",cleaned)
     # Questions about what was said, done, or promised are scoped to the past.
-    parts=re.split(r"[。；;！？?！\n]",cleaned)
-    for p in parts:
+    for p in text_match.split_sentences(cleaned):
         if NEXT.search(p):return False
         for clause in re.split(r"[,，:：]",p):
             clause=clause.strip()
             if not clause:continue
-            if re.search(r"(?:顺便|接着|随后|随即|并且|同时|然后)(?:由我|由他|由她|由同伴)?",clause) and not re.search(r"(?:当时|后来|那时|发生了什么|说了什么|是谁|怎么说|做了什么)",clause):return False
+            if text_match.has_any(clause,_SEQ_JOINERS) and not text_match.has_any(clause,_PAST_CUES):return False
             if CLAUSE_ACT.search(clause):
-                if re.search(r"^(?:我|我们)?(?:当时|那时|之前|当初|原本|原来|过去|曾经)|(?:去|给|问|买|拿|付)(?:过|了)?(?:谁|什么|哪|几|多少)",clause):continue
+                stripped=clause.removeprefix("我们").removeprefix("我")
+                if text_match.starts_with_any(stripped,_CLAUSE_PAST_HEADS) or (text_match.has_any(clause,("去过","去了","给过","给了","问过","问了","买过","买了","拿过","拿了","付过","付了")) and text_match.has_any(clause,("谁","什么","哪","几","多少"))):
+                    continue
                 return False
-            if not RECALL.search(clause) and not re.search(r"^(?:关于|有关)|(?:的)(?:口令|暗号|名字|约定|报酬)$|当时|当初|那时|之前|原来|上回|以前|先前|曾经|当年|刚才|回头再说|后来|什么|谁|哪|多少|为何|怎么|了吗|过吗|吗$|的话|说过|没透露|没有.{0,7}录|不清楚|若|如果|照实|照说|只看记录|眼下$|目前$|先别推进|不要往前演|只查日志",clause):
+            if not RECALL.search(clause) and not (clause.startswith(("关于","有关")) or clause.endswith(("吗","眼下","目前")) or ("没有" in clause and "录" in clause) or text_match.has_any(clause,_RECALL_META_TERMS)):
                 return False
     return True
 
@@ -152,7 +167,7 @@ def lookup(q,state,world,history,options=None):
         for msg in reversed(history):
             turn=msg.get("action_id")
             if msg.get("role")!="user" or turn not in by_turn:continue
-            if not re.search(r"认出|辨认|认得|识别|刻的是谁|画的是谁",msg.get("text","")):continue
+            if not text_match.has_any(msg.get("text",""),_RECOG_TERMS):continue
             rows=by_turn[turn]
             passages=list(dict.fromkeys(row["text"] for row in rows))
             if depicted:
@@ -166,7 +181,7 @@ def lookup(q,state,world,history,options=None):
             if options is not None:options.extend(sites)
             return "你在"+"、".join(sites)+"都有这类辨认记录。你指的是哪一处？"
         passages=next(iter(matches.values()))
-        identified=[p for p in passages if re.search(r"认出|辨认|认得|名字|名叫|英雄|没能对上|说不清",p)]
+        identified=[p for p in passages if text_match.has_any(p,_IDENTIFIED_TERMS)]
         if identified:passages=[p for p in identified if not any(other!=p and other in p for other in identified)]
         return "你当时的见闻是：\n\n"+"\n\n".join(passages)
     recent=RECENT_NAME.fullmatch(question.strip())
@@ -180,14 +195,14 @@ def lookup(q,state,world,history,options=None):
     if not notes:return no
     vocabulary=set.union(set(),*(set(v["people"]) for v in notes))
     named={n for n in vocabulary if n in q}
-    contract=bool(QUEST.search(q));person=bool(PERSON.search(q));terms=bool(TERMS.search(q))
-    visit=bool(VISIT.search(q))
+    contract=text_match.has_any(q,QUEST_TERMS);person=text_match.has_any(q,PERSON_TERMS);terms=text_match.has_any(q,TERMS_VOCAB) or ("再来" in q and "说" in q)
+    visit=text_match.has_any(q,VISIT_TERMS) or ("刚才" in q and text_match.has_any(q,("谈","聊","说")))
     keywords=pairs(RECALL.sub(" ",q))-pairs("我回想刚才那件事情之前当时什么我想知道有没有没有还有他们我们这个那个原来那人我自己记得已经只想看看内容说过什么记下什么谁说过")
     pointed=bool(named or visit)
     specific=re.search(r"(?:关于|有关)\s*([^，。；！？、：:\s]{2,16})",q)
     if specific and not any(any(p in v["text"] for p in pairs(specific[1])) for v in notes):return no
     subject=re.search(r"(?:回想|回忆|回顾|想起)(?:一下|一下子)?([\u3400-\u9fff·]{2,18}?)(?:的(?:名字|真名|口令|暗号)|叫什么名字)",q)
-    if subject and not (named or VISIT.search(subject[1]) or re.search(r"刚才|上次|当时|以前|我们|他们|店主|对方",subject[1])):
+    if subject and not (named or text_match.has_any(subject[1],VISIT_TERMS) or text_match.has_any(subject[1],_SELF_SUBJ_TERMS)):
         if not any(pairs(subject[1])&pairs(r["text"]+r["place"]) for r in notes):return no
     if not pointed and not contract and not terms and not keywords:return no
     place=world.get("location","")
@@ -223,13 +238,14 @@ def lookup(q,state,world,history,options=None):
         if specified and row["place"] not in specified:continue
         entity=bool(named and (named&tags or any(n in line for n in named)))
         overlap=len(keywords & pairs(line))
-        if person and (specified or keywords & pairs(row["place"])) and re.search(r"叫我|自称|人称|名叫|我叫|名字也是我的",line):
+        if person and (specified or keywords & pairs(row["place"])) and text_match.has_any(line,_INTRO_CUES):
             overlap+=1
-        is_quest=bool(QUEST.search(line))
+        is_quest=text_match.has_any(line,QUEST_TERMS)
+        has_terms=text_match.has_any(line,TERMS_VOCAB) or ("再来" in line and "说" in line)
         if named and not entity:continue
         if contract and not is_quest and not entity:continue
-        if not (entity or overlap>=1 or contract and is_quest or terms and TERMS.search(line)):continue
-        score=overlap + 10*int(entity)+7*int(contract and is_quest)+6*int(terms and bool(TERMS.search(line)))+3*int(person and bool(re.search(r"叫我|名字|自称|人称|名叫",line)))
+        if not (entity or overlap>=1 or contract and is_quest or terms and has_terms):continue
+        score=overlap + 10*int(entity)+7*int(contract and is_quest)+6*int(terms and has_terms)+3*int(person and text_match.has_any(line,("叫我","名字","自称","人称","名叫")))
         ranked.append((score,order,row))
     if not ranked:return no
     if recent:
@@ -243,7 +259,7 @@ def lookup(q,state,world,history,options=None):
             if site and site not in row["place"]:continue
             # A paragraph may contain both an identified speaker and another voice.
             remainder=INTRO_SPEECH.sub("",row["text"])
-            if re.search(r"叫我|自称|人称|名叫|我叫|名字也是我的",remainder):
+            if text_match.has_any(remainder,_INTRO_CUES):
                 mentions.append(row["text"])
         if mentions:
             return "你记得下面的原话，但单凭这段见闻还无法确认"+recent["role"]+"的姓名。\n\n"+max(mentions,key=lambda line:len(keywords & pairs(line)))
@@ -260,7 +276,7 @@ def lookup(q,state,world,history,options=None):
         if row.get("minutes") is not None and any(r is not row and r["place"]==label and r["text"]==row["text"] for r in chosen):
             label+=f" · 战役第 {row['minutes']:g} 分钟"
         lines.append((label+" · " if label else "")+row["text"])
-    if contract and re.search(r"未完成|没完成|还要|还剩|交付了吗|完成了吗",q) and not any(
-            re.search(r"已经交货|已向.{1,15}交货|已交付|收下了补给|报酬已到账|已结清|支付了.{0,9}报酬",r["text"]) for _,_,r in ranked):
+    if contract and text_match.has_any(q,_UNFINISHED_Q) and not any(
+            text_match.has_any(r["text"],_DELIVERED_TERMS) or ("支付了" in r["text"] and "报酬" in r["text"]) for _,_,r in ranked):
         lines.append("你目前的亲历记录里没有这项委托已经交付结清的凭据。")
     return "你记得这些原话和见闻。\n\n"+"\n\n".join(lines)

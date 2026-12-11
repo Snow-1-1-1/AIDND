@@ -3,20 +3,39 @@ from view.reputation import NAMES, journal, enabled, projects, public
 import re
 
 from books import library
-from dm import party_witnesses
+from dm import party_witnesses, text_match
 from engine import work_witness
 
 
 SOURCE="dmg:r19-224"
 OPTION="dmg:r19-0"
-MECHANICS={"repair":r"修|补合|接合","return":r"归还|送还|交还|送回|交付|带回|送交","report":r"调查|查明|查清|查实|勘察|查验|检查|查一查"}
-OFFER=re.compile(r"委托|委派|交给你|拜托|托付|请你|请帮|帮我|帮我们|劳烦|能否.{0,12}帮|可愿.{0,12}帮|能不能.{0,12}帮|这件事.{0,6}托给|就算交差|算你交差|工钱按件算|你.{0,10}(?:修好|送回|归还).{0,25}(?:我付|我给)")
-ACCEPTED=re.compile(r"验收(?:通过|合格|了)|通过验收|我(?:们)?(?:确认|收下|已收到|收到|接收|接受|认可)|交差了|我留着交差|交接完毕|修好(?:了|啦)|确实修好|已修复|能用(?:了|啦)|可以用(?:了|啦)|收到了|完好如初|已经收下|当场收下|合格了|这活(?:儿)?(?:算)?(?:成了|做完了)|^成了[，。！]")
+MECHANICS={"repair":("修","补合","接合"),"return":("归还","送还","交还","送回","交付","带回","送交"),"report":("调查","查明","查清","查实","勘察","查验","检查","查一查")}
+OFFER_TERMS=("委托","委派","交给你","拜托","托付","请你","请帮","帮我","帮我们","劳烦","就算交差","算你交差","工钱按件算")
+ACCEPTED_TERMS=("验收通过","验收合格","验收了","通过验收","交差了","我留着交差","交接完毕","修好了","修好啦","确实修好","已修复","能用了","能用啦","可以用了","可以用啦","收到了","完好如初","已经收下","当场收下","合格了","算成了","做完了","我确认","我们确认","我收下","我们收下","我已收到","我们已收到","我收到","我们收到","我接收","我们接收","我接受","我们接受","我认可","我们认可")
 CONSENT_OFFER=re.compile(r"(?:(?:你|您).{0,8}(?:愿意|同意).{0,32}(?:登记|记[入进在]|记.{0,7}(?:名簿|往来簿))|(?:登记|记[进入]).{0,20}(?:愿意|同意|可以吗))")
 JOINT=re.compile(r"(?:两|三|四|这几|全|每)(?:项|样|件|部|一件|一项).{0,8}(?:都|一起|全部).{0,30}(?:交差|完成|才算|才结)|全都.{0,12}(?:做好|完成).{0,12}(?:交差|算完)")
-WAIVE=re.compile(r"(?:单独|单算|另外|另行).{0,12}(?:算|计|记|作为).{0,10}(?:委托|差事|任务)|剩下的.{0,12}(?:不用你|不要求你|免了|免除)|(?:不用你|不必你|无须你).{0,8}(?:修|管|做)")
-BLOCK=re.compile(r"谎称|自称|转述|听说|没有(?:验收|收到|完成|修好|确认|委托)|尚未(?:验收|完成|修好)|未(?:能确认|验收|收到)|不予验收|若能|假如|如果|还没|不能确认")
-AFFIL=re.compile(r"代表|成员|负责人|会长|书记|会计|管事|掌柜|领队|执事|会计|职员|雇员|保管员|库管|接洽员|书记员|理事")
+WAIVE_TERMS=("不用你","不必你","无须你","免了","免除")
+BLOCK_TERMS=("谎称","自称","转述","听说","没有验收","没有收到","没有完成","没有修好","没有确认","没有委托","尚未验收","尚未完成","尚未修好","未能确认","未能验收","未能收到","未确认","未验收","未收到","不予验收","若能","假如","如果","还没","不能确认")
+AFFIL_TERMS=("代表","成员","负责人","会长","书记","会计","管事","掌柜","领队","执事","职员","雇员","保管员","库管","接洽员","书记员","理事")
+_AFFIL_DENY=("自称","冒充","听说","假装","不是","不能","不可","不再","不代表","并非","曾经是","原来是","已离开","已退出")
+_AFFIL_LEFT=("被开除","离开","脱离","退出","辞职","不再代表","无权代表")
+_ACK_DENY=("等等","尚待验收","不算完成","不予完成","不能完成","还需查","还需核","还需验收","你说","你自称")
+_RETURN_VERBS=("交给","交还","归还","递给","送回","交付","送交")
+_REPORT_VERBS=("发现","查明","确认","辨认出","看清","找到","查出")
+_DEMO_REFS=("这把","把它","这件","这个","这东西","认它")
+_VALID_SCENE_SKIP=("如果","假如","将来","可能","规则","曾经","那次","上次","是否","能否","没有","并未")
+
+
+def _has_offer(text):
+    return text_match.has_any(text,OFFER_TERMS) or ("帮" in text and text_match.has_any(text,("能否","可愿","能不能"))) or ("托给" in text and "这件事" in text) or (text_match.has_any(text,("修好","送回","归还")) and text_match.has_any(text,("我付","我给")))
+
+
+def _has_accepted(text):
+    return text_match.has_any(text,ACCEPTED_TERMS) or text.startswith(("成了，","成了。","成了！"))
+
+
+def _has_waive(text):
+    return text_match.has_any(text,WAIVE_TERMS) or (text_match.has_any(text,("单独","单算","另外","另行")) and text_match.has_any(text,("委托","差事","任务")))
 GUIDE="""如本桌启用组织声望，公开现场确有机会才额外输出 renown_events 数组，否则省略。offer/interest/ack 三种 kind；organization 为确已公开的组织全名，contact 为当场有身份的NPC姓名，focus 为实物或调查对象的精确短称（须在这人的原话中出现），method 为 repair/return/report，witness 为发言人当场直接说的连续文字。offer 是代表明确委派，interest 是公开说明组织目标或直接利益。玩家自称或建议不等于NPC授权，NPC可以拒绝。每项行动由玩家决定。ack 是该委托人亲自确认已完成；独立原话应明确对象与验收结果。judgment 由DM择 grant/defer/decline，直接获益时 benefit=direct，仅符合组织宗旨=aligned。已验收的确有实绩的非战斗工作亦可以按本桌酌情授予；无实绩时等待，绝不在叙述先声称已经增加声望、获得头衔或资源。无角色明确提出要求时不要强插组织邀约。"""
 
 
@@ -52,8 +71,8 @@ def _checkpoint(state,world,text,ref=OPTION):
 def validate_scene(scene):
     if "声望" not in scene:return
     number=r"[0-9零一二两三四五六七八九十百]+"
-    for clause in re.split("[。！？；\n]",scene):
-        if re.search(r"如果|假如|将来|可能|规则|曾经|那次|上次|是否|能否|没有|并未",clause):continue
+    for clause in text_match.split_sentences(scene):
+        if text_match.has_any(clause,_VALID_SCENE_SKIP):continue
         if re.search(fr"声望\s*(?:[+＋]|(?:已)?(?:提升|增加|提高|上涨|奖励|加上|上升)(?:了|至|到)?)\s*{number}|(?:授予你|给你|你(?:本次|因此|现在)?(?:已)?(?:获[得取]|得到了))\s*{number}\s*点.{0,6}声望",clause):
             raise ValueError("请只描写已发生的行为、组织授权和NPC验收；本次声望点数由持久账本结算后单独显示。")
 
@@ -100,9 +119,9 @@ def checkpoint(text,state,world,recent=(),turn=None):
         settings["enabled"]=turn_on
         return _checkpoint(state,world,"已启用组织声望。从现在的组织往来分别记录，完成后由 DM 依实际见证决定是否授予。" if turn_on else "已停用组织声望。既有记录仍可查阅。")
     if not state.get("party",{}).get("hero"):return None
-    registration=bool(re.search(r"我(?:愿意|同意|答应|接受|不愿意|不同意|拒绝).{0,24}(?:记进|记入|登记|记在|记录|往来簿|名簿)",text))
-    review=bool(re.search(r"(?:请|让)(?:本桌)?(?:DM|主持人?|城主).{0,18}(?:裁定|判断|审核).{0,15}声望",text,re.I))
-    if enabled(world) and (registration or review) and not re.search("如果|然后|顺便|另外|并(?:买|去|领取)|[？?].+|给我.{0,5}[0-9一二三四五六七八九十]+点",text):
+    registration=text_match.has_any(text,("我愿意","我同意","我答应","我接受","我不愿意","我不同意","我拒绝")) and text_match.has_any(text,("记进","记入","登记","记在","记录","往来簿","名簿"))
+    review=text_match.has_any(text,("请","让")) and text_match.has_any(text,("dm","主持","城主"),ci=True) and text_match.has_any(text,("裁定","判断","审核")) and "声望" in text
+    if enabled(world) and (registration or review) and not text_match.has_any(text,("如果","然后","顺便","另外","并买","并去","并领取","？","?")) and not ("给我" in text and "点" in text):
         owner=state["party"]["hero"]["id"]
         if any(p["status"]=="proved" for p in projects(world,owner)):_latest_scene(state,world,recent)
         options=[p for p in projects(world,owner) if p["status"] in ({"consent"} if registration else {"waiting"})]
@@ -112,22 +131,22 @@ def checkpoint(text,state,world,recent=(),turn=None):
             if registration:
                 if p["ack"].get("place",p["place"])!=world["location"] or not party_witnesses.present(state["party"]["hero"],world["location"]):
                     return _checkpoint(state,world,"需要先回到对方所在的地点，或实际传达这项选择。",SOURCE)
-                if re.search("不愿意|不同意|拒绝",text):
+                if text_match.has_any(text,("不愿意","不同意","拒绝")):
                     p["status"]="no_award"
                     return _checkpoint(state,world,"你选择不留名。这次委托已完成，本次不登记声望。",SOURCE)
                 p["registration"]["consent_turn"]=turn
                 p["status"]="waiting"
             return _checkpoint(state,world,_decision(p,turn,projects(world,owner)),SOURCE)
         if review:return _checkpoint(state,world,"当前没有能凭已有实绩及验收记录裁定的单一事项。"+_show(state,world),SOURCE)
-    asks=bool("声望" in text and re.search(r"查(?:看|查|询|一下)?(?:我|当前|组织|公会|派系|声望)|面板|来源记录|(?:声望.{0,6}(?:记录|明细)|(?:当前|目前|现在|已有|记了|我的).{0,20}声望)|我在.{0,20}(?:有多少|有几点|的声望是)",text))
-    self_grant=bool("声望" in text and re.search(r"(?:给我|给自己|替我|让我|我要|直接|自己|加上|加到|增加到|记上|记为|领取|领到|补发|授予我|奖励我).{0,24}声望|声望.{0,5}(?:请?加|记为|改成|设为|加到)",text) and not re.search(r"查规则|书上|原文|若|假设|能否|如果|会.{0,12}多少|规则.{0,5}(?:写|怎么|解释)",text))
-    if (asks or self_grant) and not re.search(r"查规则|手册.{0,5}怎么|按.{0,6}指南|原文|如果|然后|顺便|并(?:去|跟|问|购买|前往)|我问|我向.{0,12}(?:说|打听)|什么情况|会.{0,5}声望吗",text):
+    asks=bool("声望" in text and (text_match.has_any(text,("面板","来源记录","声望记录","声望明细","有多少","有几点","的声望是")) or text_match.has_any(text,("查看","查查","查询","查一下","当前","目前","现在","已有","记了","我的"))))
+    self_grant=bool("声望" in text and text_match.has_any(text,("给我","给自己","替我","让我","我要","直接","自己","加上","加到","增加到","记上","记为","领取","领到","补发","授予我","奖励我","改成","设为")) and not text_match.has_any(text,("查规则","书上","原文","若","假设","能否","如果","多少","规则写","规则怎么","规则解释")))
+    if (asks or self_grant) and not text_match.has_any(text,("查规则","手册怎么","手册里怎么","指南","原文","如果","然后","顺便","并去","并跟","并问","并购买","并前往","我问","我向","什么情况","声望吗")):
         extra="声望按当事角色的任务实绩、组织验收和 DM 裁定登记。" if self_grant else ""
         return _checkpoint(state,world,extra+_show(state,world),SOURCE)
     if not enabled(world):return None
-    accept=re.search(r"我(?:愿意|决定|想|就)?(?:接下|接受|承接|接了|同意接|重新接下)",text)
-    decline=re.search(r"我(?:决定|想|先)?(?:不接|拒绝|婉拒|放弃)",text)
-    if (accept or decline) and len(text)<72 and not re.search("然后|接着|并且|顺便|同时|再去|如果|但是|[？?]",text):
+    accept=text_match.has_any(text,("接下","接受","承接","接了","同意接","重新接下")) and "我" in text
+    decline=text_match.has_any(text,("不接","拒绝","婉拒","放弃")) and "我" in text
+    if (accept or decline) and len(text)<72 and not text_match.has_any(text,("然后","接着","并且","顺便","同时","再去","如果","但是","？","?")):
         if recent and not projects(world,state["party"]["hero"]["id"]):
             # Recover an exact published invitation even if the optional model
             # metadata was absent on the speaking turn. Use this hero's latest
@@ -142,7 +161,7 @@ def checkpoint(text,state,world,recent=(),turn=None):
             _latest_scene(state,world,history)
         ps=projects(world,state["party"]["hero"]["id"])
         options=[p for p in ps if p["status"] in ("offer","declined","active") and (p["focus"] in text or p["organization"] in text or p["contact"] in text)]
-        if not options and re.search("这(?:个|项|件)?(?:委托|差事|任务|活)",text):
+        if not options and text_match.has_any(text,("委托","差事","任务","活")) and "这" in text:
             options=[p for p in ps if p["status"]=="offer"]
         if len(options)==1:
             p=options[0];p["status"]="active" if accept else "declined"
@@ -157,32 +176,39 @@ def _attributed(scene,contact,witness,people):
 
 def _affiliated(world,hero,org,npc,scene,speech):
     def declaration(line):
-        if org not in line or re.search(r"自称|冒充|听说|假装|不(?:是|能|可|再|代表)|并非|曾经是|原来是|已离开|已退出",line):return False
-        label=re.escape(org);position=AFFIL.pattern
-        return bool(re.search(r"(?:我(?:是|代表|来自)|我是替|我们(?:是)?|我受)"+label,line)
-                    or npc in line and re.search(fr"{label}(?:的)?(?:{position})|(?:{position}).{{0,8}}(?:属于|供职于|代表){label}",line))
+        if org not in line or text_match.has_any(line,_AFFIL_DENY):return False
+        if any(p+org in line for p in ("我是","我代表","我来自","我是替","我们是","我们","我受")):return True
+        if npc in line and text_match.has_any(line,AFFIL_TERMS):
+            return any(org+t in line or org+"的"+t in line for t in AFFIL_TERMS) or text_match.has_any(line,("属于"+org,"供职于"+org,"代表"+org))
+        return False
     visible=[m for m in world.get("memories",[]) if m.get("visible") and m.get("epoch")==world.get("epoch",0)
              and m.get("kind") in {"event","npc"} and str(m.get("source","")).startswith("本次亲历")
              and (not m.get("witness_ids") or hero in m["witness_ids"].values())]
     for m in reversed(visible):
         line=m.get("text","")
-        if npc in line and org in line and re.search("已(?:经)?(?:被开除|离开|脱离|退出|辞职)|不再代表|无权代表",line):return False
+        if npc in line and org in line and text_match.has_any(line,_AFFIL_LEFT):return False
         if npc in line and declaration(line):break
     if declaration(speech):return True
     # The narrator can establish a representative's identity. Do not take
     # another speaker's assertion or private NPC-sheet field as public proof.
     prose=work_witness.SPEECH.sub("",scene)
-    if any(declaration(s) for s in re.split("[。！？\n]",prose)):return True
+    if any(declaration(s) for s in text_match.split_sentences(prose)):return True
     for m in reversed(visible):
-        if any(declaration(s) for s in re.split("[。！？\n]",m.get("text","")) if npc in s):return True
+        if any(declaration(s) for s in text_match.split_sentences(m.get("text","")) if npc in s):return True
     return False
 
 
 def _benefit(speech,org,focus):
-    if focus not in speech or BLOCK.search(speech):return ""
-    group="(?:我们|本会|本组织|公会|教团|协会|商会|"+re.escape(org)+")"
-    if re.search(group+r".{0,12}(?:自用|直接(?:受益|获益)|自己(?:的|使用)|正(?:好|在|急)?(?:用|需)|要用|用来|需要|财物|收回|用得上)|(?:归还|交还|送回|返还)(?:给)?"+group+r"|修好(?:了)?"+group+r"(?:自己)?的",speech):return "direct"
-    if re.search(r"符合.{0,8}(?:宗旨|利益|职责|目标)|(?:宗旨|目标|职责).{0,8}是",speech):return "aligned"
+    if focus not in speech or text_match.has_any(speech,BLOCK_TERMS):return ""
+    groups=("我们","本会","本组织","公会","教团","协会","商会",org)
+    if any(g in speech for g in groups):
+        if text_match.has_any(speech,("自用","直接受益","直接获益","自己的","自己使用","正用","在用","急用","正需","急需","要用","用来","需要","财物","收回","用得上")):
+            return "direct"
+        if any(f"{verb}{g}" in speech or f"{verb}给{g}" in speech for verb in ("归还","交还","送回","返还") for g in groups):
+            return "direct"
+        if any(f"{verb}{g}{own}" in speech for verb in ("修好","修好了") for g in groups for own in ("的","自己的")):
+            return "direct"
+    if text_match.has_any(speech,("宗旨","利益","职责","目标")) and text_match.has_any(speech,("符合","是")):return "aligned"
     return ""
 
 
@@ -234,7 +260,7 @@ def _spoken_focus(focus,speech,scene,objects):
     # A demonstrative reference is usable only when the scene names the exact
     # object and no second known object could have the same noun.
     return (len(focus)>=3 and focus[-2:] in scene and sum(x.endswith(focus[-2:]) for x in set(objects))==1
-            and (focus[-2:] in speech or re.search(r"这把|把它|这件|这个|这东西|认它",speech)))
+            and (focus[-2:] in speech or text_match.has_any(speech,_DEMO_REFS)))
 
 
 def _dialogue_rows(state,world,scene,log,people):
@@ -245,10 +271,10 @@ def _dialogue_rows(state,world,scene,log,people):
     for npc,speech in work_witness._speeches(scene,people):
         for p in log:
             if (p["owner"]==owner and p["contact"]==npc and p.get("proof") and p["status"] in {"proved","waiting"}
-                    and ACCEPTED.search(speech) and _spoken_focus(p["focus"],speech,scene,[*objects,p["focus"]])):
+                    and _has_accepted(speech) and _spoken_focus(p["focus"],speech,scene,[*objects,p["focus"]])):
                 result.append({"kind":"ack","organization":p["organization"],"contact":npc,"focus":p["focus"],
                                "method":p["method"],"witness":speech})
-        if not OFFER.search(speech) or not re.search(MECHANICS["repair"],speech):continue
+        if not _has_offer(speech) or not text_match.has_any(speech,MECHANICS["repair"]):continue
         selected=[f for f in objects if _spoken_focus(f,speech,scene,objects)]
         orgs=_public_orgs(world,owner,npc)
         if len(selected)==len(orgs)==1:
@@ -274,7 +300,7 @@ def _work(before,after,p,ck,request,turn):
         now=user.get("inventory",{}).get(focus,0)
         moved=any(o.get("op")=="item" and o.get("actor","hero")==role and o.get("item")==focus and isinstance(o.get("quantity"),int)
                   and o["quantity"]<=-p.get("quantity",1) for o in ck.get("plan",{}).get("ops",[]))
-        if moved and prev-now>=p.get("quantity",1) and re.search("交给|交还|归还|递给|送回|交付|送交",request) and focus in request and p["contact"] in request and after.get("scene_location")==p["place"]:
+        if moved and prev-now>=p.get("quantity",1) and text_match.has_any(request,_RETURN_VERBS) and focus in request and p["contact"] in request and after.get("scene_location")==p["place"]:
             return {"turn":turn,"line":f"{focus}已从{user['name']}的行囊移交给{p['contact']}。","source":"行囊出入账"}
     if p["method"]=="report":
         ops=[op for op in ck.get("plan",{}).get("ops",[]) if op.get("op")=="check"]
@@ -282,8 +308,8 @@ def _work(before,after,p,ck,request,turn):
                and row.get("check_actor")==role and focus in row.get("check_reason","")]
         obs=ck.get("draft",{}).get("observations","")
         if (len(ops)==1 and ops[0].get("actor","hero")==role and focus in request and focus in ops[0].get("reason","")
-                and rolls and focus in obs and re.search("发现|查明|确认|辨认出|看清|找到|查出",obs)):
-            return {"turn":turn,"line":next((s.strip()[:180] for s in re.split("[。！？]",obs) if focus in s and s.strip()),focus),"source":"现场实际检定"}
+                and rolls and focus in obs and text_match.has_any(obs,_REPORT_VERBS)):
+            return {"turn":turn,"line":next((s.strip()[:180] for s in text_match.split_sentences(obs) if focus in s and s.strip()),focus),"source":"现场实际检定"}
     return None
 
 
@@ -326,7 +352,7 @@ def settle(before,after,world,ck,request,turn,witnesses):
             if "joint" not in p:p["joint"]=_joint_terms(p["offer"]["line"],p["focus"])
             if p.get("joint") and not p["joint"].get("waived"):
                 for npc,line in work_witness._speeches(scene,people):
-                    if (npc==p["contact"] and WAIVE.search(line) and not BLOCK.search(line) and
+                    if (npc==p["contact"] and _has_waive(line) and not text_match.has_any(line,BLOCK_TERMS) and
                             (p["focus"] in line or any(t["object"] in line for t in p["joint"]["terms"]))):
                         p["joint"]["waived"]={"line":line,"turn":turn}
                         break
@@ -351,7 +377,7 @@ def settle(before,after,world,ck,request,turn,witnesses):
         if npc not in people or any(c.get("name")==npc for c in after["party"].values()):continue
         speech=speech.strip().strip('“”「」‘’')
         objects=[r["name"] for r in after.get("scene_defects",{}).get(place,[])]
-        if not _attributed(scene,npc,speech,people) or not _spoken_focus(focus,speech,scene,objects) or BLOCK.search(speech):continue
+        if not _attributed(scene,npc,speech,people) or not _spoken_focus(focus,speech,scene,objects) or text_match.has_any(speech,BLOCK_TERMS):continue
         role=row.get("actor","hero")
         if role not in ("hero","companion"):continue
         actor=after["party"].get(role,{});owner=actor.get("id")
@@ -362,10 +388,10 @@ def settle(before,after,world,ck,request,turn,witnesses):
         info={"organization":org,"contact":npc,"focus":focus,"method":method,"owner":owner}
         p=next((x for x in log if _identity(x)==_identity(info)),None)
         if kind in ("offer","interest"):
-            if p or not _affiliated(world,owner,org,npc,scene,speech) or not re.search(MECHANICS[method],speech):continue
+            if p or not _affiliated(world,owner,org,npc,scene,speech) or not text_match.has_any(speech,MECHANICS[method]):continue
             if re.search(r"(?:拒绝|暂不|暂缓|不(?:会|能|肯|想|愿|予)?|还没(?:有)?|并未).{0,8}(?:委托|委派|交给你|托付|请你)|不(?:想|需要|必)(?:你|你来).{0,5}(?:修|还|查)",speech):continue
-            commissioned=kind=="offer" and bool(OFFER.search(speech))
-            if commissioned and any(re.search("没有答应|仍未答应|拒绝了.*请求",str(note)) for note in ck.get("outcomes",[])):continue
+            commissioned=kind=="offer" and _has_offer(speech)
+            if commissioned and any(text_match.has_any(str(note),("没有答应","仍未答应")) or ("拒绝了" in str(note) and "请求" in str(note)) for note in ck.get("outcomes",[])):continue
             benefit=_benefit(speech,org,focus)
             if not commissioned and not benefit:continue
             title={"repair":"修补","return":"归还","report":"查明"}[method]+focus
@@ -383,7 +409,7 @@ def settle(before,after,world,ck,request,turn,witnesses):
                 if not p["quantity"]:continue
             log.append(p);notes.append(f"已记下{org}与{npc}提出的事项：{title}。你可以接受、婉拒或另作打算。")
         elif (p and p.get("proof") and p["status"] in {"proved","waiting"} and npc==p["contact"] and
-              ACCEPTED.search(speech) and not re.search("等等|尚待验收|不(?:算|予|能)完成|还需(?:查|核|验收)|你说|你自称",speech)):
+              _has_accepted(speech) and not text_match.has_any(speech,_ACK_DENY)):
             if p.get("ack",{}).get("line")==speech:continue
             p["ack"]={"turn":turn,"line":speech,"place":place}
             p["benefit"]=_benefit(speech,org,focus) or p["benefit"]

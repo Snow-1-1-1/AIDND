@@ -12,9 +12,15 @@ import re
 from functools import lru_cache
 
 from books import library
+from dm import text_match
 
 TONGUES="巧言术"
 COMPREHEND="通晓语言"
+_SPEECH_VERBS=("说","问","交谈","告诉","喊","招呼")
+_CONTEXT_VERBS=("说","问","开口","交谈","转告","翻译","喊","谈判","商量","打招呼")
+_CHECKPOINT_VERBS=("语","黑话","说","问","交谈","告诉","喊","招呼")
+_DRUIDIC_MARK_TERMS=("暗记","暗号","留言","隐藏信息","隐藏的信息","标记")
+_FOLLOWUP_TERMS=("然后","随后","同时","顺便","再去")
 
 
 
@@ -120,14 +126,14 @@ def named_speech(text,targets):
         m=re.match(regex,line)
         if m:
             rest=line[m.end():].strip()
-            simple=not rest or bool(re.fullmatch(r"[：:,，]?[「“\"].{0,200}[」”\"]",rest)) or bool(re.fullmatch(r"[：:].{1,160}",rest) and not re.search(r"然后|随后|同时|顺便|再去",rest))
+            simple=not rest or bool(re.fullmatch(r"[：:,，]?[「“\"].{0,200}[」”\"]",rest)) or (rest.startswith(("："," : ",":")) and len(rest)<=161 and not text_match.has_any(rest,_FOLLOWUP_TERMS))
             if m["verb"] in {"问","询问"} and re.fullmatch(r"[\u3400-\u9fff]{1,45}(?:吗|哪里|哪儿|在哪|何处|怎么走|了没)[？?]?",rest):simple=True
             return ("companion" if m["who"]=="同伴" else "hero",m.groupdict().get("lang"),m["target"],simple)
     return None
 
 
 def speech(text,state,world):
-    if not re.search(r"说|问|交谈|告诉|喊|招呼",text):return None
+    if not text_match.has_any(text,_SPEECH_VERBS):return None
     place=world.get("location")
     visible={k:c for k,c in state.get("enemies",{}).items() if place and c.get("name") and c.get("status")=="alive"
              and not (c.get("concealed") or c.get("hidden")) and c.get("location")==place}
@@ -182,7 +188,7 @@ def speech(text,state,world):
 
 
 def druidic_mark(text):
-    return "德鲁伊语" in text and bool(re.search(r"暗记|暗号|留言|隐藏.{0,3}信息|标记",text))
+    return "德鲁伊语" in text and (text_match.has_any(text,_DRUIDIC_MARK_TERMS) or ("隐藏" in text and "信息" in text))
 
 
 def cite_mark(rows,outcomes,plan,sources):
@@ -201,7 +207,7 @@ def context(ctx,state,world):
     if druidic_mark(text):
         ctx["德鲁伊语暗记规则"]={"条文":evidence(SECRET["德鲁伊语"])[0],
                               "现场裁定":"先核对是否确有留言以及观察者是否能查看载体。已存在时用 check,druidic_mark:true，由引擎按语言处理自动发现或 DC15 察觉。不懂者成功也只发现暗记，见闻和日志只记录实际得知的信息。"}
-    if not re.search(r"说|问|开口|交谈|转告|翻译|喊|谈判|商量|打招呼",text):return
+    if not text_match.has_any(text,_CONTEXT_VERBS):return
     result=speech(text,state,world)
     if result:
         ctx["口语交流边界"]={**result,"判读":"spoken 表示所选语言能否传给听者，answer 表示是否有能听懂的口头答复渠道。未知项需依互动查明。保留其它行动。幕后生物数据不向玩家引用。"}
@@ -233,7 +239,7 @@ def cant_practice(text,state,world):
 
 
 def checkpoint(text,state,world):
-    if len(text)>350 or not re.search(r"语|黑话|说|问|交谈|告诉|喊|招呼",text):return None
+    if len(text)>350 or not text_match.has_any(text,_CHECKPOINT_VERBS):return None
     if "盗贼黑话" in text and (practice:=cant_practice(text,state,world)):return practice
     answer=sheet_answer(text,state)
     if not answer:

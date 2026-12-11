@@ -1,7 +1,15 @@
 import re
+from dm import text_match
 from engine import rules_conditions
 from engine import transactions
 from engine.rules_silence import NAME, REF, active, contains, location, sound_reaches
+
+_HAND_PARTS = ("指尖", "手指", "指腹", "手掌", "掌心", "手心")
+_TAP_VERBS = ("敲", "踏", "跺", "拍", "叩")
+_FLOOR_TERMS = ("地面", "石地", "石面", "地板", "石板")
+_SOUND_TERMS = ("听", "声音", "声响")
+_TOUCH_BLOCKS = ("有人", "敌", "门后", "门外", "远处", "脚步", "守卫", "暗门", "开门", "鉴别", "陷阱", "施法", "摧毁", "同伴", "移动", "走向")
+_STONE_FACTS = ("石廊", "石地", "石板", "石面", "地板")
 
 
 def checkpoint(text,s,world,recent):
@@ -16,10 +24,10 @@ def checkpoint(text,s,world,recent):
     cast_match=re.fullmatch(r"我(?:要|想)?(?:以(?:自己|我自己|自身)为(?:圆心|中心)[，,]?)?(?:用(?:一枚|一个)?(?:二|2)环法术位|(?:以|用)?仪式(?:的方式)?)?(?:施放|施展|释放)沉默术(?:[，,]?(?:以(?:自己|自身)为(?:中心|圆心)|中心(?:选|定)在(?:我)?脚下))?",query)
     step=re.fullmatch(r"我(?:沿(?:原来的)?(?:战线|通道))?向(前|后)(?:走|退|移动)(\d+)尺",query)
     sound=re.fullmatch(r"我(?:在原地|原地)?(?:拍一下手|拍手|打个响指)[，,]?(?:只)?(?:听听|听)(?:我)?自己(?:能不能|能否|是否能)听(?:见|到)(?:声音|响声|掌声)?[？?]?",query)
-    touch_trial=(not step and not sound and len(query)<220 and "我" in query and
-                 re.search(r"指尖|手指|指腹|手掌|掌心|手心",query) and re.search(r"敲|踏|跺|拍|叩",query)
-                 and re.search(r"地面|石地|石面|地板|石板",query) and re.search(r"听|声音|声响",query)
-                 and not re.search(r"有人|敌|门后|门外|远处|脚步|守卫|暗门|开门|鉴别|陷阱|施法|摧毁|同伴|移动|走向",query))
+    touch_trial=(not step and not sound and len(query)<220 and "我" in query
+                 and text_match.has_any(query,_HAND_PARTS) and text_match.has_any(query,_TAP_VERBS)
+                 and text_match.has_any(query,_FLOOR_TERMS) and text_match.has_any(query,_SOUND_TERMS)
+                 and not text_match.has_any(query,_TOUCH_BLOCKS))
     facts=[m["text"] for m in world.get("memories",[]) if m.get("visible") and m.get("kind")=="event"
            and m.get("source")=="本次亲历 · "+world["location"] and m.get("epoch")==world.get("epoch")]
     if cast_match:
@@ -36,7 +44,7 @@ def checkpoint(text,s,world,recent):
     elif sound:
         if location(s,"hero")[1] is None:return None
         op=None
-    elif touch_trial and contains(s,*location(s,"hero")) and any(re.search(r"石廊|石地|石板|石面|地板",fact) for fact in facts):
+    elif touch_trial and contains(s,*location(s,"hero")) and any(text_match.has_any(fact,_STONE_FACTS) for fact in facts):
         op=None
     else:return None
     ref=library.read(REF)

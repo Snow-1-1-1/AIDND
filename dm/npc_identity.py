@@ -1,10 +1,13 @@
 """Join an onstage self-introduction to its previously witnessed, unnamed speaker."""
 import re
+from dm import text_match
 
 
 ROLE=re.compile(r"(?:铺主|店主|掌柜|老板娘?|手艺人|匠人|工匠|[铁木皮灯]匠|师傅|学徒|伙计|佣工|雇工|店员|向导|马夫|驭手|守卫|哨兵|老妇人|老妪|老者|老人|老太太|中年人|年轻人|侍者|船夫|商贩|摊主)")
-DESCRIPTOR=re.compile(r"老妇人|老妪|老者|老太太|中年人|年轻人")
-DISTINCT=re.compile(r"另一(?:位|名|个)|另外一(?:位|名|个)|新来的|来应聘|前来应征|新招来的|刚招来的|并非先前|并不是刚才|同名的另")
+_DESCRIPTORS = ("老妇人", "老妪", "老者", "老太太", "中年人", "年轻人")
+_DISTINCT_TERMS = ("另一位", "另一名", "另一个", "另外一位", "另外一名", "另外一个", "新来的", "来应聘", "前来应征", "新招来的", "刚招来的", "并非先前", "并不是刚才", "同名的另")
+_INTRO_EXCLUDES = ("转述", "复述", "模仿", "学着", "念着", "念道", "读道", "信上", "信里", "纸条", "招牌", "回忆", "曾经说", "如果", "假设", "玩笑", "跟着念")
+_ROLE_NAME_EXCLUDES = ("〔", "（", "·", "「", "」", "名叫", "人称")
 
 
 def direct_quote(name):
@@ -25,7 +28,7 @@ def introduced(scene,name):
             pronoun=clauses[start][0]
             start-=1
         speaker="。".join(clauses[start:])
-        if re.search(r"转述|复述|模仿|学着|念着|念道|读道|信(?:上|里)|纸条|招牌|回忆|曾经说|如果|假设|玩笑|跟着念|替.{0,5}(?:回答|传话)|(?:问|指着|让|请).{0,10}(?:说|开口|回答)",speaker):continue
+        if text_match.has_any(speaker,_INTRO_EXCLUDES) or re.search(r"替.{0,5}(?:回答|传话)|(?:问|指着|让|请).{0,10}(?:说|开口|回答)",speaker):continue
         if re.search(r"(?:问|转向|示意)\s*(?:另一|身边的|旁边的|学徒|伙计|客人|新人)",speaker):continue
         if speaker.startswith(("你","我","玩家")):continue
         if speaker:return speaker
@@ -35,7 +38,7 @@ def introduced(scene,name):
 def role_label(name):
     """A descriptive handle ends with a role; named people are never consumed as anonymous."""
     return bool((m:=list(ROLE.finditer(name))) and m[-1].end()==len(name) and
-                not re.search(r"〔|（|[·「」]|名叫|人称",name))
+                not text_match.has_any(name,_ROLE_NAME_EXCLUDES))
 
 
 def public_at(memories,place):
@@ -52,18 +55,18 @@ def earlier_speaker(name,person,place,intro_action,at,visible):
     for f in facts:
         fact=f.get("fact","")
         if fact.startswith(name):
-            identity=re.split(r"[，；。]|(?:还|并|曾)?(?:聘请|雇用|收下|教导|带着|指着|身旁|身边)",fact,1)[0]
-            terms.update(DESCRIPTOR.findall(identity))
+            identity=re.split(r"[，；。]|(?:还|并|曾)?(?:聘请|雇用|收下|教导|带着|指着|身旁|身边)",fact,maxsplit=1)[0]
+            terms.update(d for d in _DESCRIPTORS if d in identity)
         for m in visible:
             if m.get("action")==f.get("turn") and m.get("kind")=="npc" and (
                     m.get("topic","").replace("的","") in {name.replace("的",""),*(a.replace("的","") for a in person.get("aliases",[]))}):
-                description=re.split(r"[。；]|(?:指导|教导|带着|指着|身边)",m.get("text","").split("：",1)[0],1)[0]
-                terms.update(DESCRIPTOR.findall(description))
+                description=re.split(r"[。；]|(?:指导|教导|带着|指着|身边)",m.get("text","").split("：",1)[0],maxsplit=1)[0]
+                terms.update(d for d in _DESCRIPTORS if d in description)
     return terms
 
 
 def anonymous(people,place,speaker,action,time,visible):
-    if not speaker or DISTINCT.search(speaker):return None
+    if not speaker or text_match.has_any(speaker,_DISTINCT_TERMS):return None
     found=[]
     for name,p in people.items():
         if not role_label(name):continue
@@ -146,7 +149,7 @@ def disambiguate(people,label,aliases,place,scene):
     exact={n for n,p in people.items() if n==label or label in p.get("aliases",[])}
     if not exact:return None
     speaker=introduced(scene,label)
-    if speaker and DISTINCT.search(speaker):
+    if speaker and text_match.has_any(speaker,_DISTINCT_TERMS):
         role=next(iter(reversed(ROLE.findall(speaker))),"新来者")
         base=f"{label}（{role}，{place}）"
         if base not in people or any(a in people[base].get("aliases",[]) for a in aliases if a!=label):return base

@@ -5,7 +5,22 @@ import re
 from books import library
 from books import adventure_index
 from adventures import hooks as adventure_hooks
-from dm import npc_identity
+from dm import npc_identity, text_match
+
+_RECALL_VERBS = ("核实", "重述", "复述", "重温", "回忆", "确认", "提醒我", "再说一遍")
+_RECALL_TOPICS = ("报酬", "委托人", "交货地点", "雇主", "约定的条件")
+_RECALL_PAST = ("当初", "最早", "原先", "之前", "先前", "原本", "原来", "早先", "已谈妥", "已约定")
+_RECALL_BLOCKS = (
+    "然后", "随后", "接着", "并且", "接下", "交给", "我要去", "领钱", "领赏", "支付",
+    "成交", "讨价", "说服", "威吓", "试探", "看穿", "调查", "查证真伪", "跟踪", "潜入",
+    "攻击", "战斗", "施放", "施法", "休息", "动身", "出发", "伪造", "索取", "骗", "掷骰",
+)
+_EARLIEST_TERMS = ("最早", "开场时", "开局时", "第一份", "第一个委托")
+_PRIOR_TERMS = ("委托", "约定", "旧事", "当初", "那次", "重返", "回归", "回到")
+_PAST_TIME_TERMS = ("以前", "之前", "当时", "那时", "曾经", "先前", "原先")
+_PLACE_QUERY_TERMS = ("在哪", "去过", "去向", "位置", "离开", "站在", "待在", "到过", "哪里", "哪儿")
+_EXIT_DENY_TERMS = ("没有", "并未", "尚未", "还没", "打算", "准备", "计划", "即将", "可能", "据说", "是否")
+_SOURCE_PREFIXES = ("phb:", "dmg:", "campaign:", "monster:", "xge:", "tce:", "ftd:", "bgg:", "mpmm:", "scag:", "sac:")
 
 
 from books.adventure_index import outline as _outline
@@ -83,11 +98,11 @@ def matches_scene(hit, anchors, world):
 
 def route_for(text, world, proposal):
     current=world.get("route","主线")
-    if re.search(r"(?:搁下|放下|暂缓|暂且不接|暂不推进).{0,10}(?:主线|委托|护送)|(?:主线|委托|护送).{0,10}(?:搁下|放一放)|另走支线",text):
+    if "另走支线" in text or re.search(r"(?:搁下|放下|暂缓|暂且不接|暂不推进).{0,10}(?:主线|委托|护送)|(?:主线|委托|护送).{0,10}(?:搁下|放一放)",text):
         return "支线"
     if re.search(r"(?:重返|回到|接回|回归|返回|继续推进|重新接起|重拾|重回).{0,12}(?:主线|护送委托|模组委托|旧路)",text):
         return "主线"
-    if current=="支线" and re.search(r"回访|赴约|同一家|按.{0,10}约定|上次.{0,10}(?:答应|约好)",text):
+    if current=="支线" and (text_match.has_any(text,("回访","赴约","同一家")) or re.search(r"按.{0,10}约定|上次.{0,10}(?:答应|约好)",text)):
         return "支线"
     return proposal if proposal in ("主线","支线") else current
 
@@ -95,16 +110,16 @@ def route_for(text, world, proposal):
 def recalling_terms(text,story):
     if not story or len(text)>170:return False
     text=re.sub(r"(?:先不|暂不|不要|别替我|还不)(?:动身|出发|领取|收钱|交货|接任务)","",text)
-    if not re.search("核实|重述|复述|重温|回忆|确认|提醒我|再说一遍",text):return False
-    if not re.search("报酬|委托人|交货地点|雇主|委托.{0,4}内容|约定的条件",text):return False
-    if not re.search("当初|最早|原先|之前|先前|原本|原来|早先|已谈妥|已约定",text):return False
-    return not re.search(r"然后|随后|接着|并且|接下|交给|我要去|领钱|领赏|支付|成交|讨价|说服|威吓|试探|看穿|调查|查证真伪|跟踪|潜入|攻击|战斗|施[放法]|休息|动身|出发|伪造|索取|骗|掷骰|查验.{0,4}身份",text)
+    if not text_match.has_any(text,_RECALL_VERBS):return False
+    if not (text_match.has_any(text,_RECALL_TOPICS) or re.search(r"委托.{0,4}内容",text)):return False
+    if not text_match.has_any(text,_RECALL_PAST):return False
+    return not (text_match.has_any(text,_RECALL_BLOCKS) or re.search(r"查验.{0,4}身份",text))
 
 
 def prior_anchor(text,trail):
     if not trail:return None
-    if re.search(r"最早|开场时|开局时|第一份|第一个委托",text):return trail[0]
-    if not re.search(r"委托|约定|旧事|当初|那次|重返|回归|回到",text):return trail[-1]
+    if text_match.has_any(text,_EARLIEST_TERMS):return trail[0]
+    if not text_match.has_any(text,_PRIOR_TERMS):return trail[-1]
     tokens={w for w in library._terms(text) if len(w)>1 and w not in {"当初","委托","地点","回到","之前","约定"}}
     def matching(pair):
         i,row=pair
@@ -130,10 +145,10 @@ def apply_route(draft,ctx):
 def recall(world, query):
     npcs=npc_identity.recall_people(world,query)
     tokens=set(library._terms(query))
-    earliest=re.search(r"最早|最初|一开始",query)
-    previous=re.search(r"上一?次",query)
+    earliest=text_match.has_any(query,("最早","最初","一开始"))
+    previous=text_match.has_any(query,("上一次","上次"))
     departure=re.search(r"(?:上一?次|最早|最初)离开(?:了)?([^，,。？！?]{1,30}?)(?:时|后|，|,|去了哪|去的哪)",query)
-    past_location=(earliest or previous or re.search(r"以前|之前|当时|那时|曾经|先前|原先",query)) and re.search(r"在哪|去过|去向|位置|离开|站在|待在|到过|哪里|哪儿",query)
+    past_location=(earliest or previous or text_match.has_any(query,_PAST_TIME_TERMS)) and text_match.has_any(query,_PLACE_QUERY_TERMS)
     def relevance(row):
         value=" ".join(row.get(k,"") for k in ("subject","fact","cause"))
         return sum(t in value for t in tokens)
@@ -160,8 +175,8 @@ def recall(world, query):
             positions=[row for row in p["history"] if row.get("field")=="所在"]
             if departure:
                 place=departure[1]
-                exits=[row for row in positions if re.search(r"离开了?"+re.escape(place),row["fact"])
-                       and not re.search(r"没有|并未|尚未|还没|打算|准备|计划|即将|可能|据说|是否",row["fact"])]
+                exits=[row for row in positions if (f"离开{place}" in row["fact"] or f"离开了{place}" in row["fact"])
+                       and not text_match.has_any(row["fact"],_EXIT_DENY_TERMS)]
                 matches=exits[:1] if earliest else exits[-1:]
                 if not matches:result[name]["过往位置记录"]=[]
             elif earliest:matches=positions[:1]
@@ -264,7 +279,7 @@ def validate(draft,ctx,*,last_attempt=False):
         if src in ("当面交谈","现场对话","本次亲历","现场交谈","当面听闻","本轮现场","亲历","现场见证","现场目击","亲眼所见","对话","交谈","传闻","打听","镇民传闻","酒馆传闻","NPC陈述"):
             row["source"]="现场"
         elif src not in ids|{"现场"}:
-            if last_attempt or (isinstance(src,str) and not re.match(r"^(?:phb|dmg|campaign|monster|xge|tce|ftd|bgg|mpmm|scag|sac):",src)):
+            if last_attempt or (isinstance(src,str) and not src.startswith(_SOURCE_PREFIXES)):
                 row["source"]="现场"
             else:
                 raise ValueError("人物来源须为现场或本轮资料id")

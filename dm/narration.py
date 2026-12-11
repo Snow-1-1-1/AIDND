@@ -37,8 +37,31 @@ from engine import trade as library_trade
 import re
 from dm import scene_doors
 from dm import scene_position
+from dm import text_match
 from dm import worldbook
 from dm import retrieval
+
+_PROMISE_SAME_TIME = ("同一时", "这个时候", "这个时辰", "此时")
+_PROMISE_NEXT_DAY = ("明天", "次日", "翌日", "第二天")
+_MECH_HEX_TERMS = ("诅咒", "转咒", "标记")
+_MECH_HEX_BLOCKS = ("？", "?", "如果", "如何", "能否", "可不可以", "能不能", "规则")
+_MECH_BERRY_VERBS = ("施放", "施展", "施法", "吃", "咽", "摘", "送", "给", "丢", "放下", "捡", "拾")
+_MECH_THOUGHT_TERMS = ("表层想法", "表层思想", "表层念头", "转移读心", "抵抗读心", "搜寻思想")
+_MECH_CORE_TERMS = (
+    "买", "卖", "购", "收购", "付款", "交钱", "成交", "交易", "金币",
+    "施放", "施展", "施法", "释放", "攻击", "射击", "掷骰", "休息", "长休", "短休",
+    "升级", "装备", "建卡", "创建", "治疗", "领取", "捡", "拾", "接过", "收下",
+    "收起来", "拿起", "装进包", "装进背包", "放进背包", "消耗", "售出",
+)
+_HEARING_SOUND_WORDS = ("声", "响", "磕", "碰")
+_HEARING_UNCERTAIN = ("好像", "也许", "可能", "不确定", "不清楚", "说不准", "没感觉", "没有感觉")
+_DOWNTIME_CHAT_TERMS = ("并问", "顺便", "说起", "套话", "打听", "暗中", "观察", "讨论", "探听", "约定", "留意", "谈谈")
+_WAKE_CHAT_TERMS = ("问", "打听", "交谈", "聊天", "告诉", "我说", "顺便", "观察", "检查")
+_THUNDER_TERMS = ("雷鸣", "巨响", "响声", "雷声", "听见", "听到")
+_REVISIT_TERMS = ("回访", "赴约", "上次", "昨天", "同一家")
+_TIME_ACTION_TERMS = ("等待", "等到", "前往", "赶路", "旅行", "行军", "休息", "分钟后", "小时后", "直到")
+_CUSTODY_PROMISE_TERMS = ("保管", "留在", "留置", "不碰", "不动", "不交", "原处", "原位", "代管")
+_OFFER_QUERY_TERMS = ("买", "卖", "收购", "报价", "多少钱", "价钱", "价码", "还价", "议价", "出价")
 
 
 MEMORY_SCHEMA = """你在桌边直接主持。先写当前主角实际读到的完整场景，再从这段原文记下本轮信息。返回 JSON：
@@ -91,9 +114,9 @@ def _detect_repetition(draft, ctx):
     )
     if not prev:
         return
-    cur_sents = [_norm_sentence(s) for s in re.split(r"[。！？!?\n]+", obs)]
+    cur_sents = [_norm_sentence(s) for s in text_match.split_sentences(obs)]
     cur_sents = [s for s in cur_sents if len(s) >= 10]
-    prev_sents = [_norm_sentence(s) for s in re.split(r"[。！？!?\n]+", prev)]
+    prev_sents = [_norm_sentence(s) for s in text_match.split_sentences(prev)]
     prev_sents = [s for s in prev_sents if len(s) >= 10]
     if not cur_sents or not prev_sents:
         return
@@ -179,12 +202,12 @@ def return_time(ctx):
     now=ctx.get("累计游戏分钟",0)
     facts=[f for name,p in ctx.get("主线与人物",{}).get("相关人物档案",{}).items() for f in p.get("当前事实",[])
            if f.get("place")==ctx.get("当前地点") or name in text or any(a in text for a in p.get("别名",[]))]
-    fixed=[r for r in facts if r.get("field")=="承诺" and re.search("同一时|这个时候|这个时辰|此时",r.get("fact","")) and
-           re.search("明天|次日|翌日|第二天",r.get("fact",""))]
+    fixed=[r for r in facts if r.get("field")=="承诺" and text_match.has_any(r.get("fact",""),_PROMISE_SAME_TIME) and
+           text_match.has_any(r.get("fact",""),_PROMISE_NEXT_DAY)]
     if fixed:return max(0,max(r.get("time",now) for r in fixed)+1440-now)
     # The game clock measures elapsed time. An unspecified next-day return
     # advances to the next game day; explicit waits in hours stay with the planner.
-    if re.search(r"午夜|凌晨|跨零点|\d+\s*(?:小时|分钟)后",text):return 0
+    if text_match.has_any(text,("午夜","凌晨","跨零点")) or re.search(r"\d+\s*(?:小时|分钟)后",text):return 0
     return 1440-(now%1440)
 
 
@@ -319,9 +342,9 @@ def mechanical_request(text):
     if rules_gnomes.requested(text):return True
     if re.search(r"(?:使用|施展|发动|运用|用).{0,12}岁月知识|知识祝福.{0,3}语言(?:选|定为)",text):return True
     if re.search(r"(?:命令|召回|解散|借用|通过|让|唤回|施放|施展|使用).{0,14}魔宠|魔宠.{0,7}(?:传递|用反应|感官)",text):return True
-    if rules_hex.MOVE.search(text) and re.search(r"诅咒|转咒|标记",text) and not re.search(r"[？?]|如果|如何|能否|可不可以|能不能|规则",text):return True
-    if rules_goodberry.related(text) and re.search("施放|施展|施法|吃|咽|摘|送|给|丢|放下|捡|拾",text):return True
-    if re.search(r"表层(?:想法|思想|念头)|深入.{0,5}(?:思想|思维|读心)|转移读心|抵抗读心|搜寻思想",text):return True
+    if rules_hex.MOVE.search(text) and text_match.has_any(text,_MECH_HEX_TERMS) and not text_match.has_any(text,_MECH_HEX_BLOCKS):return True
+    if rules_goodberry.related(text) and text_match.has_any(text,_MECH_BERRY_VERBS):return True
+    if text_match.has_any(text,_MECH_THOUGHT_TERMS) or re.search(r"深入.{0,5}(?:思想|思维|读心)",text):return True
     if rules_sleep.WAKE.search(text):return True
     if rules_recuperation.INTEREST.search(text):return True
     roll_mode=check_request.intent(text)
@@ -339,7 +362,7 @@ def mechanical_request(text):
     if oath_atonement.action_request(text):return True
     from engine import protocols
     if protocols.is_hostile_declaration(text):return True
-    return bool(re.search(r"买|卖|购|收购|付款|交钱|成交|交易|金币|施放|施展|施法|释放|攻击|射击|掷骰|休息|长休|短休|升级|装备|建卡|创建|治疗|领取|捡|拾|接过|收下|收起来|拿起|装进包|装进背包|放进背包|消耗|售出",text))
+    return text_match.has_any(text,_MECH_CORE_TERMS)
 
 
 def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=None, hearing=None, journey_miles=None):
@@ -349,11 +372,11 @@ def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=No
         for quote in re.findall(r"[“「]([^”」]+)[”」]",draft.get("observations","")):
             if re.search(r"听(?:见|到)的(?:是|却是)(?:别的|另一个|另一种)",quote) and not any(
                 phrase.strip() in observations for phrase in re.split(r"[，。！？；——]",quote)
-                if len(phrase.strip())>=4 and re.search(r"声|响|磕|碰",phrase)
+                if len(phrase.strip())>=4 and text_match.has_any(phrase,_HEARING_SOUND_WORDS)
             ):
                 raise ValueError("听闻记录仅涉及那次雷声。没有依据的另一种声音不能作为已听见的新线索。")
-            for clause in re.split(r"[，。！？；]",quote):
-                if re.search(r"好像|也许|可能|不确定|不清楚|说不准|没感觉|没有感觉",clause):continue
+            for clause in text_match.split_clauses(quote):
+                if text_match.has_any(clause,_HEARING_UNCERTAIN):continue
                 detail=re.search(r"(?:脚下|地面|地板|石板).{0,4}(?:一震|震了|震动|颤了)|(?:头顶|脚底|背后|墙后).{0,3}(?:炸开|炸响|传来)|闷得胸口发紧",clause)
                 if detail and detail[0] not in observations:
                     raise ValueError("个人听闻只确认各人是否听见雷声。删去缺少现场依据的方位或震感："+detail[0])
@@ -589,7 +612,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         extra["memories"]=[*result["memories"],*extra.get("memories",[])]
         return extra
     if (plan.get("ops") and all(o.get("op") in {"downtime","recuperate"} or plan.get("booked_lesson") and o.get("op")=="advance" for o in plan["ops"]) and public
-            and not re.search(r"并问|顺便|说起|套话|打听|暗中|观察|讨论|探听|约定|留意|谈谈",ctx.get("输入",""))):
+            and not text_match.has_any(ctx.get("输入",""),_DOWNTIME_CHAT_TERMS)):
         line="\n".join(public)
         return {"observations":line,"location":ctx["当前地点"],"minutes":state["minutes"]-ctx["权威角色与战局"]["minutes"],
                 "canonical_scene":True,"memories":[{"kind":"event","topic":"休整期间的进度","text":line,"witness":line,"source":"现场","audience":"hero"}]}
@@ -603,7 +626,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
     if plan.get("declined_spell") and not plan.get("ops"):
         return {"observations":plan["declined_spell"],"minutes":0,"location":ctx["当前地点"],"memories":[],"canonical_scene":True}
     if (len(plan.get("ops",[]))==1 and plan["ops"][0].get("op")=="wake_sleep" and public
-            and not re.search(r"问|打听|交谈|聊天|告诉|我说|顺便|观察|检查",ctx.get("输入",""))):
+            and not text_match.has_any(ctx.get("输入",""),_WAKE_CHAT_TERMS)):
         elapsed=state["minutes"]-ctx["权威角色与战局"]["minutes"]
         return {"observations":"\n".join(public),"minutes":elapsed,"location":ctx["当前地点"],"memories":[],"canonical_scene":True}
     if plan.get("recap") and not plan.get("ops") and (result:=recall_terms(ctx)):
@@ -693,7 +716,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
                 request["回避生效条件"]=library.read("phb:r192-1526")["text"]
     if state.get("combat",{}).get("active") or any(o.get("op")=="equip" for o in ops):
         request["装备描写"]="按结算后队伍的 hands 和 armor 描写当前手持及穿戴。敌方武器以武器记录和已见场景为据。手持物未确认时，直接描写脚步、身体接触、姿态或表情，略去手中物件。"
-    if re.search(r"雷鸣|巨响|响声|雷声|听见|听到",ctx.get("输入","")):
+    if text_match.has_any(ctx.get("输入",""),_THUNDER_TERMS):
         witnesses=[{"角色":c["name"],**c["thunder_witness"]} for k,c in rules_effects.all_units(state).items()
                    if c.get("thunder_witness") and rules_divination.where(state,k) is not None]
         if witnesses:
@@ -716,7 +739,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         request["施法描写依据"]="规则意图中的实际施法用物来自施法时的行囊和选择。描写该实物；若使用法器替代，则以法器和法术效果来呈现施法。"
     if any(r.get("group_check") for r in rolls if isinstance(r,dict)):
         request["团体结果"]="以实际总通过人数裁定全队共同面对的事。单个成员骰低仍能受益于他人。先攻中尚未完成的任务等待下一位。玩家只做了观察或选路时，让他们自己决定是否出发。暗掷只讲实际可觉察的后果。"
-    if re.search(r"回访|赴约|上次|昨天|按.{0,8}约定|同一家",ctx.get("输入","")):
+    if text_match.has_any(ctx.get("输入",""),_REVISIT_TERMS) or re.search(r"按.{0,8}约定",ctx.get("输入","")):
         commitments=[(name,f["fact"]) for name,p in ctx.get("主线与人物",{}).get("相关人物档案",{}).items()
                      for f in p.get("当前事实",[]) if f.get("field")=="承诺" and f.get("fact")
                      and (f.get("place")==ctx.get("当前地点") or name in ctx["输入"])]
@@ -758,7 +781,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
     combat_actions={"monster_action","cast","attack","move","stand","pickup","turn","start_combat","end_combat","effect","use","resource","feature","ruling","end_concentration","death_save","stabilize","charges","scene_object","tactic"}
     combat_actions.update({"light_object","dismiss_light","dancing_lights","read_magic","wake_sleep","berry","jump","step_wind"})
     if any(o.get("op") in {"cast","revive"} for o in ops):combat_actions.update({"equip","book_binding","book_progress","revive"})
-    if plan.get("intrinsic_time_only") or ops and all(o.get("op") in combat_actions for o in ops) and not re.search(r"等待|等到|前往|赶路|旅行|行军|休息|分钟后|小时后|直到",ctx.get("输入","")):
+    if plan.get("intrinsic_time_only") or ops and all(o.get("op") in combat_actions for o in ops) and not text_match.has_any(ctx.get("输入",""),_TIME_ACTION_TERMS):
         anchored_time=max(0,state.get("minutes",0)-ctx.get("权威角色与战局",{}).get("minutes",0))
         request["本轮引擎时长"]=f"{anchored_time}分钟。停在行动刚刚结算的时刻，保留仍在持续的效果。"
     minimum=return_time(ctx)
@@ -834,16 +857,14 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
                 if attempt<2:raise
                 draft["storyline"]={"route":ctx.get("主线与人物",{}).get("当前路线","主线")}
             custody=[row for row in request.get("回访时仍须核对的承诺",[])
-                     if re.search(r"保管|留在|留置|不碰|不动|不交|原处|原位|代管",row[1])]
+                     if text_match.has_any(row[1],_CUSTODY_PROMISE_TERMS)]
             hearing=request.get("最近雷鸣的个人听闻")
             if hearing or recognition or custody or ctx.get("权威角色与战局",{}).get("沉默术对本轮对白的影响") or _needs_review(ctx,plan,public,state,draft):
                 _review_scene(ctx,plan,public,state,draft,custody=custody,recognition=recognition,hearing=hearing,journey_miles=journey_miles)
             if not draft.get("offers") and not any(o.get("op")=="trade" for o in plan.get("ops",[])):
                 # Spoken offers often use pronouns ("这捆，四十铜") after a
                 # player names the goods. Extract the DM's words before commit.
-                if library_trade._prices(draft["observations"]) and re.search(
-                    r"买|卖|收购|报价|多少钱|价钱|价码|还价|议价|出价",ctx["输入"]
-                ):
+                if library_trade._prices(draft["observations"]) and text_match.has_any(ctx["输入"],_OFFER_QUERY_TERMS):
                     parsed = deepseek.ask("从店主的实际发言中登记仍待玩家接受的具体报价。只采信本轮店主提出的金额。"
                         "没有确定报价则返回 JSON {\"offers\":[]}。否则返回 offers 数组，单项含 actor(hero/companion)、"
                         "side(buy表示主角买,sell表示主角卖)、merchant、item(手册中的物品名)、lots(份数)、"

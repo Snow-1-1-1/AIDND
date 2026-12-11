@@ -8,8 +8,12 @@ from engine import transactions
 import re
 
 from books import library
-from dm import spell_case
+from dm import spell_case, text_match
 from books import spell_clauses
+
+_APPEARANCE_QUESTION_TAILS = ("吗", "么", "行不行", "可不可以", "好不好", "能不能")
+_DANGER_SCENE_TERMS = ("追赶", "追击", "巡逻", "守卫正", "正在交涉", "向你发问", "正在施法")
+_ALARM_TRIGGER_VERBS = ("触发", "响起", "发出", "惊动")
 
 
 REF={"树肤术":"phb:r217-409","变身术":"phb:r211-2515",**rules_vigor.REF,**rules_restoration.REF,rules_mage_armor.NAME:rules_mage_armor.REF,"虚假生命":"phb:r239-807","防护善恶":"phb:r270-635"}
@@ -28,7 +32,7 @@ DISMISS=re.compile(r"我?(?:用(?:一个|一)?动作)?(?:解散|解除|撤掉|�
 
 
 def parse_appearance(details):
-    if re.search(r"(?:吗|么|行不行|可不可以|好不好|能不能)$",details):return None
+    if details.endswith(_APPEARANCE_QUESTION_TAILS):return None
     appearance={}
     for clause in re.split(r"[，,、]",details):
         change=APPEARANCE_CHANGE.fullmatch(clause.strip())
@@ -132,21 +136,33 @@ def parse(text,party=None):
 def evidence(name,op):
     hit=library.read(REF[name])
     if not hit or hit["text"].splitlines()[1].split()[0]!=name:return None
-    rules_text={"树肤术":"自愿生物|16 以下","变身术":"水生适应|水下呼吸","防护善恶":"指定类型|攻击检定具有劣势|耗材","法师护甲":r"自愿生物|目标着装护甲|基础\s*AC","虚假生命":"临时生命值",rules_vigor.ARMOR:"临时生命值",
-                rules_vigor.HERO:"免疫恐慌",rules_restoration.ENERGY:"抗性",rules_restoration.POISON:"豁免|抗性",
-                rules_restoration.LESSER:"一种状态|目盲"}
-    pattern="改变外貌|数值不会改变|基础身体轮廓" if name=="变身术" and op.get("option")=="改变外貌" else rules_text[name]
-    if op.get("option")=="天生武器":pattern="天生武器|徒手打击|魔法武器"
-    if op["op"]=="switch_alter_self":pattern+="|选项间切换"
-    if op["op"]=="dismiss_mage_armor":pattern="解散"
+    rules_terms={
+        "树肤术":("自愿生物","16 以下"),"变身术":("水生适应","水下呼吸"),
+        "防护善恶":("指定类型","攻击检定具有劣势","耗材"),
+        "法师护甲":("自愿生物","目标着装护甲","基础 AC","基础AC"),
+        "虚假生命":("临时生命值",),rules_vigor.ARMOR:("临时生命值",),
+        rules_vigor.HERO:("免疫恐慌",),rules_restoration.ENERGY:("抗性",),
+        rules_restoration.POISON:("豁免","抗性"),rules_restoration.LESSER:("一种状态","目盲"),
+    }
+    terms=list(("改变外貌","数值不会改变","基础身体轮廓") if name=="变身术" and op.get("option")=="改变外貌" else rules_terms[name])
+    if op.get("option")=="天生武器":terms=["天生武器","徒手打击","魔法武器"]
+    if op["op"]=="switch_alter_self":terms.append("选项间切换")
+    if op["op"]=="dismiss_mage_armor":terms=["解散"]
     clauses=spell_clauses.clauses_for(name)
     items=[spell_case.exact_clause(hit,p["quote"]) for row in clauses for p in row["parts"]
-           if re.search(pattern,p["quote"].replace("\n",""))]
+           if text_match.has_any(p["quote"].replace("\n",""),terms)]
     if not items:return None
     if op.get("rank",1)>1:
         items.extend(spell_case.exact_clause(hit,p["quote"]) for row in clauses for p in row["parts"]
                      if "升环施法" in p["quote"])
     return hit,items[:4]
+
+
+def _has_scene_danger(text):
+    if text_match.has_any(text,_DANGER_SCENE_TERMS):return True
+    if "警报" in text and ("警报" in text.replace("警报术","") or any(f"警报术{m}{v}" in text for m in ("","刚刚","突然","正在","已经","被") for v in _ALARM_TRIGGER_VERBS)):
+        return True
+    return bool(re.search(r"拔.{0,4}(?:剑|刀)",text))
 
 
 def quiet_scene(state,world,recent):
@@ -156,8 +172,7 @@ def quiet_scene(state,world,recent):
     if any(entry.get("session",{}).get("location")==place for entry in state.get("social_contacts",{}).values()):return False
     if any(p.get("history") and p["history"][-1].get("place")==place for p in world.get("people",{}).values()):return False
     if any(m.get("kind")=="npc" and m.get("source")=="本次亲历 · "+place for m in world.get("memories",[])):return False
-    return not any(re.search(r"追赶|追击|警报(?!术)|警报术(?:刚刚|突然|正在|已经|被)?(?:触发|响起|发出|惊动)|巡逻|守卫正|拔.{0,4}(?:剑|刀)|正在交涉|向你发问|正在施法",m.get("text",""))
-                   for m in recent[-2:] if m.get("role")=="assistant")
+    return not any(_has_scene_danger(m.get("text","")) for m in recent[-2:] if m.get("role")=="assistant")
 
 
 APPEARANCE_ANSWER="按变身术的「改变外貌」选项，你可以调整外观细节。体型和基础身体轮廓须保持一致，角色数值照旧。确认后可以回复「就这么施放」。"

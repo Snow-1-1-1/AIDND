@@ -1,5 +1,6 @@
 """Keep labels of witnessed memories consistent with the event and its clock."""
 import re
+from dm import text_match
 
 
 EVENTS = {
@@ -7,13 +8,29 @@ EVENTS = {
     "扎营":r"扎(?:下|起|好|了)?营|搭(?:好|起|建|了)?(?:了)?(?:帐篷|营帐|营地)|立下营地",
     "长休":r"长休(?:息)?","短休":r"短休(?:息)?",
 }
-REPORT = re.compile(r"提到|提及|谈及|谈起|讲述|回忆|传闻|听说|问道|问起|询问|邀请|建议|表示|告诉|跟.{1,8}说|提醒|[道说问][:：，,「“]|(?:他说|她说|它说|店主说|守卫说|你说|我说)")
-FUTURE = re.compile(r"打算|计划|将(?:会|在|要)|准备(?:在|去|于)?|想要|想在|约好|约定|打定主意|决定(?:要|在|去)?|预定|拟在|若要|可以|提议")
+_REPORT_TERMS = (
+    "提到", "提及", "谈及", "谈起", "讲述", "回忆", "传闻", "听说", "问道", "问起",
+    "询问", "邀请", "建议", "表示", "告诉", "提醒",
+    "他说", "她说", "它说", "店主说", "守卫说", "你说", "我说",
+    "道:", "道：", "道，", "道,", "道「", "道“",
+    "说:", "说：", "说，", "说,", "说「", "说“",
+    "问:", "问：", "问，", "问,", "问「", "问“",
+)
+_REPORT_SPEAK_RE = re.compile(r"跟.{1,8}说")
+_FUTURE_TERMS = (
+    "打算", "计划", "将会", "将在", "将要", "准备", "想要", "想在", "约好", "约定",
+    "打定主意", "决定", "预定", "拟在", "若要", "可以", "提议",
+)
+_FUTURE_TAIL_TERMS = ("明晚", "以后", "日后", "下次", "待会儿", "将来")
 NEGATIVE = re.compile(r"没有|并未|尚未|未曾|没(?:有)?(?:在.{0,8})?(?:过夜|留宿|长休|短休|扎营)|不(?:会|能|曾|想|打算|愿|必|用|作|再)?(?:在.{0,8})?(?:过夜|扎营|留宿|长休|短休)|拒绝|放弃")
-CONDITIONAL = re.compile(r"是否|能否|能不能|会不会|如果|假如|倘若|要是|未决定")
-HISTORY = re.compile(r"上(?:一|个)?(?:次|回)|前一(?:天|晚)|昨日|昨晚|昨夜|早年|往年|从前|曾经")
-ONGOING = re.compile(r"开始|刚(?:刚)?开始|着手|正在|刚搭好|准备用")
+_CONDITIONAL_TERMS = ("是否", "能否", "能不能", "会不会", "如果", "假如", "倘若", "要是", "未决定")
+_HISTORY_TERMS = ("上一次", "上次", "上一个", "上一回", "上回", "前一天", "前一晚", "昨日", "昨晚", "昨夜", "早年", "往年", "从前", "曾经")
+_ONGOING_TERMS = ("开始", "刚开始", "刚刚开始", "着手", "正在", "刚搭好", "准备用")
 QUOTED = re.compile(r"「[^」]*」|『[^』]*』|“[^”]*”|\"[^\"]*\"")
+
+
+def _has_report(text):
+    return text_match.has_any(text, _REPORT_TERMS) or bool(_REPORT_SPEAK_RE.search(text))
 
 
 def modes(fragment, match):
@@ -23,12 +40,12 @@ def modes(fragment, match):
     clause=fragment[start:match.end()]
     earlier=before.rsplit("，",1)[-1].rsplit(",",1)[-1]
     flags=set()
-    if REPORT.search(before) or any(q.start()<=match.start()<q.end() for q in QUOTED.finditer(fragment)):flags.add("reported")
-    if FUTURE.search(earlier) or re.search(r"(?:明晚|以后|日后|下次|待会儿|将来).{0,16}$",earlier):flags.add("planned")
+    if _has_report(before) or any(q.start()<=match.start()<q.end() for q in QUOTED.finditer(fragment)):flags.add("reported")
+    if text_match.has_any(earlier,_FUTURE_TERMS) or any(t in earlier[-18:] for t in _FUTURE_TAIL_TERMS):flags.add("planned")
     if NEGATIVE.search(clause):flags.add("negative")
-    if CONDITIONAL.search(before) or fragment[match.end():match.end()+1] in ("？","?"):flags.add("conditional")
-    if HISTORY.search(earlier):flags.add("historical")
-    if ONGOING.search(earlier):flags.add("ongoing")
+    if text_match.has_any(before,_CONDITIONAL_TERMS) or fragment[match.end():match.end()+1] in ("？","?"):flags.add("conditional")
+    if text_match.has_any(earlier,_HISTORY_TERMS):flags.add("historical")
+    if text_match.has_any(earlier,_ONGOING_TERMS):flags.add("ongoing")
     return flags
 
 
@@ -53,13 +70,13 @@ def terms(text,pattern):
 
 def witnessed_label(witness,category):
     # Keep attributions if a speaker is describing an earlier night or a future stay.
-    if category and (QUOTED.search(witness) or REPORT.search(witness)):
+    if category and (QUOTED.search(witness) or _has_report(witness)):
         return witness.strip(" 。")[:100]
-    sentences=re.findall(r"[^。！？\n]+[。！？]?",witness)
+    sentences=text_match.split_sentences(witness)
     for line in sentences:
         if category and re.search(EVENTS.get(category,r"(?!)"),line):return line.strip(" 。")[:100]
     for line in sentences:
-        for clause in re.split(r"[，,；]",line):
+        for clause in text_match.split_clauses(line):
             if re.search(r"(?:你|队伍|一行人).{0,24}(?:停(?:下|住|步)|驻足|歇脚)",clause):
                 return clause.strip(" 。")[:100]
     return (sentences[0] if sentences else witness).strip(" 。")[:100]
