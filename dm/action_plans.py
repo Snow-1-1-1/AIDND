@@ -183,7 +183,7 @@ def apply_plan(ctx, state, sources, *, world=None):
     if "休憩曲" in request:
         ability_sources.supply(ctx,sources,["phb:r54-88","phb:r186-1215"])
         ctx["休憩曲结算"]="在短休期间实际演奏或以话语施展休憩曲，需要在 rest 操作写 song_of_rest 为表演者 id。即便选择稍后再花生命骰，也要登记演奏。"
-    commission=worldbook.is_lost(state) and adventure_hooks.for_campaign(state).adventure_road.preparing_commission(state,world,request)
+    commission=adventure_hooks.for_campaign(state).preparing_commission(state,world,request)
     if commission:
         ability_sources.supply(ctx,sources,[rules_travel.PACE,rules_travel.MARCH])
         ctx["当前护送委托"]="玩家在已经见证的交车地点，车仍在这里。实际要求驾送时，travel 的车辆填货车，目的地为凡达林。依玩家对步调、时长和沿途事务的选择行进。"
@@ -247,7 +247,7 @@ def apply_plan(ctx, state, sources, *, world=None):
                 if refusal:return refusal,state,[],[]
             if not plan.get("need"):
                 plan_contracts.validate(plan["ops"],ctx.get("operation_choices"),exploring=not state.get("combat",{}).get("active"))
-            if commission and not plan.get("need") and adventure_hooks.for_campaign(state).adventure_road.planned_departure(state,plan.get("ops",[]),ctx):
+            if commission and not plan.get("need") and adventure_hooks.for_campaign(state).planned_departure(state,plan.get("ops",[]),ctx):
                 moved=copy.deepcopy(state)
                 departure=local_actions.road_checkpoint("resume",moved,world)
                 for hit in departure["sources"]:
@@ -275,7 +275,7 @@ def apply_plan(ctx, state, sources, *, world=None):
             rules_bardic.honor_choice(state,ctx.get("输入",""),plan)
             for generated_only in ("recap","declined_spell"):plan.pop(generated_only,None)
             reconcile_action_time(plan,ctx.get("输入",""),state.get("minutes",0))
-            turn_ops={o.get("op") for o in plan["ops"]}
+            turn_ops={o.get("op") for o in plan["ops"] if isinstance(o,dict) and isinstance(o.get("op"),str)}
             if (state.get("combat",{}).get("active") and "turn" in turn_ops and own_turn_boundary(ctx.get("输入",""))
                     and turn_ops<={"turn","attack","cast","move","stand","use","feature","resource","equip","advance","end_concentration","check","scene_object","tactic"}):
                 if any(o.get("op")=="advance" for o in plan["ops"]):
@@ -414,7 +414,7 @@ def apply_plan(ctx, state, sources, *, world=None):
                     if any(o.get("source") not in plan["citations"] for o in bespoke):
                         raise ValueError("每个特殊裁定均须引用相应原文")
                     verdict=deepseek.ask("""根据证据、队伍能力与场景，核验拟执行的特殊规则操作。检查实体有能力、耗费正确且数值骰式/门槛/持续时间和前提确实成立，分清规则与当桌裁量。只返回JSON {"ok":true} 或 {"ok":false,"issue":"需要补查或修订之处"}。""",
-                        {"玩家":ctx["输入"],"行动":bespoke,"证据":proof,"据以裁定的全文":[h["text"][:5000] for h in sources if h["id"] in {o.get("source") for o in bespoke}],"队伍":ctx["权威角色与战局"]["party"]},
+                        {"玩家":ctx["输入"],"行动":bespoke,"证据":proof,"据以裁定的全文":[h["text"][:5000] for h in sources if h["id"] in {o.get("source") for o in bespoke if isinstance(o.get("source"),str)}],"队伍":ctx["权威角色与战局"]["party"]},
                         temperature=0,stage="特殊条文核验",max_tokens=380)
                     if verdict.get("ok") is not True:raise ValueError(str(verdict.get("issue","规则依据不足")))
             from engine import protocols
@@ -425,6 +425,8 @@ def apply_plan(ctx, state, sources, *, world=None):
                          and narration.mechanical_request(request))
                 if hostile or omitted:
                     raise ValueError("交火先实体化现场敌人并提交 start_combat；先攻决出后才能结算攻击或施法。")
+            if not plan["ops"] and ctx.get("travel_push_on")=="push" and ctx.get("行军满八小时待确认"):
+                raise ValueError("玩家已在每日八小时满额停步后确认继续赶路（travel_push_on=push）。请直接提交 travel(..., push_on:true) 推进本段强行军（未指定时长可先推进 hours:1），不要空动作再次询问。")
             if not plan["ops"] and (narration.mechanical_request(ctx["输入"]) or "custody" in ctx.get("protocol_intents",()) or custody_pending(state,ctx)):
                 omitted = planning.audit_empty_plan(ctx,plan)
                 if omitted:
@@ -432,13 +434,7 @@ def apply_plan(ctx, state, sources, *, world=None):
             new_state = copy.deepcopy(state)
             new_state["scene_location"]=ctx.get("当前地点",state.get("scene_location",""))
             research_review.review(ctx,state,sources,plan["ops"])
-            if worldbook.is_lost(state):
-                adventure_hooks.for_campaign(state).adventure_road.guard_spawns(new_state,plan["ops"],ctx)
-                adventure_hooks.for_campaign(state).adventure_lookout.guard_plan(new_state,plan["ops"],ctx)
-                adventure_hooks.for_campaign(state).adventure_kennel.guard_plan(new_state,plan["ops"],ctx)
-                adventure_hooks.for_campaign(state).adventure_bridge.guard_plan(new_state,plan["ops"],ctx)
-
-                adventure_hooks.for_campaign(state).adventure_delivery.guard_plan(new_state,plan["ops"],ctx)
+            adventure_hooks.for_campaign(state).guard_plan(new_state,plan["ops"],ctx)
             start_index = len(new_state.get("rolls",[]))
             observation=[]
             if spec:=plan.get("concealed"):
@@ -558,14 +554,7 @@ def apply_plan(ctx, state, sources, *, world=None):
                 hero_cast = next((o.get("spell") for o in locals().get("plan",{}).get("ops",[]) if isinstance(o,dict) and o.get("op")=="cast" and o.get("actor","hero")=="hero"), None)
                 if blocked := spell_case.hero_cast_block(state, request, spell_name=hero_cast):
                     return {"ops":[],"unrolled":blocked[1]},state,[],[]
-            if worldbook.is_lost(state) and isinstance(exc,rules_travel.VehicleUnavailable) and world and adventure_hooks.for_campaign(state).adventure_road.wants_reins(ctx["输入"]):
-                here=world["location"]
-                anchor=adventure_hooks.for_campaign(state).adventure_road._departure(world)
-                note=f"你现在位于{here}，这里还没有确认可供你驾驶的车辆。"
-                if anchor and anchor["location"]!=here and adventure_hooks.for_campaign(state).adventure_road._toward_commission(ctx["输入"]):
-                    note+=f"你当初接车的地点是{anchor['location']}。你要先回那里查看货车吗？"
-                else:
-                    note+="你打算去哪里取车？"
+            if isinstance(exc,rules_travel.VehicleUnavailable) and (note:=adventure_hooks.for_campaign(state).vehicle_unavailable_reply(state,world,ctx)):
                 return {"ops":[],"unrolled":note},state,[],[]
             last_error=str(exc).strip()
             supplied = []

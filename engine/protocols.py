@@ -4,6 +4,7 @@ from engine import rules_feat_support, rules_feats, rules_dragonborn, rules_gnom
 from books import library
 from engine import rules_conditions
 from engine import custody
+from engine import entourage
 from engine import item_actions, oath_atonement, rules_dmg_options, rules_inspiration
 from engine import rules_ram_ring, rules_recuperation, rules_social, rules_supplies, rules_travel
 from engine import rules_contests, rules_group_checks, rules_shatter
@@ -145,6 +146,7 @@ FIELD_OPERATIONS = {
     "award_xp": ("结算克服敌人或原书里程碑经验", rules_xp.SCHEMA),
     "ruling": ("依原文施加状态或强制位移", rules_conditions.SCHEMA),
     "custody": ("非买卖实物交接、借贷款项、抵押托管或赎回", custody.SCHEMA),
+    "entourage": ("随行载具（货车/牛车/马车等）与非队友随行NPC（车夫/向导/雇工）的跟随、停放与离队", entourage.SCHEMA),
 }
 
 
@@ -219,7 +221,9 @@ def assemble(state=None,world=None,sources=()):
     question=world.get("输入","")
     supplies=rules_supplies.REQUEST.search(question)
     wagon=any(world.get(field) for field in ("受托货车仍可用","本段受托货车行程","已见证的原货车出发地"))
-    if "travel" in intents or wagon or supplies or rules_travel.relevant(question) or state.get("road_journey") or state.get("travel"):
+    if ("travel" in intents or wagon or supplies or rules_travel.relevant(question)
+            or state.get("road_journey") or state.get("travel")
+            or world.get("travel_push_on") == "push" or rules_travel.march_limit_pending(state)):
         parts.append(rules_travel.SCHEMA)
     if supplies:
         parts.append(rules_supplies.SCHEMA)
@@ -297,8 +301,10 @@ def assemble(state=None,world=None,sources=()):
         lv=card.get("level",1)
         if card.get("xp",0) and lv<20:building |= card["xp"]>=library.xp_thresholds()[lv]
     parts.extend(SPELL_CONTRACTS[name] for name in sorted(spells & SPELL_CONTRACTS.keys()))
-    for field,module in (("web_areas",web),("silence_areas",silence),("familiars",familiars),("beast_companions",beasts),("downtime_projects",rules_downtime),("help_actions",cooperation),("pending_transfers",custody),("escrow",custody)):
+    for field,module in (("web_areas",web),("silence_areas",silence),("familiars",familiars),("beast_companions",beasts),("downtime_projects",rules_downtime),("help_actions",cooperation),("pending_transfers",custody),("escrow",custody),("vehicles",entourage),("entourage",entourage)):
         if state.get(field):parts.append(module.SCHEMA)
+    if "travel" in intents:
+        parts.append(entourage.SCHEMA)
     if "mount" in intents or any(c.get("allied_mount") for c in state.get("enemies",{}).values()):
         parts.extend(line for line in rules_feat_support.SCHEMA.splitlines() if "mount" in line)
     if "downtime" in intents:parts.append(rules_downtime.SCHEMA)

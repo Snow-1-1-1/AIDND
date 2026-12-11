@@ -9,6 +9,7 @@ from engine import rules_build as build
 from engine import rules_conditions as conditions
 from engine import rules_help as cooperation
 from engine import custody
+from engine import entourage
 import copy
 from engine import rules_divination as divination
 from engine import rules_dmg_options as dmg_options
@@ -519,6 +520,8 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
             out.append("游侠已依原有宿敌名额补记选择。")
         elif kind=="custody":
             custody.apply(updated,op,out)
+        elif kind=="entourage":
+            entourage.apply(updated,op,out)
         else:
             if kind=="start_combat" and batch_spawned:
                 op={**op,"_batch_spawned":list(batch_spawned)}

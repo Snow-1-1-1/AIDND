@@ -420,6 +420,71 @@ def dragon_interaction_bonus(card,state,target,ability,bonus):
     return bonus
 
 
+_OBSTACLE_GENERIC = frozenset({"检定","属性","技能","尝试","行动","考验","判定","结果","失败","成功"})
+
+
+def _obstacle_tokens(text):
+    clean = re.sub(r"[^\u3400-\u9fff]+", "", str(text or ""))
+    return {clean[i:i+2] for i in range(len(clean)-1) if clean[i:i+2] not in _OBSTACLE_GENERIC}
+
+
+def _track_obstacle_attempt(updated, op, ability, skill, dc, reason, succeeded):
+    if updated.get("combat",{}).get("active") or op.get("save") or op.get("hidden") or dc is None:
+        return
+    if op.get("actor","hero") not in updated.get("party",{}):
+        return
+    location = str(updated.get("scene_location") or "").strip()
+    now = int(updated.get("minutes") or 0)
+    skill_key = skill or ability
+    label = str(reason or skill_key)[:80]
+    tokens = _obstacle_tokens(label)
+    existing = updated.get("obstacle_attempts")
+    if not isinstance(existing, list):
+        if succeeded:
+            return
+        existing = []
+        updated["obstacle_attempts"] = existing
+    # Prune entries older than 24 hours.
+    kept = [e for e in existing if isinstance(e, dict) and now - int(e.get("at", 0)) <= 1440]
+    match_idx = None
+    for idx in range(len(kept) - 1, -1, -1):
+        entry = kept[idx]
+        if entry.get("location") != location:
+            continue
+        age = now - int(entry.get("at", 0))
+        if age > 60:
+            continue
+        same_skill = entry.get("ability") == ability and entry.get("skill") == skill_key
+        prev_tokens = set().union(*(_obstacle_tokens(r) for r in entry.get("reasons", []))) if tokens else set()
+        shared_subject = bool(tokens and prev_tokens and tokens.intersection(prev_tokens))
+        same_physical_dc = (age <= 30 and entry.get("dc") == dc
+                            and ability in {"str", "dex"} and entry.get("ability") in {"str", "dex"})
+        if same_skill or shared_subject or same_physical_dc:
+            match_idx = idx
+            break
+    if succeeded:
+        if match_idx is not None:
+            kept.pop(match_idx)
+        updated["obstacle_attempts"] = kept[-12:]
+        return
+    if match_idx is not None:
+        entry = dict(kept[match_idx])
+        entry["fails"] = int(entry.get("fails", 0)) + 1
+        entry["at"] = now
+        entry["dc"] = dc
+        entry["ability"] = ability
+        entry["skill"] = skill_key
+        reasons = list(entry.get("reasons", []))
+        if label and (not reasons or reasons[-1] != label):
+            reasons.append(label)
+        entry["reasons"] = reasons[-4:]
+        kept[match_idx] = entry
+    else:
+        kept.append({"location": location, "ability": ability, "skill": skill_key,
+                     "dc": dc, "fails": 1, "reasons": [label] if label else [], "at": now})
+    updated["obstacle_attempts"] = kept[-12:]
+
+
 def resolve_check(updated,op,out,ranger_context=None,*,opposed=False):
     from engine import knowledge_domain
     card=actor(updated,op.get("actor","hero"))
@@ -485,6 +550,8 @@ def resolve_check(updated,op,out,ranger_context=None,*,opposed=False):
             if tool in knowledge_domain.VEHICLE_REFS:updated["rolls"][-1]["vehicle_source"]=knowledge_domain.VEHICLE_REFS[tool]
         if enemy:updated["rolls"][-1]["ranger_enemy_source"]=rules_ranger.ENEMY
         if trained_terrain:updated["rolls"][-1]["ranger_terrain_source"]=rules_ranger.EXPLORER
+    if not opposed and dc is not None and isinstance(last, bool):
+        _track_obstacle_attempt(updated, op, ability, skill, dc, op.get("reason") or skill or tool or "属性检定", last)
     return updated["rolls"][-1] if opposed else last
 
 

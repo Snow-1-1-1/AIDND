@@ -1,4 +1,5 @@
 from engine import checks
+from engine import entourage
 from engine import initiative
 from engine import rules_beasts
 from engine import rules_conditions
@@ -26,7 +27,7 @@ TERRAIN="dmg:r84-1596"
 TRACK="dmg:r179-1146"
 RANGER="phb:r91-344"
 OP="travel"
-SCHEMA="""travel 是战斗外的陆上徒步行程。pace=快速/正常/慢速，hours 或 minutes 或 days 或 miles 四选一，使用所选时间栏。mode 默认 walk，迷失后可用 recover 主动花时间寻路，track 独立处理判迹；丢失踪迹后的重新搜索传 mode:retrack。destination 可为空，也可只作目标，途中任何分岔、危险或决定处可结束本段。已知路程可传 route_miles、route_quote（已给出的模组或以往主持已说出口的原句，含起终点及里数），没有依据就保留目的地为未抵达，不能把玩家自称的距离当事实。新目的地或绕行时先阐明路线。party 默认结伴的在世队员。terrain 用书中地名，difficult:true 表示困难地形。沿明确道路/商道/大路/官道/河流，或沿角色此前刚走过并已熟知的原路/小径往返时，必须填 road:true 且无需另派 navigate 或做野外导航检定；仅在无路荒野或陌生密林越野穿行时才派 navigate:角色位；有太阳或星星可见传 sky_visible:true，准确区域地图需用 map_item 填真实持有的物品。超过每日8小时默认就地停步，只有玩家决定强行军才传 push_on:true。慢步且有遮蔽时可传 stealth:true。tracking={actor,surface:雪地/草地/石地等,days_old,clues,obvious,no_signs,indoors}；可随 travel 分工追踪，单独首次判迹无需虚增时间。二次寻迹在户外花一小时、室内十分钟。旅行自己计时，不用另外 advance；采集通过 forage 记录，装载和饮食通过 provisions 入账。"""
+SCHEMA="""travel 是战斗外的陆上徒步行程。pace=快速/正常/慢速，hours 或 minutes 或 days 或 miles 四选一，使用所选时间栏。mode 默认 walk，迷失后可用 recover 主动花时间寻路，track 独立处理判迹；丢失踪迹后的重新搜索传 mode:retrack。destination 可为空，也可只作目标，途中任何分岔、危险或决定处可结束本段。已知路程可传 route_miles、route_quote（已给出的模组或以往主持已说出口的原句，含起终点及里数），没有依据就保留目的地为未抵达，不能把玩家自称的距离当事实。新目的地或绕行时先阐明路线。party 默认结伴的在世队员。terrain 用书中地名，difficult:true 表示困难地形。沿明确道路/商道/大路/官道/河流，或沿角色此前刚走过并已熟知的原路/小径往返时，必须填 road:true 且无需另派 navigate 或做野外导航检定；仅在无路荒野或陌生密林越野穿行时才派 navigate:角色位；有太阳或星星可见传 sky_visible:true，准确区域地图需用 map_item 填真实持有的物品。超过每日8小时默认就地停步，只有玩家决定强行军才传 push_on:true；若上下文已有「行军满八小时待确认」且 travel_push_on 为 push，表示玩家已确认继续强行军，须直接提交 travel(..., push_on:true) 推进下一段（未指明时长可取 hours:1），不要空动作反复追问。慢步且有遮蔽时可传 stealth:true。tracking={actor,surface:雪地/草地/石地等,days_old,clues,obvious,no_signs,indoors}；可随 travel 分工追踪，单独首次判迹无需虚增时间。二次寻迹在户外花一小时、室内十分钟。旅行自己计时，不用另外 advance；采集通过 forage 记录，装载和饮食通过 provisions 入账。"""
 ALIASES={"森林":"森林","丛林":"森林","林地":"森林","密林":"森林","雪原":"极地","沙漠":"荒漠","山脉":"山地","山峦":"山地","田野":"农场","草地":"草原"}
 PACE_ALIAS={"快":"快速","快步":"快速","普通":"正常","常速":"正常","慢":"慢速","缓慢":"慢速"}
 REQUEST=re.compile(r"(?:继续|接着)赶|驾车去|旅行|远行|行军|赶路|赶往|徒步|步调|启程|上路|沿路|沿途|前往|一路向|出发去|动身去|步行|野外导航|辨认方向|寻路|追踪|循迹|搜寻踪迹|(?:沿|顺着|跟着).{0,12}(?:脚印|血迹|踪迹|走|前进)|(?:继续|接着|往前)(?:走|赶路|前进)|(?:走|跋涉|穿行).{0,6}(?:里|英里|小时|分钟|半天|一天)")
@@ -39,9 +40,36 @@ def relevant(text):
     return bool(REQUEST.search(str(text)) or re.search(r"(?:驾车|赶车|驾驶.{0,9}车|驾着.{0,7}车|赶着.{0,7}车|握住缰绳|亲自执缰).{0,55}(?:上路|赶路|路程|出城|出发|小径|公路|远行|驶往|驶向|前往|沿路)",str(text)))
 
 
+def march_limit_pending(state):
+    """Return active 8-hour march stop metadata if any active party member is still at the limit."""
+    if not isinstance(state, dict):
+        return None
+    travel = state.get("travel") or {}
+    pending = travel.get("pending_march_limit")
+    if not isinstance(pending, dict):
+        return None
+    now = state.get("minutes", 0)
+    march = travel.get("march") or {}
+    party_ids = {
+        c.get("id") for c in state.get("party", {}).values()
+        if isinstance(c, dict) and c.get("status") == "alive"
+    }
+    still_at_limit = any(
+        pid in party_ids and isinstance(row, dict)
+        and now < row.get("start", 0) + 1440 - 0.00001
+        and row.get("minutes", 0) >= 480 - 0.001
+        for pid, row in march.items()
+    )
+    return pending if still_at_limit else None
+
+
 def accepts_forced_march(ctx, *, at_limit=False):
-    """Only explicit endurance or a response to a previous eight-hour stop can commit the group."""
-    if ctx is None or "request" not in ctx:return True
+    """Semantic travel_push_on takes primary authority; phrase check remains only as legacy fallback."""
+    if ctx is None:return True
+    semantic=ctx.get("travel_push_on")
+    if semantic=="push":return True
+    if semantic=="stop":return False
+    if "request" not in ctx:return True
     from books.book_tables import NUM, integer
     text=ctx["request"]
     if re.search(r"(?:不|别|不要|拒绝)(?:再|想|打算)?(?:强行军|硬撑|冒险|继续走|继续赶路)|(?:走满|最多|满)(?:八|8)小时.{0,8}(?:就停|便停|扎营)|不超过(?:八|8)小时|(?<!不)(?:扎营|宿营|歇脚|过夜|停下来休息|原地休息)",text):return False
@@ -470,7 +498,7 @@ def apply(state,op,out,sources,ctx=None):
     if op.get("transport") not in (None,"步行","foot"):
         vehicle=op["transport"]
         checks.require(isinstance(vehicle,str) and vehicle in {"客车","货车","四轮货车","马车","牛车"},"此行程适用于徒步或有依据的陆上车辆。")
-        known=any(state["party"][k].get("inventory",{}).get(vehicle,0)>0 for k in party)
+        known=any(state["party"][k].get("inventory",{}).get(vehicle,0)>0 for k in party) or entourage.has_following_vehicle(state,vehicle,(ctx or {}).get("origin",""))
 
         if lost and not adventure_hooks.for_campaign(state).route_record(state).get("robbed") and adventure_hooks.for_campaign(state).transport_available(state,(ctx or {}).get("origin","")):
             wording=r"(?:把|将).{0,8}"+vehicle+r".{0,5}(?:交给|借给|托付给)你|(?:你|你们).{0,10}(?:驾着|赶着|驾驶|掌着|拿到了).{0,6}"+vehicle
@@ -501,7 +529,11 @@ def apply(state,op,out,sources,ctx=None):
     else:
         unit,value=measure(op)
         at_limit=any(row["minutes"]>=480-.001 for row in march_windows(state,party).values())
-        op={**op,"pace":pace,"push_on":op.get("push_on") is True and accepts_forced_march(ctx,at_limit=at_limit)}
+        pending_limit=bool(march_limit_pending(state))
+        semantic_push=(ctx or {}).get("travel_push_on")=="push"
+        push_allowed=accepts_forced_march(ctx,at_limit=at_limit or pending_limit)
+        effective_push=(op.get("push_on") is True or (semantic_push and op.get("push_on") is not False and (at_limit or pending_limit))) and push_allowed
+        op={**op,"pace":pace,"push_on":effective_push}
         approx={"minutes":value,"hours":value*60,"days":value*480,
                 "miles":value*60/pace_rows(library._ready)[pace][1]}[unit]
         old_terrain=route.get("ranger_terrain",{})
@@ -536,6 +568,11 @@ def apply(state,op,out,sources,ctx=None):
 
                 town_limit=adventure_hooks.for_campaign(state).destination_limit(state,route,party,ctx)
         moved,_,stopped=advance_leg(state,op,party,route,unit,value,rangers,out,waypoint if waypoint is not None else town_limit)
+        if stopped==MARCH_LIMIT_NOTICE:
+            state["travel"]["pending_march_limit"]={"at":state["minutes"],"location":route["location"],
+                                                    "destination":route.get("destination",""),"party":list(party)}
+        elif moved:
+            state["travel"].pop("pending_march_limit",None)
         walked=prior+route.get("last_walk_minutes",0)
         if terrain and moved and any(ranger.ground(state["party"][k],terrain,ctx) for k in party):
             route["ranger_terrain"]={"terrain":terrain,"until":state["minutes"],"minutes":walked}
@@ -563,6 +600,11 @@ def apply(state,op,out,sources,ctx=None):
                     c["travel_location"]=route["location"];c["travel_separated"]="hero" not in party
                 elif "hero" in party and not c.get("travel_separated"):
                     c["travel_location"]=(ctx or {}).get("origin") or route["origin"];c["travel_separated"]=True
+            if "hero" in party:
+                on_foot=op.get("transport") in ("步行","foot") or bool(re.search(r"(?:货车|牛车|马车).{0,8}(?:留在|留下|停在|留给)|弃车|我独自徒步",(ctx or {}).get("request","")))
+                entourage.sync_location(state,(ctx or {}).get("origin") or route["origin"],route["location"],move_vehicles=not on_foot)
+                if op.get("transport") not in (None,"步行","foot"):
+                    entourage.ensure_vehicle(state,op["transport"],location=route["location"])
         tasked={op.get("navigate")}
         if op.get("forage"):
             supply.forage(state,op["forage"],party,pace,terrain,rangers,forage_origin,route["location"],moved,out,sources,ctx)
@@ -585,6 +627,15 @@ def apply(state,op,out,sources,ctx=None):
         state["travel"]["last"].update(watchers=route["watchers"],stealth_attempted=bool(op.get("stealth")))
         if op.get("transport") not in (None,"步行","foot"):
             state["travel"]["last"]["transport"]=op["transport"]
+        elif "hero" in party and op.get("transport") not in ("步行","foot"):
+            active_v=entourage.following_vehicles(state)
+            if active_v:
+                state["travel"]["last"]["transport"]=active_v[0]["name"]
+        if "hero" in party:
+            if active_v:=entourage.following_vehicles(state):
+                state["travel"]["last"]["vehicles"]=[v["name"] for v in active_v]
+            if active_e:=entourage.following_entourage(state):
+                state["travel"]["last"]["entourage"]=[m["name"] for m in active_e]
     if not moved and state.get("road_journey",{}).get("section"):
         state["travel"]["last"]["road_section"]=state["road_journey"]["section"]
     if ranger_note:state["travel"]["last"]["ranger_trail"]=ranger_note
@@ -611,7 +662,7 @@ def context(ctx):
     from engine import rules_research
     from engine import rules_web
     road_context=adventure_hooks.for_campaign(ctx).travel_context(ctx)
-    return {"ranger_scene":ranger.scene_context(ctx),"web_terrain":rules_web.local_facts(ctx,ctx.get("当前地点","")),**road_context,**rules_research.context(ctx),"downtime_epoch":ctx.get("当前主角视角编号",0),"arcane_facts":arcane_facts,"witnessed_transfers":witnessed,"origin":ctx.get("当前地点",""),"witness_location":ctx.get("当前地点",""),"routes":scenes,"request":ctx.get("输入",""),"last_scene":last_scene}
+    return {"ranger_scene":ranger.scene_context(ctx),"web_terrain":rules_web.local_facts(ctx,ctx.get("当前地点","")),**road_context,**rules_research.context(ctx),"downtime_epoch":ctx.get("当前主角视角编号",0),"arcane_facts":arcane_facts,"witnessed_transfers":witnessed,"origin":ctx.get("当前地点",""),"witness_location":ctx.get("当前地点",""),"routes":scenes,"request":ctx.get("输入",""),"last_scene":last_scene,"travel_push_on":ctx.get("travel_push_on")}
 
 
 def anchor_scene(draft,ctx,state,plan):

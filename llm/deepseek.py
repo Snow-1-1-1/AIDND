@@ -89,16 +89,53 @@ def open_response(req, *, timeout):
         raise
 
 
+def _disable_thinking(base, model):
+    flag = os.environ.get("MODEX_REVIEWER_DISABLE_THINKING")
+    if flag is not None and flag.strip() != "":
+        return flag.strip().lower() in ("1", "true", "yes", "on")
+    return "deepseek" in f"{base} {model}".lower()
+
+
+def _retry_delay(cause, attempt):
+    if isinstance(cause, urllib.error.HTTPError) and cause.headers:
+        raw = cause.headers.get("Retry-After")
+        if raw is not None:
+            try:
+                sec = float(str(raw).strip())
+                if sec > 0:
+                    return min(sec, 15.0)
+            except ValueError:
+                pass
+    return min(8.0, 0.8 * (2 ** attempt))
+
+
 def ask(system, payload, *, temperature=0.45, stage="主持", max_tokens=6500):
-    for attempt in range(3):
+    for attempt in range(4):
         try:
             return _request(system,payload,temperature=temperature,stage=stage,max_tokens=max_tokens)
         except ModelError as exc:
             cause=exc.__cause__
+            is_429=isinstance(cause,urllib.error.HTTPError) and cause.code==429
             transient=cause.code in {408,429,500,502,503,504} if isinstance(cause,urllib.error.HTTPError) else isinstance(cause,(OSError,http.client.HTTPException))
-            limit=2 if isinstance(cause,json.JSONDecodeError) else 1 if transient else 0
+            limit=3 if is_429 else 2 if isinstance(cause,json.JSONDecodeError) else 1 if transient else 0
             if attempt>=limit:raise
-            time.sleep(.6)
+            time.sleep(_retry_delay(cause,attempt))
+
+
+def _parse_json_object(raw):
+    if not isinstance(raw, str):
+        raise ValueError("响应正文非字符串")
+    text = raw.strip()
+    if text.startswith("```"):
+        first_nl = text.find("\n")
+        if first_nl != -1:
+            text = text[first_nl + 1:]
+        if text.endswith("```"):
+            text = text[:-3].strip()
+    result = json.loads(text)
+    if not isinstance(result, dict):
+        raise ValueError("响应 JSON 须为对象")
+    return result
 
 
 def _request(system, payload, *, temperature, stage, max_tokens):
@@ -106,15 +143,18 @@ def _request(system, payload, *, temperature, stage, max_tokens):
     if not key:
         raise ModelError("缺少 MODEX_REVIEWER_API_KEY，请配置环境变量并重启服务。")
     base = os.environ.get("MODEX_REVIEWER_BASE_URL", "https://api.deepseek.com").rstrip("/")
+    model = os.environ.get("MODEX_REVIEWER_MODEL_ID", "deepseek-flash")
     if "json" not in system.lower():
         system+="\n请返回一个 JSON 对象。"
     body = {
-        "model": os.environ.get("MODEX_REVIEWER_MODEL_ID", "deepseek-flash"),
+        "model": model,
         "messages": [{"role": "system", "content": system}, {
             "role": "user", "content": json.dumps(ordered_payload(payload), ensure_ascii=False)}],
         "response_format": {"type": "json_object"}, "max_tokens": max_tokens,
-        "temperature": temperature, "thinking": {"type": "disabled"},
+        "temperature": temperature,
     }
+    if _disable_thinking(base, model):
+        body["thinking"] = {"type": "disabled"}
     req = urllib.request.Request(base + "/chat/completions", json.dumps(body).encode(),
                                  {"Content-Type": "application/json", "Authorization": "Bearer " + key})
     started = time.perf_counter()
@@ -133,19 +173,17 @@ def _request(system, payload, *, temperature, stage, max_tokens):
                 raise ValueError("响应缺少有效的候选回复")
         if reply.get("finish_reason") == "length":
             raise ModelError("主持回复超长，请重试本回合。")
-        result = json.loads(reply["message"]["content"])
-        if not isinstance(result, dict):
-            raise ValueError()
+        result = _parse_json_object(reply["message"]["content"])
         ok = True
         return result
     except urllib.error.HTTPError as exc:
         if exc.code==402:
-            raise AccountError("DeepSeek 返回 HTTP 402，当前 MODEX 配置的账户或网关未接受这次付费调用。请检查余额、套餐或额度。恢复后可继续同一回合。",exc.code) from exc
+            raise AccountError("模型服务返回 HTTP 402，当前 MODEX 配置的账户或网关未接受这次付费调用。请检查余额、套餐或额度。恢复后可继续同一回合。",exc.code) from exc
         if exc.code in (401,403):
-            raise AccountError(f"DeepSeek 返回 HTTP {exc.code}，请检查 MODEX 凭证和所选模型的访问权限。配置恢复后可继续同一回合。",exc.code) from exc
-        raise ModelError(f"DeepSeek 返回 HTTP {exc.code}。可从本回合继续。") from exc
+            raise AccountError(f"模型服务返回 HTTP {exc.code}，请检查 MODEX 凭证和所选模型的访问权限。配置恢复后可继续同一回合。",exc.code) from exc
+        raise ModelError(f"模型服务返回 HTTP {exc.code}。可从本回合继续。") from exc
     except (OSError, http.client.HTTPException, ValueError, LookupError, TypeError) as exc:
-        raise ModelError("DeepSeek 连接或响应格式异常，可从本回合继续。") from exc
+        raise ModelError("模型服务连接或响应格式异常，可从本回合继续。") from exc
     finally:
         callback = _observer.get()
         if callback:

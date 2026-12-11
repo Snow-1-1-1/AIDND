@@ -790,6 +790,9 @@ def defeat(state,out,*,settling=False):
     shipment=adventure_delivery.ledger(state)
     wagon=adventure_delivery.wagon_here(state,SITE) if shipment else site.get("wagon",True)
     if wagon and shipment:shipment.update(custody="stolen",cargo="missing",location="")
+    if wagon:
+        from engine import entourage
+        entourage.release_matching(state,"货车",reason="在路上战败被劫走")
     record(state).update(robbed={"coins":loot,"wagon":"被带离弯道" if wagon else "未随行","at":now},active_ambush=False)
     note="路上再度安静下来。醒来时，"+("货车不见了。" if wagon else "路上已没人影。")+("身上的钱袋也被搜走了。" if any(loot.values()) else "")
     out.append(note)

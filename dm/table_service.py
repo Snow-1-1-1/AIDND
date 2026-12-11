@@ -14,7 +14,9 @@ from books import adventure_registry as registry, library
 from books.table_store import attach, legacy, lobby, lookup, roster_db, scope, sync
 from view import reference_service
 
+READ_OPS=frozenset({"snapshot","reference","references","catalog"})
 _pools={}
+_read_pools={}
 _lock=threading.Lock()
 
 def initialize():
@@ -118,11 +120,17 @@ def _execute(table,operation,args):
 def call(save,operation,*args):
     table=lookup(save);book=table["campaign_id"]
     with _lock:
-        if book not in _pools:_pools[book]=ProcessPoolExecutor(1,initializer=_worker,initargs=(book,))
-        pool=_pools[book]
+        if operation in READ_OPS:
+            if book not in _read_pools:_read_pools[book]=ProcessPoolExecutor(2,initializer=_worker,initargs=(book,))
+            pool=_read_pools[book]
+        else:
+            if book not in _pools:_pools[book]=ProcessPoolExecutor(1,initializer=_worker,initargs=(book,))
+            pool=_pools[book]
     return pool.submit(_execute,table,operation,args).result()
 
 
 def shutdown():
-    for pool in _pools.values():pool.shutdown()
-    _pools.clear()
+    with _lock:
+        for pool in (*_pools.values(),*_read_pools.values()):pool.shutdown()
+        _pools.clear()
+        _read_pools.clear()

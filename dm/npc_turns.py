@@ -22,16 +22,8 @@ def npc_actions(ctx, state, key, feedback):
     if rules_sleep.sleeping(checks.actor(state,key)):return []
 
 
-    lost=worldbook.is_lost(state)
-    if lost and not feedback and (kennel:=adventure_hooks.for_campaign(state).adventure_kennel.tactics(state,key)) is not None:return kennel
-
-    if lost and not feedback and (bridge:=adventure_hooks.for_campaign(state).adventure_bridge.tactics(state,key)) is not None:return bridge
-    if lost and (retreat:=adventure_hooks.for_campaign(state).adventure_road.last_raider_turn(state,key)):return retreat
-    if lost and not feedback:
-
-        if (local:=adventure_hooks.for_campaign(state).adventure_lookout.tactics(ctx,state,key)) is not None:return local
-        attack=adventure_hooks.for_campaign(state).adventure_road.opening_tactics(state,key,ctx)
-        if attack is not None:return attack
+    if (tactic:=adventure_hooks.for_campaign(state).npc_tactics(ctx,state,key,feedback)) is not None:
+        return tactic
     if state["enemies"].get(key,{}).get("allied_mount"):
         animal=state["enemies"][key]
         orders=animal.get("mount_orders") if rules_feat_support.rider_of(state,key) and not feedback else []

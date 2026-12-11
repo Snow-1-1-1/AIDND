@@ -46,6 +46,40 @@ def retry_context(text,state,recent):
     return {"可对照的已公开旧门槛（须另掷本次）":candidates} if candidates else {}
 
 
+def fail_forward_context(state, location):
+    """Project consecutive non-combat obstacle failures into Planner & Narrator context."""
+    attempts = state.get("obstacle_attempts") or []
+    if not attempts:
+        return {}
+    now = int(state.get("minutes") or 0)
+    place = str(location or state.get("scene_location") or "").strip()
+    active = [
+        {
+            "技能": e.get("skill") or e.get("ability") or "",
+            "上次DC": e.get("dc"),
+            "连续失败次数": int(e.get("fails", 0)),
+            "近期尝试": list(e.get("reasons", []))[-4:],
+        }
+        for e in attempts
+        if isinstance(e, dict)
+        and int(e.get("fails", 0)) >= 1
+        and (not place or e.get("location") == place)
+        and now - int(e.get("at", 0)) <= 120
+    ]
+    if not active:
+        return {}
+    out = {"当前地点受阻与连续失败记录": active}
+    if any(row["连续失败次数"] >= 2 for row in active):
+        out["连续失败破局要求（Fail-Forward）"] = (
+            "玩家在同一障碍已连续失败 2 次及以上。严禁继续原地复读「毫无松动/还是打不开，再想别的法子」。"
+            "规则裁判与叙事主持必须在本轮实质改变局势——三选一："
+            "(1) 若玩家换了合理新方法或新工具，允许降低难度或给予优势并明确推进；"
+            "(2) 带代价推进（强行打开/通过但付出时间、响动惊动周围、擦伤或工具受损等明确后果）；"
+            "(3) 明确宣告此路/此法行不通，并主动揭示一条可感知的替代路线、新线索或旁侧入口，打破僵局。"
+        )
+    return out
+
+
 class MissingCheck(ValueError):pass
 
 

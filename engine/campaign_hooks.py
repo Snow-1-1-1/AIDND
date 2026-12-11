@@ -95,6 +95,67 @@ class DefaultCampaignHooks:
     def manages_site(self, site):
         return False
 
+    # Lifecycle hooks consumed polymorphically by dm/ so non-default campaigns never need is_lost branches.
+    def preparing_commission(self, state, world, request):
+        return False
+
+    def planned_departure(self, state, ops, ctx):
+        return False
+
+    def guard_plan(self, new_state, ops, ctx):
+        return None
+
+    def vehicle_unavailable_reply(self, state, world, ctx):
+        return None
+
+    def npc_tactics(self, ctx, state, key, feedback):
+        return None
+
+    def is_entrusted_item(self, item, text, state, world):
+        return False
+
+    def scene_references(self, state, world, text):
+        return []
+
+    def enrich_context(self, engine, state, world, text):
+        return None, {}
+
+    def frame_context(self, ctx, world):
+        return ctx
+
+    def post_frame_context(self, ctx, world):
+        return ctx
+
+    def validate_scene_pre(self, draft, ctx, state):
+        return None
+
+    def validate_scene_post(self, ctx, draft, state, ops, rolls):
+        return None
+
+    def turn_override_scene(self, ctx, state, plan, public):
+        return None
+
+    def travel_waypoint_scene(self, state, ctx, plan):
+        return None
+
+    def road_scene_draft(self, plan, public):
+        return None
+
+    def observation_permissions(self, ctx):
+        return None
+
+    def opening_create_frame(self, request, ctx, ops, public, starts_adv):
+        return None, None
+
+    def public_risk(self, ctx, after, risk):
+        return risk
+
+    def reconcile_post_scene(self, after, ctx, plan, draft, outcomes):
+        return None
+
+    def fallback_opening(self, after):
+        return None
+
 
 DEFAULT = DefaultCampaignHooks()
 PLUGINS = {}

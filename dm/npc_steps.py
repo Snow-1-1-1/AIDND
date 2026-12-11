@@ -25,7 +25,7 @@ def npc_step(ctx, ck, recent=()):
     key = c["order"][c["index"]]
     party_lives = any(state["party"][k]["status"] in ("alive","dying") for k in c["actors"] if k in state["party"])
     hostile_lives = any(state["enemies"][k]["status"]=="alive" and not state["enemies"][k].get("allied_mount") for k in c["actors"] if k in state["enemies"])
-    if worldbook.is_lost(state) and adventure_hooks.for_campaign(state).adventure_road.defeat(state,ck["outcomes"],settling=True):return False
+    if adventure_hooks.for_campaign(state).settle_defeat(state,ck["outcomes"]):return False
     if not party_lives or not hostile_lives:
         ck["outcomes"].extend(transactions.apply(state,[{"op":"end_combat"}],ck["sources"]))
         return False

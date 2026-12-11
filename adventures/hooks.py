@@ -114,6 +114,149 @@ class LostMineHooks(DefaultCampaignHooks):
     def manages_site(self, site):
         return site in {self.adventure_lookout.KEY,self.adventure_kennel.KEY,self.adventure_bridge.KEY}
 
+    def preparing_commission(self, state, world, request):
+        return self.adventure_road.preparing_commission(state, world, request)
+
+    def planned_departure(self, state, ops, ctx):
+        return self.adventure_road.planned_departure(state, ops, ctx)
+
+    def guard_plan(self, new_state, ops, ctx):
+        self.adventure_road.guard_spawns(new_state, ops, ctx)
+        self.adventure_lookout.guard_plan(new_state, ops, ctx)
+        self.adventure_kennel.guard_plan(new_state, ops, ctx)
+        self.adventure_bridge.guard_plan(new_state, ops, ctx)
+        self.adventure_delivery.guard_plan(new_state, ops, ctx)
+
+    def vehicle_unavailable_reply(self, state, world, ctx):
+        if not world or not self.adventure_road.wants_reins(ctx["输入"]):
+            return None
+        here = world["location"]
+        anchor = self.adventure_road._departure(world)
+        note = f"你现在位于{here}，这里还没有确认可供你驾驶的车辆。"
+        if anchor and anchor["location"] != here and self.adventure_road._toward_commission(ctx["输入"]):
+            note += f"你当初接车的地点是{anchor['location']}。你要先回那里查看货车吗？"
+        else:
+            note += "你打算去哪里取车？"
+        return note
+
+    def npc_tactics(self, ctx, state, key, feedback):
+        if not feedback and (kennel := self.adventure_kennel.tactics(state, key)) is not None:
+            return kennel
+        if not feedback and (bridge := self.adventure_bridge.tactics(state, key)) is not None:
+            return bridge
+        if retreat := self.adventure_road.last_raider_turn(state, key):
+            return retreat
+        if not feedback:
+            if (local := self.adventure_lookout.tactics(ctx, state, key)) is not None:
+                return local
+            attack = self.adventure_road.opening_tactics(state, key, ctx)
+            if attack is not None:
+                return attack
+        return None
+
+    def is_entrusted_item(self, item, text, state, world):
+        return self.adventure_road.entrusted_wagon(item, text, state, world)
+
+    def scene_references(self, state, world, text):
+        refs = []
+        if self.adventure_road.context(state, world["location"]):
+            refs.extend(self.adventure_road.sources())
+        refs.extend(self.adventure_trail.references(state, world, text))
+        refs.extend(self.adventure_bridge.references(world["location"]))
+        if world["location"] in self.adventure_kennel.PLACES:
+            refs.extend(self.adventure_kennel.sources())
+        if world["location"] in self.adventure_lookout.PLACES:
+            refs.extend(self.adventure_lookout.sources())
+        return refs
+
+    def enrich_context(self, engine, state, world, text):
+        import re
+        wagon = {}
+        site = self.adventure_road.context(state, world["location"])
+        if lookout := self.adventure_lookout.context(state, world["location"]):
+            engine["洞口当前实况"] = lookout
+        if den := self.adventure_kennel.context(state, world["location"]):
+            engine["东侧小室实况"] = den
+        if passage := self.adventure_bridge.context(state, world["location"]):
+            engine["洞内溪道实况"] = passage
+        if trail := self.adventure_trail.context(state, world["location"]):
+            engine["小径的实况"] = trail
+        if "无冬城" in world["location"] and re.search(r"车|护送|缰绳|出发|问路|怎么走|路线", text):
+            wagon["受托货车仍可用"] = self.adventure_road.wagon_offered(world)
+            if anchor := self.adventure_road._departure(world):
+                wagon["已见证的原货车出发地"] = anchor["location"]
+        if self.adventure_delivery.shop_location(world["location"]):
+            wagon["商行规则"] = self.adventure_delivery.SCHEMA
+        return site, wagon
+
+    def frame_context(self, ctx, world):
+        self.adventure_opening.frame(ctx, world)
+        return ctx
+
+    def post_frame_context(self, ctx, world):
+        return self.adventure_mine_route.guidance(self.adventure_threshold.frame(ctx, world), world)
+
+    def validate_scene_pre(self, draft, ctx, state):
+        self.adventure_threshold.validate(draft, ctx, state)
+        self.adventure_opening.validate(draft, ctx)
+        journey_miles = self.adventure_road.validate_journey(draft, ctx, state)
+        self.wagon_observation.validate(draft, ctx)
+        self.adventure_mine_route.validate(draft, ctx, state)
+        return journey_miles
+
+    def validate_scene_post(self, ctx, draft, state, ops, rolls):
+        self.adventure_kennel.validate_scene(ctx, draft, state, ops, rolls)
+        self.adventure_bridge.validate(ctx, draft, state, ops, rolls)
+
+    def turn_override_scene(self, ctx, state, plan, public):
+        return self.adventure_bridge.turn_scene(ctx, state, plan, public)
+
+    def travel_waypoint_scene(self, state, ctx, plan):
+        if any(op.get("op") == "travel" for op in plan.get("ops", [])):
+            return self.adventure_road.waypoint_scene(state, ctx)
+        return None
+
+    def road_scene_draft(self, plan, public):
+        if not plan.get("road_scene"):
+            return None
+        draft = plan["road_scene"]
+        if any(line.startswith("路上再度安静下来。醒来时，") for line in public):
+            ending = next(line for line in public if line.startswith("路上再度安静下来。醒来时，"))
+            draft = {**draft, "observations": draft["observations"] + "\n\n" + ending}
+            draft["memories"] = [*draft["memories"], {"kind": "event", "topic": "丢失的货车", "text": ending, "witness": ending, "source": "现场", "audience": "hero"}]
+        return draft
+
+    def observation_permissions(self, ctx):
+        return self.wagon_observation.permissions(ctx)
+
+    def opening_create_frame(self, request, ctx, ops, public, starts_adv):
+        if ctx.get("当前地点") != "冒险启程前" or not any(o.get("op") == "create" for o in ops):
+            return None, None
+        if all(o.get("op") in ("create", "character_detail", "equip", "prepare") for o in ops) and not starts_adv:
+            return {"observations": "\n".join(public + ["角色卡已备好。准备好时，你可以告诉我从哪里开始冒险。"]),
+                    "minutes": 0, "location": ctx["当前地点"], "memories": [], "canonical_scene": True}, None
+        hooks = [h for h in request["资料摘录"] if h["kind"] == "campaign" and "在凡达林见我" in h["title"]]
+        if hooks:
+            request["资料摘录"] = [h for h in request["资料摘录"] if h["kind"] != "campaign"] + hooks[:1]
+            request["场景边界"] = "开局只演出眼前的委托和起点。人物仍在出发地；玩家没有决定沿哪条路旅行。提一句队伍准备好了，将下一个决定交还玩家。账本中的个人行囊与受托运送的整车货物是不同财产。"
+            return None, 0
+        return None, None
+
+    def public_risk(self, ctx, after, risk):
+        return self.adventure_bridge.public_risk(ctx, after, risk)
+
+    def reconcile_post_scene(self, after, ctx, plan, draft, outcomes):
+        self.adventure_bridge.reconcile(after, draft, outcomes)
+        self.adventure_road.track_scene(after, ctx, plan, draft)
+        self.adventure_lookout.observe(after, ctx, draft)
+        if not plan.get("road_scene"):
+            self.adventure_kennel.observe(after, ctx, draft)
+        self.adventure_delivery.observe(after, ctx, draft)
+        self.adventure_road.sync_campsite(after, ctx, plan, draft)
+
+    def fallback_opening(self, after):
+        return self.adventure_opening.standard_opening(after)
+
 PLUGINS["lost_mine"] = LostMineHooks("adventures.lost_mine", (
     "adventure_opening", "adventure_road", "adventure_trail", "adventure_kennel",
     "adventure_bridge", "adventure_lookout", "adventure_ledge", "adventure_delivery",

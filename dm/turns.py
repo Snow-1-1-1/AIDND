@@ -6,6 +6,7 @@ from dm import retrieval
 from engine import characters
 from engine import checks
 from engine import custody as custody_state
+from engine import entourage
 from engine import initiative
 from engine import rules_alarm
 from engine import rules_bardic
@@ -348,6 +349,7 @@ def _run(action_id, text):
             data = {"sources":sources,"recall":topic,"missing":missing,"mode":mode,"ground":isinstance(recall,dict),
                     "time_skip":recall.get("time_skip","none") if isinstance(recall,dict) else "none",
                     "position_limit":recall.get("position_limit") if isinstance(recall,dict) else None,
+                    "travel_push_on":recall.get("travel_push_on","none") if isinstance(recall,dict) else "none",
                     "operation_choices":recall.get("operation_choices",[]) if isinstance(recall,dict) else [],
                     "protocol_intents":recall.get("protocol_intents",[]) if isinstance(recall,dict) else [],
                     "route_hint":recall.get("route_hint","沿用") if isinstance(recall,dict) else "沿用"}
@@ -372,15 +374,21 @@ def _run(action_id, text):
             if lost and (road:=adventure_hooks.for_campaign(world).adventure_road.local_intent(text,state,world)) in {"resume","journey"}:
                 persistence.advance(action_id,stage,"initiative",local_actions.road_checkpoint(road,state,world,request=text))
                 continue
-            if rules_travel.relevant(text):
+            if rules_travel.relevant(text) or ck.get("travel_push_on")=="push" or rules_travel.march_limit_pending(state):
                 present={hit["id"] for hit in ck["sources"]}
-                ck["sources"].extend(hit for hit in rules_travel.references(text,state) if hit["id"] not in present)
+                travel_hits=rules_travel.references(text,state)
+                if not travel_hits and (ck.get("travel_push_on")=="push" or rules_travel.march_limit_pending(state)):
+                    travel_hits=[h for sid in (rules_travel.PACE,rules_travel.MARCH) if (h:=library.read(sid))]
+                ck["sources"].extend(hit for hit in travel_hits if hit["id"] not in present)
         ctx = retrieval.context(ck.get("bardic_original",text),recent,state,world,ck["sources"],ck.get("recall",""),position_limit=ck.get("position_limit")) if stage!="resolved" else {}
         if ck.get("wager"):ctx["本轮约定比赛"]=ck["wager"]
         ctx["operation_choices"]=ck.get("operation_choices",[])
         ctx["protocol_intents"]=ck.get("protocol_intents",[])
         ctx["time_skip"]=ck.get("time_skip","none")
         ctx["position_limit"]=ck.get("position_limit")
+        ctx["travel_push_on"]=ck.get("travel_push_on","none")
+        if march_pending:=rules_travel.march_limit_pending(state):
+            ctx["行军满八小时待确认"]=march_pending
         ctx["mode"]=ck.get("mode","行动")
         ctx["玩家选择的路线"]=ck.get("route_hint","沿用")
         if ck.get("missing"):
@@ -394,6 +402,9 @@ def _run(action_id, text):
                 plan,new_state,outcomes,rolls={"ops":[],"recap":True,"guidance":"复述已经约定的事实，保留玩家决定是否动身、接取或交付的权利。"},state,[],[]
             elif (ck.get("mode")=="交谈" and not narration.mechanical_request(text)
                     and "custody" not in ctx.get("protocol_intents",())
+                    and "entourage" not in ctx.get("protocol_intents",())
+                    and ck.get("travel_push_on")!="push"
+                    and not rules_travel.march_limit_pending(state)
                     and not custody_state.active_pending(state,world["location"],state.get("minutes",0))
                     and not spell_case.requested_spell(ctx,state)
                     and not state.get("combat",{}).get("active") and not ck.get("missing")):
@@ -460,8 +471,8 @@ def _run(action_id, text):
                 ctx["权威角色与战局"] = {k:v for k,v in after.items() if k not in ("concealed_threats","rolls","fallen","message_threads")}
                 ctx["新主角入场"] = "世界档案中先前的可见标志只属于前任。当前主角第一次来到这里；只有该主角实际观察到的事，或见证者在本次叙述中真正告诉他的情报，才能成为他的知识。不能替他说话。"
             ctx["_prior_secrets"]={m["topic"]:m for m in world["memories"] if m["kind"]=="secret" and not m.get("sealed")}
-            if lost and ck["plan"].get("risk"):
-                ck["plan"]["risk"]=adventure_hooks.for_campaign(world).adventure_bridge.public_risk(ctx,after,ck["plan"]["risk"])
+            if ck["plan"].get("risk"):
+                ck["plan"]["risk"]=adventure_hooks.for_campaign(world).public_risk(ctx,after,ck["plan"]["risk"])
             ctx["_engine_settled"]=after!=state
             ctx["_registered_story"]=world.get("story",[])
             if ck["plan"].get("concealed") and ck["plan"].get("observed_scene"):
@@ -478,15 +489,15 @@ def _run(action_id, text):
                     draft = narration.resolve(ctx,ck["plan"],ck["outcomes"],ck["rolls"],after,people=world.get("people",{}))
                 except narration.InvalidScene:
                     if world["location"]!="冒险启程前" or world.get("story") or not new_hero:raise
-                    if lost:
-                        opening=adventure_hooks.for_campaign(world).adventure_opening.standard_opening(after)
-                        if not opening:raise
+                    if opening:=adventure_hooks.for_campaign(world).fallback_opening(after):
                         ck["plan"].update(opening["plan"])
                         ck["sources"].extend(opening["sources"])
                         draft=opening["plan"]["road_scene"]
-                    else:
+                    elif not lost:
                         draft={"observations":worldbook.opening(world),"location":world["location"],
                                "canonical_scene":True,"minutes":0,"memories":[]}
+                    else:
+                        raise
             for key,threat in after.get("concealed_threats",{}).items():
                 worldbook.keep_threat(world,key,threat,action_id)
             if "_whispers" in draft:
@@ -498,7 +509,6 @@ def _run(action_id, text):
                 ck.update(draft=draft,world=world)
                 persistence.advance(action_id,stage,"resolved",ck)
                 continue
-            if lost:adventure_hooks.for_campaign(world).adventure_bridge.reconcile(after,draft,ck["outcomes"])
             if lore:=draft.pop("ranger_lore_evidence",None):
                 verified=rules_ranger.ordinary_lore(ctx,ck["plan"],after)
                 if verified and verified["ranger_lore_evidence"]==lore:
@@ -508,13 +518,7 @@ def _run(action_id, text):
                 quote=ref["text"].split("面对某件事情时",1)[0].partition("Gaining Inspiration")[2].strip()
                 ck["evidence"]=[*ck["plan"].get("verified",[]),{"id":ref["id"],"title":ref["title"],"quote":quote}]
             rules_travel.anchor_scene(draft,ctx,after,ck["plan"])
-            if lost:
-                adventure_hooks.for_campaign(world).adventure_road.track_scene(after,ctx,ck["plan"],draft)
-                adventure_hooks.for_campaign(world).adventure_lookout.observe(after,ctx,draft)
-                if not ck["plan"].get("road_scene"):adventure_hooks.for_campaign(world).adventure_kennel.observe(after,ctx,draft)
-
-                adventure_hooks.for_campaign(world).adventure_delivery.observe(after,ctx,draft)
-                adventure_hooks.for_campaign(world).adventure_road.sync_campsite(after,ctx,ck["plan"],draft)
+            adventure_hooks.for_campaign(world).reconcile_post_scene(after,ctx,ck["plan"],draft,ck["outcomes"])
             elapsed = max(0,after.get("minutes",0)-state.get("minutes",0))
             old_scene_loc=state.get("scene_location")
             draft_loc=draft.get("location")
@@ -540,6 +544,7 @@ def _run(action_id, text):
                     for card in after["party"].values():
                         if not card.get("travel_separated") and card.get("travel_location")==old_scene_loc:
                             card["travel_location"]=world["location"]
+                    entourage.sync_location(after,old_scene_loc,world["location"])
             after["scene_location"]=world["location"]
             rules_mage_hand.service(after,[])
             if state.get("scene_location")!=world["location"]:after.pop("help_actions",None)

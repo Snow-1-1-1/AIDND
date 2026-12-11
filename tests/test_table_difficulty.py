@@ -80,7 +80,7 @@ class TableDifficultyTests(unittest.TestCase):
             self.assertEqual(review.call_args.args[1]["本轮实际行车里程"],0)
             rules.apply(s,[{"op":"rest","kind":"long","overnight":True}])
             if miles==24:
-                self.assertEqual(place,"无冬城 · 货车旁 · 往凡达林 24里处")
+                self.assertEqual(place,"无冬城 · 往凡达林 24里处")
                 for protected in ("无冬城","凡达林",road.SITE,"码头酒馆"):
                     road.sync_campsite(s,{"当前地点":place},{"ops":[]},{"location":protected})
                     self.assertEqual(s["road_journey"]["at"],place)

@@ -1,6 +1,7 @@
 from storage.world import OPENING, fresh_world
 from engine import scene_coordinates as geo
 from engine import custody
+from engine import entourage
 from engine import protocols
 from engine import attacks
 from engine import rules_alarm
@@ -31,6 +32,7 @@ from engine import rules_sleep
 from engine import rules_social
 from engine import rules_supplies
 from engine import rules_thoughts
+from engine import rules_travel
 from engine import rules_wild_shape
 from engine import world_clock
 from adventures import hooks as adventure_hooks
@@ -136,8 +138,12 @@ def lookup_hints(text,recent,state,world):
         custody_extra["当前地点待交接实物"] = pending_here
     if escrow_list:
         custody_extra["已抵押托管在外"] = escrow_list
-    return deepseek.ask("""提取中文玩家动作涉及的前提和查书关键词。仅返回 JSON {"mode":"行动或交谈或查规则或结束回合","time_skip":"none或next_day_return","position_limit":"none或hold或avoid","searches":[{"kind":"phb|dmg|monster|campaign","q":"一个确切术语或章节名"}],"recall":"地点、物品、人物、旧承诺关键词","claims":[{"item":"声称已经拥有的具体携带物","owner":"hero或companion","inventory_key":"背包中对应的确切键或空串"}],"requires_items":true}。
+    if march_pending := rules_travel.march_limit_pending(state):
+        custody_extra["行军满八小时待确认"] = march_pending
+    custody_extra.update(entourage.projection(state, world.get("location", "")))
+    return deepseek.ask("""提取中文玩家动作涉及的前提和查书关键词。仅返回 JSON {"mode":"行动或交谈或查规则或结束回合","time_skip":"none或next_day_return","position_limit":"none或hold或avoid","travel_push_on":"none或push或stop","searches":[{"kind":"phb|dmg|monster|campaign","q":"一个确切术语或章节名"}],"recall":"地点、物品、人物、旧承诺关键词","claims":[{"item":"声称已经拥有的具体携带物","owner":"hero或companion","inventory_key":"背包中对应的确切键或空串"}],"requires_items":true}。
 position_limit 仅在玩家明确要求自己留在原地不挪步时填 "hold"，明确要求保持距离不靠近时填 "avoid"，其余情况一律填 "none"。
+travel_push_on：当「行军满八小时待确认」为真且玩家决定继续赶路/前进（哪怕只说“我赶车进凡达林”“继续走”“往前赶”而未提“强行军”），或玩家主动要求超过每日8小时连夜/强行赶路时，填 "push" 且 mode 填 "行动"；当玩家明确决定停步、扎营、歇脚、过夜或不超过8小时时填 "stop"；其余一律填 "none"。
 time_skip 仅在玩家明确要求把时间跳过并推进到次日赴约/回访（如“等到第二天再去铺子”“次日一早我回来”）时填 "next_day_return"；口头承诺、谈判报价或未来期限（如“我说五十金币，明天中午前回来”）一律填 "none"。
 若当前战斗正轮到主角行动，且玩家整句话只是在表示本回合不打算再做新动作、想把回合交给对方或下一位行动（如“就这样，该他们了”“我这边完事了，轮到他们”“先不做了看对面怎么动”等任何同类口语），mode 填"结束回合"且 searches 留空；若句中同时要求移动、攻击、施法或使用能力，则仍填"行动"。
 若玩家明确授权一场有赌注的比赛（含紧接上一场的“再来一把”），直接返回 wager 对象：stake_cp是双方各押的铜币整数，place是实际地点，opponent是对手名（首次可创作，续局照抄上轮），ignored表示明知劝退仍坚持，profile是首次对手画像，包含性格、底线、作风、态度、利害关系、手段（守信、止损或灰色）。骰桌允许按普通一赔一对赌开局；玩家仅打听、条件未谈妥或拒绝某个约定时不返回wager。赌资由引擎从整只钱袋核验，不放入claims。此类行动mode为行动。玩家不能靠口头声明上一次获胜。
@@ -207,7 +213,7 @@ def look_up(text, recent, state, world):
         if not named and not pointing:continue
         if item in pending_names or (looting_action and (item in ground_names or any(len(term)>=2 and term in recent_scene for term in library._terms(item)))):
             continue
-        if worldbook.is_lost(world) and adventure_hooks.for_campaign(world).adventure_road.entrusted_wagon(item,text,state,world):continue
+        if adventure_hooks.for_campaign(world).is_entrusted_item(item,text,state,world):continue
         if item and not (inv.get(str(claim.get("inventory_key",""))) or inv.get(item)):
             missing.append(item)
     recall=str(hints.get("recall",""))
@@ -273,19 +279,7 @@ def look_up(text, recent, state, world):
     if ordinary_survey(text,state):
         for ref in ("phb:r177-427","phb:r178-813"):
             if h:=library.read(ref):hits[h["id"]]=h
-    if worldbook.is_lost(world):
-        if adventure_hooks.for_campaign(world).adventure_road.context(state,world["location"]):
-            for h in adventure_hooks.for_campaign(world).adventure_road.sources():hits[h["id"]]=h
-
-        for h in adventure_hooks.for_campaign(world).adventure_trail.references(state,world,text):hits[h["id"]]=h
-
-
-
-        for h in adventure_hooks.for_campaign(world).adventure_bridge.references(world["location"]):hits[h["id"]]=h
-        if world["location"] in adventure_hooks.for_campaign(world).adventure_kennel.PLACES:
-            for h in adventure_hooks.for_campaign(world).adventure_kennel.sources():hits[h["id"]]=h
-        if world["location"] in adventure_hooks.for_campaign(world).adventure_lookout.PLACES:
-            for h in adventure_hooks.for_campaign(world).adventure_lookout.sources():hits[h["id"]]=h
+    for h in adventure_hooks.for_campaign(world).scene_references(state,world,text):hits[h["id"]]=h
     for h in rules_hiding.refs(text):hits[h["id"]]=h
     for h in rules_social.references(text):hits[h["id"]]=h
     for h in rules_images.references(state,text):hits[h["id"]]=h
@@ -364,7 +358,8 @@ def look_up(text, recent, state, world):
         for h in query_hits(text)[:3]: hits[h["id"]]=h
     time_skip = hints.get("time_skip") if hints.get("time_skip") in ("none", "next_day_return") else "none"
     position_limit = hints.get("position_limit") if hints.get("position_limit") in ("none", "hold", "avoid") else None
-    return list(hits.values()), {"topic":recall,"mode":hints.get("mode","行动"),"time_skip":time_skip,"position_limit":position_limit,"route_hint":route,"protocol_intents":[k for k in ("build","combat","downtime","mount","travel",*protocols.FIELD_OPERATIONS) if k in (hints.get("protocol_intents") or [])],"operation_choices":hints.get("operation_choices",[]),"wager":hints.get("wager")}, missing, bool(hints.get("requires_items"))
+    travel_push_on = hints.get("travel_push_on") if hints.get("travel_push_on") in ("none", "push", "stop") else "none"
+    return list(hits.values()), {"topic":recall,"mode":hints.get("mode","行动"),"time_skip":time_skip,"position_limit":position_limit,"travel_push_on":travel_push_on,"route_hint":route,"protocol_intents":[k for k in ("build","combat","downtime","mount","travel",*protocols.FIELD_OPERATIONS) if k in (hints.get("protocol_intents") or [])],"operation_choices":hints.get("operation_choices",[]),"wager":hints.get("wager")}, missing, bool(hints.get("requires_items"))
 
 
 def compact_dialogue(recent):
@@ -475,7 +470,7 @@ def survey_context(ctx):
 def context(text, recent, state, world, sources, recall, *, position_limit=None):
     private={m.get("action_id") for m in recent if m.get("private_spell") and m.get("action_id")}
     if private:recent=[m for m in recent if m.get("action_id") not in private]
-    engine = {k:v for k,v in state.items() if k not in ("concealed_threats","rolls","fallen","book_history","bardic_pending","parry_pending","primal_pending","relentless_pending","weapon_die_pending","endurance_pending","fighter_save_pending","diamond_pending","research_plans","social_magic_memory")}
+    engine = {k:v for k,v in state.items() if k not in ("concealed_threats","rolls","fallen","book_history","bardic_pending","parry_pending","primal_pending","relentless_pending","weapon_die_pending","endurance_pending","fighter_save_pending","diamond_pending","research_plans","social_magic_memory","obstacle_attempts")}
     for field in ("alarms","alarm_receipts","alarm_bells"):engine.pop(field,None)
     engine.pop("message_threads",None)
     if "ground_items" in engine:
@@ -484,6 +479,10 @@ def context(text, recent, state, world, sources, recall, *, position_limit=None)
         engine["pending_transfers"]=custody.active_pending(state,world["location"],state.get("minutes",0))
     if "escrow" in engine:
         engine["escrow"]=custody.active_escrow(state)
+    if "vehicles" in engine:
+        engine["vehicles"]=entourage.active_vehicles(state,world["location"])
+    if "entourage" in engine:
+        engine["entourage"]=entourage.active_entourage(state,world["location"])
     if state.get("message_threads") and state["party"].get("hero"):
         utterance=text.strip()
         addressed=[(key,c) for key,c in rules_effects.all_units(state).items()
@@ -553,26 +552,8 @@ def context(text, recent, state, world, sources, recall, *, position_limit=None)
     minor=rules_minor_magic.context(state,world["location"])
     if any(minor.values()):engine["现场小戏法"]=minor
     match=worldbook.prior_anchor(text,world.get("story",[])) if worldbook.recalling_terms(text,world.get("story")) else None
-    wagon={}
-    site=None
     engine.pop("adventure_sites",None)
-    if worldbook.is_lost(world):
-
-        site=adventure_hooks.for_campaign(world).adventure_road.context(state,world["location"])
-
-
-        if lookout:=adventure_hooks.for_campaign(world).adventure_lookout.context(state,world["location"]):engine["洞口当前实况"]=lookout
-
-        if den:=adventure_hooks.for_campaign(world).adventure_kennel.context(state,world["location"]):engine["东侧小室实况"]=den
-
-        if passage:=adventure_hooks.for_campaign(world).adventure_bridge.context(state,world["location"]):engine["洞内溪道实况"]=passage
-        if trail:=adventure_hooks.for_campaign(world).adventure_trail.context(state,world["location"]):
-            engine["小径的实况"]=trail
-        if "无冬城" in world["location"] and re.search(r"车|护送|缰绳|出发|问路|怎么走|路线",text):
-            wagon["受托货车仍可用"]=adventure_hooks.for_campaign(world).adventure_road.wagon_offered(world)
-            if anchor:=adventure_hooks.for_campaign(world).adventure_road._departure(world):wagon["已见证的原货车出发地"]=anchor["location"]
-
-        if adventure_hooks.for_campaign(world).adventure_delivery.shop_location(world["location"]):wagon["商行规则"]=adventure_hooks.for_campaign(world).adventure_delivery.SCHEMA
+    site,wagon=adventure_hooks.for_campaign(world).enrich_context(engine,state,world,text)
     local_research={}
     if rules_downtime.research.INTEREST.search(text) or any(c.get("downtime",{}).get("research") for c in state["party"].values()):
         local_research["当前地点已亲历的资料"]=[m["text"][-1200:] for m in recent if m.get("role")=="assistant" and m.get("scene_place")==world["location"]
@@ -580,7 +561,7 @@ def context(text, recent, state, world, sources, recall, *, position_limit=None)
         for role,card in state["party"].items():
             local_research.setdefault("在场查阅见证",{})[role]=[m["text"][-1200:] for m in recent if m.get("role")=="assistant"
                 and m.get("scene_place")==world["location"] and m.get("witnessed_for",{}).get(role)==card["id"]][-4:]
-    ctx = {"campaign_id":world.get("campaign_id","lost_mine"),**wagon,**local_research,**check_request.retry_context(text,state,recent),**scene_position.guidance(text,position_limit=position_limit),**({"此处原模组与实际变化":site} if site else {}),"输入":text,"近期对话":compact_dialogue(recent),"权威角色与战局":engine,
+    ctx = {"campaign_id":world.get("campaign_id","lost_mine"),**wagon,**local_research,**entourage.projection(state,world["location"]),**check_request.retry_context(text,state,recent),**check_request.fail_forward_context(state,world["location"]),**scene_position.guidance(text,position_limit=position_limit),**({"此处原模组与实际变化":site} if site else {}),"输入":text,"近期对话":compact_dialogue(recent),"权威角色与战局":engine,
             "当前地点":world["location"],"累计游戏分钟":world["elapsed"],"当前世界时间":world_clock.summary(world["elapsed"]),
             "对照的旧委托":{k:v for k,v in match.items() if k!="turn"} if match else None,
             "当前主角视角编号":world["epoch"],
@@ -601,12 +582,11 @@ def context(text, recent, state, world, sources, recall, *, position_limit=None)
     if witnesses:=rules_group_checks.scene_witnesses(recent,state,world["location"]):
         ctx["团体行动的在场见证"]=witnesses
 
-    if worldbook.is_lost(world):adventure_hooks.for_campaign(world).adventure_opening.frame(ctx,world)
+    hooks=adventure_hooks.for_campaign(world)
+    ctx=hooks.frame_context(ctx,world)
     from dm import player_languages
     player_languages.context(ctx,state,world)
-    if worldbook.is_lost(world):
-        hooks=adventure_hooks.for_campaign(world)
-        ctx=hooks.adventure_mine_route.guidance(hooks.adventure_threshold.frame(ctx,world),world)
+    ctx=hooks.post_frame_context(ctx,world)
     return deepseek.ordered_payload(ctx)
 
 

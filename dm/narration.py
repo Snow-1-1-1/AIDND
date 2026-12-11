@@ -1,6 +1,7 @@
 from engine import checks
 from engine import custody as custody_state
 from engine import encounters
+from engine import entourage
 from engine import rules_alarm
 from engine import rules_conditions
 from engine import rules_divination
@@ -56,7 +57,7 @@ MEMORY_SCHEMA = """你在桌边直接主持。先写当前主角实际读到的�
 秘密应能回答谁做了什么、为什么、从哪里还可佐证，真相一经创建不改写。允许玩家提出未列出的合理取证办法。不得在公开信息中透露尚未查到的幕后设定。NPC自己知道的事须有证据或来源。
 私下进展记为thread，给出行动者、条件与经过时间。过去的承诺会继续影响人物。新建 ruling 记录当桌裁定和出处。minutes 填本轮具体经过时间（含已结算休息，不重复累加）。已入账的成交与花费已经发生，正文须按实际结果描述。只叙述已结算的数值与行动。若玩家明确休养或等待数天/数晚并已演出完成，场景时间要算足中间的昼夜；单次长休的8小时只占这段时间的一部分。不要把守卫看不见的行动或暗骰细节说给玩家。
 若规则意图中标出了可见风险，只需按情境自然融入叙事描写即可，不必单独另起系统提示段。天色、日照、早晚与昼夜描写须严格符合「当前世界时间」及本轮实际经过时间，不得与当前时辰矛盾（例如 20:30 属刚入夜，除非本轮确实推进了数小时，否则不要写成子夜/半夜）。对玩家叙述时一律使用自然日常中文，不要生硬照搬“按规则”“擒抱”“失能”“豁免动作”“HP/AC”等桌面术语。
-与NPC商谈借贷、字据、抵押或委托条件时，先核对「结算后队伍」的实际背包（不得要求玩家抵押背包里已经没有的物品）；若玩家已给出明确金额、期限和可用条件，NPC应果断拍板或明确拒绝，不要每回合不断加码拖延。NPC发问前先对照「近期对话」，不要反复追问玩家已经回答或明确表示不清楚的同类问题，依据已有情报推进NPC的决定或下一步行动。"""
+与NPC商谈借贷、字据、抵押或委托条件时，先核对「结算后队伍」的实际背包（不得要求玩家抵押背包里已经没有的物品）；若玩家已给出明确金额、期限和可用条件，NPC应果断拍板或明确拒绝，不要每回合不断加码拖延。NPC发问前先对照「近期对话」，不要反复追问玩家已经回答或明确表示不清楚的同类问题，依据已有情报推进NPC的决定或下一步行动。同一障碍连续受阻时须按「连续失败破局要求（Fail-Forward）」实质推进局势或指明替代出路，严禁连续回合复读相同的僵持收尾句。"""
 
 
 def scene_paragraphs(scene):
@@ -64,6 +65,45 @@ def scene_paragraphs(scene):
     if len(paragraphs)==1:
         paragraphs=[line.strip() for line in scene.splitlines() if line.strip()]
     return paragraphs
+
+
+def _norm_sentence(text):
+    return re.sub(r"[\s，,。！？!?；;：:、\"'“”‘’「」『』（）()—\-·…]+", "", str(text or ""))
+
+
+def _bigram_jaccard(a, b):
+    if not a or not b:
+        return 0.0
+    sa = {a[i:i+2] for i in range(len(a) - 1)} if len(a) >= 2 else {a}
+    sb = {b[i:i+2] for i in range(len(b) - 1)} if len(b) >= 2 else {b}
+    union = sa | sb
+    return len(sa & sb) / len(union) if union else 0.0
+
+
+def _detect_repetition(draft, ctx):
+    obs = str(draft.get("observations") or "").strip()
+    if not obs:
+        return
+    prev = next(
+        (m.get("text", "").strip() for m in reversed(ctx.get("近期对话", []))
+         if isinstance(m, dict) and m.get("role") == "assistant" and isinstance(m.get("text"), str) and m.get("text").strip()),
+        "",
+    )
+    if not prev:
+        return
+    cur_sents = [_norm_sentence(s) for s in re.split(r"[。！？!?\n]+", obs)]
+    cur_sents = [s for s in cur_sents if len(s) >= 10]
+    prev_sents = [_norm_sentence(s) for s in re.split(r"[。！？!?\n]+", prev)]
+    prev_sents = [s for s in prev_sents if len(s) >= 10]
+    if not cur_sents or not prev_sents:
+        return
+    cur_tail, prev_tail = cur_sents[-1], prev_sents[-1]
+    if len(cur_tail) >= 12 and (cur_tail == prev_tail or _bigram_jaccard(cur_tail, prev_tail) >= 0.82):
+        raise ValueError("本轮叙述结尾与上一轮收尾句高度重复。请换一种表达并实质推进局势变化（给出新线索、替代路径或明确局势后果），不要复读上一轮结尾。")
+    if len(cur_sents) >= 2:
+        repeated = sum(1 for s in cur_sents if len(s) >= 14 and any(s == p or _bigram_jaccard(s, p) >= 0.85 for p in prev_sents))
+        if repeated / len(cur_sents) >= 0.6:
+            raise ValueError("本轮叙述与上一轮大段内容重复。请精简重述并推进新的现场变化或抉择。")
 
 
 def align_witnesses(draft, *, allow_fallback=False):
@@ -189,16 +229,7 @@ def _validate_scene(draft, ctx, state=None, *, last_attempt=False):
     from dm import renown
     if not last_attempt:
         renown.validate_scene(scene)
-    if worldbook.is_lost(ctx):
-        adventure_hooks.for_campaign(ctx).adventure_threshold.validate(draft,ctx,state)
-
-        adventure_hooks.for_campaign(ctx).adventure_opening.validate(draft,ctx)
-
-        journey_miles=adventure_hooks.for_campaign(ctx).adventure_road.validate_journey(draft,ctx,state)
-
-        adventure_hooks.for_campaign(ctx).wagon_observation.validate(draft,ctx)
-
-        adventure_hooks.for_campaign(ctx).adventure_mine_route.validate(draft,ctx,state)
+    journey_miles=adventure_hooks.for_campaign(ctx).validate_scene_pre(draft,ctx,state)
     from dm import player_languages
     player_languages.validate(draft,ctx)
     scene_position.validate(draft,ctx,state,last_attempt=last_attempt)
@@ -346,6 +377,7 @@ def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=No
          "结算后行囊":{k:v.get("inventory",{}) for k,v in state.get("party",{}).items()},
          **({"待交接实物（尚未入账）":custody_state.active_pending(state,ctx.get("当前地点",""),state.get("minutes",0))} if custody_state.active_pending(state,ctx.get("当前地点",""),state.get("minutes",0)) else {}),
          **({"当前抵押托管在外（不在背包）":custody_state.active_escrow(state)} if custody_state.active_escrow(state) else {}),
+         **entourage.projection(state,state.get("scene_location") or ctx.get("当前地点","")),
          **({"个人听闻记录":hearing,"已有现场见闻":[m.get("text") for m in ctx.get("世界档案",[]) if m.get("visible")][-8:],
              "听闻回合待记事实":draft.get("memories",[])} if hearing else {}),
          **({"辨认依据":recognition,"待记事实":draft.get("memories",[])} if recognition else {}),
@@ -493,6 +525,15 @@ class InvalidScene(deepseek.ModelError):
     """All scene drafts failed validation."""
 
 
+def _soft_check(attempt, fn, *args, **kwargs):
+    """Enforce secondary prose guards strictly on attempts 0–1; soften on final attempt 2."""
+    try:
+        fn(*args, **kwargs)
+    except ValueError:
+        if attempt < 2:
+            raise
+
+
 def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
     if plan.get("unrolled") and not plan.get("ops"):
         return {"observations":plan["unrolled"],"location":ctx["当前地点"],"minutes":0,"memories":[],"canonical_scene":True}
@@ -516,7 +557,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         from dm import mobility_chat
         if gesture:=mobility_chat.gesture_scene(ctx,plan,public,state):return gesture
 
-    if worldbook.is_lost(ctx) and (bridge_turn:=adventure_hooks.for_campaign(ctx).adventure_bridge.turn_scene(ctx,state,plan,public)):return bridge_turn
+    if bridge_turn:=adventure_hooks.for_campaign(ctx).turn_override_scene(ctx,state,plan,public):return bridge_turn
     from dm import stonework_scene
     if stone_scene:=stonework_scene.resolve(ctx,plan,public,rolls,state,people,resolve):return stone_scene
     from dm import familiar_chat
@@ -553,17 +594,12 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         return {"observations":line,"location":ctx["当前地点"],"minutes":state["minutes"]-ctx["权威角色与战局"]["minutes"],
                 "canonical_scene":True,"memories":[{"kind":"event","topic":"休整期间的进度","text":line,"witness":line,"source":"现场","audience":"hero"}]}
 
-    if worldbook.is_lost(ctx) and any(op.get("op")=="travel" for op in plan.get("ops",[])) and (waypoint:=adventure_hooks.for_campaign(ctx).adventure_road.waypoint_scene(state,ctx)):
+    if waypoint:=adventure_hooks.for_campaign(ctx).travel_waypoint_scene(state,ctx,plan):
         return waypoint
     if traced:=rules_ranger.trace_scene(ctx,plan,state,public):return traced
     if lore:=rules_ranger.ordinary_lore(ctx,plan,state):return lore
-    if worldbook.is_lost(ctx) and plan.get("road_scene"):
-        draft=plan["road_scene"]
-        if any(line.startswith("路上再度安静下来。醒来时，") for line in public):
-            ending=next(line for line in public if line.startswith("路上再度安静下来。醒来时，"))
-            draft={**draft,"observations":draft["observations"]+"\n\n"+ending}
-            draft["memories"]=[*draft["memories"],{"kind":"event","topic":"丢失的货车","text":ending,"witness":ending,"source":"现场","audience":"hero"}]
-        return draft
+    if road_draft:=adventure_hooks.for_campaign(ctx).road_scene_draft(plan,public):
+        return road_draft
     if plan.get("declined_spell") and not plan.get("ops"):
         return {"observations":plan["declined_spell"],"minutes":0,"location":ctx["当前地点"],"memories":[],"canonical_scene":True}
     if (len(plan.get("ops",[]))==1 and plan["ops"][0].get("op")=="wake_sleep" and public
@@ -611,7 +647,7 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             request["现场交谈"]["结算后双方相距（尺）"]=distance
         request["私语与本轮交谈"]="记录中发送者和接收者的方向必须保留。玩家当面提问时使用现场对白；只有本轮明确发动并成功结算了能力才能描述新的心灵传话。对方愿意复述时引用亲历原话，拒绝或转移话题时用可观察的言行表现。"
 
-    if worldbook.is_lost(ctx) and (authorized:=adventure_hooks.for_campaign(ctx).wagon_observation.permissions(ctx)) is not None:
+    if (authorized:=adventure_hooks.for_campaign(ctx).observation_permissions(ctx)) is not None:
         request["受托货车旁的玩家选择"]={"已明确选择":sorted(authorized),"本轮边界":"照实描述玩家察看的牛、车和缰绳。亲自握缰、登车及驾车离开分别由玩家选择。"}
     secrets=[m["topic"] for m in ctx.get("世界档案",[]) if m["kind"]=="secret"]
     if secrets:
@@ -632,6 +668,12 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         request["待交接实物（尚未入账）"]=pending_tx
     if escrowed:=custody_state.active_escrow(state):
         request["当前抵押托管在外（不在背包）"]=escrowed
+    if ent_view:=entourage.projection(state,state.get("scene_location") or ctx.get("当前地点","")):
+        request.update(ent_view)
+        request["随行载具与人员规则"]="status 为 following 的载具与随行NPC正随队伍一起在当前地点同行，status 为 parked/waiting 的留在各自标注地点；叙述现场与行程时必须严格保持一致，严禁让随行载具或车夫/随行NPC无故消失或突然闪现。"
+    ff = check_request.fail_forward_context(state, state.get("scene_location") or ctx.get("当前地点", ""))
+    if ff:
+        request.update(ff)
     ops=plan.get("ops",[])
     affected=[o.get("merchant") for o in ops if o.get("op")=="trade"]
     affected.extend(o.get("npc") for o in ops if o.get("op")=="social_request")
@@ -710,15 +752,9 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
         if section:=request["权威行程"].get("road_section"):
             request["本段实际道路"]=section+"。大公路向南，转入三猪小径后才向东；按当前位置写作，途中可见的细节与下一处决策留给现场。"
     anchored_time=None
-    if worldbook.is_lost(ctx) and ctx.get("当前地点")=="冒险启程前" and any(o.get("op")=="create" for o in ops):
-        if all(o.get("op") in ("create","character_detail","equip","prepare") for o in ops) and not starts_adventure(ctx.get("输入","")):
-            return {"observations":"\n".join(public+["角色卡已备好。准备好时，你可以告诉我从哪里开始冒险。"]),
-                    "minutes":0,"location":ctx["当前地点"],"memories":[],"canonical_scene":True}
-        hooks=[h for h in request["资料摘录"] if h["kind"]=="campaign" and "在凡达林见我" in h["title"]]
-        if hooks:
-            request["资料摘录"]=[h for h in request["资料摘录"] if h["kind"]!="campaign"]+hooks[:1]
-            request["场景边界"]="开局只演出眼前的委托和起点。人物仍在出发地；玩家没有决定沿哪条路旅行。提一句队伍准备好了，将下一个决定交还玩家。账本中的个人行囊与受托运送的整车货物是不同财产。"
-            anchored_time=0
+    early_opening,anchored_time=adventure_hooks.for_campaign(ctx).opening_create_frame(request,ctx,ops,public,starts_adventure(ctx.get("输入","")))
+    if early_opening is not None:
+        return early_opening
     combat_actions={"monster_action","cast","attack","move","stand","pickup","turn","start_combat","end_combat","effect","use","resource","feature","ruling","end_concentration","death_save","stabilize","charges","scene_object","tactic"}
     combat_actions.update({"light_object","dismiss_light","dancing_lights","read_magic","wake_sleep","berry","jump","step_wind"})
     if any(o.get("op") in {"cast","revive"} for o in ops):combat_actions.update({"equip","book_binding","book_progress","revive"})
@@ -746,32 +782,30 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             attach_clues(draft,ctx,allow_observation=attempt==2,settled_spell_die=bool(attempt and plan.get("settled_spell_die")),
                          settled_assistance=attempt==2 and any(row.get("assisted_by") and not row.get("hidden") for row in rolls))
             journey_miles=_validate_scene(draft,ctx,state,last_attempt=attempt==2)
-            spell_material_story.validate(draft,material_uses)
-            rules_mobility.verify_scene(draft,state,ops)
-            rules_stabilizing.verify_scene(draft,state,ops)
+            if attempt<2 and not plan.get("recap"):
+                _detect_repetition(draft,ctx)
+            _soft_check(attempt, spell_material_story.validate, draft, material_uses)
+            _soft_check(attempt, rules_mobility.verify_scene, draft, state, ops)
+            _soft_check(attempt, rules_stabilizing.verify_scene, draft, state, ops)
             try:
                 scene_doors.validate(draft,ctx)
             except ValueError:
                 if attempt<2:raise
                 draft.pop("door_notes",None)
-            rules_alarm.check_scene(state,draft,public)
+            _soft_check(attempt, rules_alarm.check_scene, state, draft, public)
             from dm import memory_topics
             try:
                 memory_topics.validate_scene(draft,ctx.get("输入",""),max(draft.get("minutes",0),state.get("minutes",0)-ctx.get("权威角色与战局",{}).get("minutes",0)),ops)
             except ValueError:
                 if attempt<2:raise
                 draft["memories"]=[m for m in draft.get("memories",[]) if isinstance(m,dict) and m.get("kind")=="secret"]
-            check_request.verify_scene(draft,plan)
+            _soft_check(attempt, check_request.verify_scene, draft, plan)
             from engine import rules_contests
-            rules_contests.verify_scene(draft,rolls)
+            _soft_check(attempt, rules_contests.verify_scene, draft, rolls)
             from engine import rules_group_checks
-            rules_group_checks.verify_scene(draft,rolls)
-            if worldbook.is_lost(ctx):
-
-                adventure_hooks.for_campaign(ctx).adventure_kennel.validate_scene(ctx,draft,state,ops,rolls)
-
-                adventure_hooks.for_campaign(ctx).adventure_bridge.validate(ctx,draft,state,ops,rolls)
-            rules_images.check_scene(draft,state,ops,ctx.get("输入",""))
+            _soft_check(attempt, rules_group_checks.verify_scene, draft, rolls)
+            adventure_hooks.for_campaign(ctx).validate_scene_post(ctx,draft,state,ops,rolls)
+            _soft_check(attempt, rules_images.check_scene, draft, state, ops, ctx.get("输入",""))
             try:
                 rules_inspiration.validate_awards(draft,state,ctx.get("输入",""))
             except ValueError:
