@@ -176,7 +176,8 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
         checks.require(not interrupted_by_road,"行程在弯道遇到了新情况，先停在本段旅行结算处，后续选择留给玩家。")
         cond=op.get("when")
         if cond is not None:
-            checks.require(cond in {"success","failure","tie"} and last is not None,"条件操作缺少前置检定")
+            checks.require(isinstance(cond,str) and cond in {"success","failure","tie"} and last is not None,
+                           "when 只能填字符串 'success'/'failure'/'tie' 并写在后续独立操作上（不能嵌套在 check 内部，纯剧情结果请写进 guidance），且前面须有前置检定。")
             checks.require(cond!="tie" or isinstance(last,str),"平局条件需要前置对抗检定。")
             result=last if isinstance(last,str) else "success" if last else "failure"
             if cond!=result:continue

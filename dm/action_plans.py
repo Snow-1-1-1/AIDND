@@ -605,7 +605,7 @@ def apply_plan(ctx, state, sources, *, world=None):
             "reply_options": ["结束回合", "先看看局势"],
         }, state, [], []
     reason = re.sub(r"\s+", " ", last_error).strip()[:120]
-    if reason and re.search(r"-10000|positions\[|coords|kind 须为|size 须为|ops 需要|Traceback|NoneType|JSON|\{'op':|cast\.targets|object\.holder|位移需要有效战场位置|角色编号不存在|没有此豁免动作|引用未逐字匹配", reason):
+    if reason and re.search(r"-10000|positions\[|coords|kind 须为|size 须为|ops 需要|Traceback|NoneType|TypeError|KeyError|AttributeError|unhashable|JSON|\{'op':|cast\.targets|object\.holder|位移需要有效战场位置|角色编号不存在|没有此豁免动作|引用未逐字匹配", reason):
         reason = "刚才对你的行动意图或现场目标未能对齐"
     detail = f"（{reason}）" if reason else ""
     raise deepseek.ModelError(f"本轮动作未通过规则校验{detail}。请补充说明具体做法或换种说法再试一次。")

@@ -139,6 +139,15 @@ class Phase5JournalAndConcurrencyTests(unittest.TestCase):
 
             table_service.shutdown()
 
+    def test_nested_when_dict_raises_clear_value_error_not_unhashable_type_error(self):
+        from engine import checks, transactions
+        state = checks.initial()
+        transactions.apply(state, [{"op": "create", "name": "艾德", "race": "人类", "class": "战士", "background": "士兵"}])
+        bad_op = {"op": "check", "actor": "hero", "ability": "str", "dc": 12, "when": {"success": [], "failure": []}}
+        with self.assertRaises(ValueError) as ctx:
+            transactions.apply(state, [bad_op])
+        self.assertIn("when 只能填字符串", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
