@@ -4,6 +4,7 @@ from engine import transactions
 import copy
 import re
 from books import library
+from dm import interaction_protocol as proto
 from engine import rules_dancing_lights as lights
 
 
@@ -71,12 +72,13 @@ def checkpoint(text,state,world,recent):
     from dm import spell_case
     quote=ref["text"].split("你在自己回合",1)
     evidence=[spell_case.exact_clause(ref,("你在自己回合"+quote[1]).strip())]
-    ck={"state":state,"world":world,"sources":[ref],"evidence":evidence,"recall":"","rolls":[],"outcomes":[],"plan":{}}
-    if error:return {**ck,"fixed_reply":error}
-    updated=copy.deepcopy(state);updated["scene_location"]=world["location"]
-    try:out=transactions.apply(updated,[op],[ref],user_request=text)
-    except ValueError as err:return {**ck,"fixed_reply":str(err)}
-    scene={"observations":"\n".join(out),"location":world["location"],"minutes":0,"canonical_scene":True,
-           "trail_witnesses":{key:state["party"][key]["id"]},"memories":[]}
-    return {**ck,"state":updated,"outcomes":out,
-            "plan":{"ops":[op],"verified":evidence,"citations":[lights.REF],"intrinsic_time_only":True,"road_scene":scene}}
+    if error:
+        return {**proto.checkpoint_base(state,world,[ref],evidence),"fixed_reply":error}
+    return proto.apply_checkpoint(
+        state, world, [op], [ref], evidence,
+        user_request=text, deep_copy=True, set_scene_location=True,
+        witnesses={key:state["party"][key]["id"]}, memories=[],
+    )
+
+
+SPEC = proto.InteractionSpec(name="dancing_lights", category="cantrip", checkpoint=checkpoint, uses_history=True)

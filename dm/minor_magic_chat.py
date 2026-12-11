@@ -6,14 +6,25 @@ import re
 from llm import deepseek
 from books import library
 from engine import rules_minor_magic as magic
+from dm import interaction_protocol as proto
 from dm import simple_cast
-from dm import spell_case
+from dm import spell_case, text_match
 from books import spell_clauses
 
-CLAUSE={"forecast":"天气状况","bloom":"鲜花","bud":"叶蕾","germinate":"种子","sensory":"感[官观]效应","sound":"某种声音",
-        "ignite":"熄灭","extinguish":"熄灭","clean":"清洁","soil":"清洁","warm":"温暖","chill":"温暖","flavor":"调味",
-        "mark":"色斑","trinket":"小玩意","image":"小玩意","voice":"声音在","flame":"火焰闪烁","tremor":"地面震动",
-        "open":"门或窗","close":"门或窗","eyes":"眼睛","dismiss":"解散|驱散"}
+CLAUSE={
+    "forecast":("天气状况",),"bloom":("鲜花",),"bud":("叶蕾",),"germinate":("种子",),
+    "sensory":("感官效应","感观效应"),"sound":("某种声音",),"ignite":("熄灭",),"extinguish":("熄灭",),
+    "clean":("清洁",),"soil":("清洁",),"warm":("温暖",),"chill":("温暖",),"flavor":("调味",),
+    "mark":("色斑",),"trinket":("小玩意",),"image":("小玩意",),"voice":("声音在",),
+    "flame":("火焰闪烁",),"tremor":("地面震动",),"open":("门或窗",),"close":("门或窗",),
+    "eyes":("眼睛",),"dismiss":("解散","驱散"),
+}
+_MINOR_BLOCKS = (
+    "查规则", "规则上", "能不能用", "能否施", "可以用吗", "需要什么成分", "先别", "暂不",
+    "暂时不", "不施放", "如果", "假如", "然后", "顺便", "再用", "再问", "再让", "再走", "再施放",
+    "超魔", "精妙法术", "契约", "替我施",
+)
+_DISMISS_VERBS = ("解散", "驱散", "解除", "结束", "取消")
 
 
 def checkpoint(text,s,world,recent):
@@ -32,7 +43,7 @@ def checkpoint(text,s,world,recent):
         return {"sources":[ref],"recall":"","plan":{"ops":[]},"state":s,"world":world,"fixed_reply":message,"outcomes":[],"evidence":[proof]}
     if not card or card.get("travel_separated") or not simple_cast.quiet_scene(s,world,recent):return None
     if not re.search(r"(?:我|请让我|请帮我).{0,32}(?:施放|施展|释放|使用|用|解散|驱散)",text):return None
-    if re.search(r"查规则|规则上|能不能用|能否施|可以用吗|需要什么成分|先别|暂不|暂时不|不施放|如果|假如|然后|顺便|再(?:用|问|让|走|施放)|告诉.{1,10}人|超魔|精妙法术|契约|替我施",text):return None
+    if text_match.has_any(text,_MINOR_BLOCKS) or re.search(r"告诉.{1,10}人",text):return None
     ref=library.read(magic.REF[name])
     if not ref:return None
     here=world["location"];ctx={"origin":here,"web_terrain":[w["text"] for w in rules_mending.witnesses(world,"hero",card)],
@@ -56,22 +67,21 @@ def checkpoint(text,s,world,recent):
     op=({"op":"minor_dismiss","effect_id":result.get("effect_id")} if mode=="dismiss" else
         {"op":"cast","spell":name,"utility":{k:v for k,v in result.items() if k in {"mode","point","subject","holder","detail","channel","extent","clear_path"}}})
     if mode=="dismiss":
-        if not re.search(r"解散|驱散|解除|结束|取消",text):return None
+        if not text_match.has_any(text,_DISMISS_VERBS):return None
         if not any(v["id"]==op["effect_id"] and v["spell"]==name for v in s.get("minor_effects",[])) and not any(op["effect_id"]=="legacy:"+tag for tag,_ in magic.legacy(s,"hero",name)):return None
     quote=next((p["quote"] for row in spell_clauses.clauses_for(name) for p in row["parts"]
-                if re.search(CLAUSE[mode],"".join(p["quote"].split()))),None)
+                if text_match.has_any("".join(p["quote"].split()),CLAUSE[mode])),None)
     if not quote:return None
     proof=[spell_case.exact_clause(ref,quote)];sources=[ref]
     if mode=="forecast":
         table=library.read(magic.WEATHER)
         if not table:return None
         sources.append(table);proof.append(spell_case.exact_clause(table,"你可以选择一项适合战役的天气或按表格"))
-    plan={"ops":[op],"verified":proof,"citations":[r["id"] for r in sources],"intrinsic_time_only":True}
-    base={"sources":sources,"recall":"","plan":plan,"state":s}
-    try:out=transactions.apply(s,[op],sources,user_request=text,travel_context=ctx)
-    except ValueError as exc:
-        return {**base,"plan":{"ops":[]},"world":world,"fixed_reply":str(exc),"evidence":proof,"outcomes":[]}
-    line="".join(out)
-    plan["road_scene"]={"observations":line,"minutes":0,"location":here,"canonical_scene":True,"trail_witnesses":{"hero":card["id"]},
-                        "memories":[{"kind":"event","topic":name,"text":line,"witness":line,"source":"现场","audience":"hero"}]}
-    return {**base,"outcomes":out,"rolls":[]}
+    return proto.apply_checkpoint(
+        s, world, [op], sources, proof,
+        user_request=text, travel_context=ctx,
+        topic=name, witnesses={"hero":card["id"]}, joiner="", error_plan={"ops":[]},
+    )
+
+
+SPEC = proto.InteractionSpec(name="minor_magic", category="cantrip", checkpoint=checkpoint, uses_history=True)

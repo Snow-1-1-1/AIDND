@@ -9,7 +9,14 @@ from engine import transactions
 import re
 
 from books import library
+from dm import interaction_protocol as proto
+from dm import text_match
 from engine import rules_message as m
+
+_PREFIX_BLOCKS = ("如果", "假设", "比如", "若", "能否", "能不能", "怎么", "规则", "还没", "不要", "暂不", "不施", "先问", "等到", "再决定", "建议", "让同伴", "请同伴")
+_PREFIX_COMPOUND = ("；", "。", "！", "？", "!", "?", "随后", "然后", "同时", "并让", "顺便", "一边")
+_PREFIX_STARTS = ("我", "向", "对", "指向", "用", "施放", "施展", "朝")
+_CAST_MARKERS = ("施放", "施展", "指向", "用传讯术", "以传讯术", "通过传讯术")
 
 
 def who(prefix,state):
@@ -93,11 +100,11 @@ def checkpoint(text,state,world,recent):
     quote=re.fullmatch(r'(.{1,150}?)[：:,，\s]*[“「"](.{1,500}?)[”」"]',q,re.S)
     if quote:
         prefix,line=quote.groups()
-        if re.search(r"如果|假设|比如|若|能否|能不能|怎么|规则|还没|不要|暂不|不施|先问|等到|再决定|建议|让同伴|请同伴",prefix):return
+        if text_match.has_any(prefix,_PREFIX_BLOCKS):return
         if re.fullmatch(r"我(?:用|借|通过)?(?:刚才|刚刚|这次|那次|这道|收到的|刚才的|方才的)*(?:传讯术|传讯)(?:低声|悄悄|轻声|的机会)*(?:回话|回复|回应|回答|回信)(?:说|道)?",prefix):
             op={"op":"message_reply","actor":"hero","message":line}
-        elif m.NAME in prefix and re.match(r"^(?:我|向|对|指向|用|施放|施展|朝)",prefix) and re.search(r"施[放展]|指向|用传讯术|以传讯术|通过传讯术|用.{1,8}传讯术",prefix):
-            if re.search(r"[；。！？!?]|随后|然后|同时|并让|顺便|一边",prefix):return
+        elif m.NAME in prefix and prefix.startswith(_PREFIX_STARTS) and (text_match.has_any(prefix,_CAST_MARKERS) or re.search(r"用.{1,8}传讯术",prefix)):
+            if text_match.has_any(prefix,_PREFIX_COMPOUND):return
             target=who(prefix,state)
             if not target:return {**base,"fixed_reply":"请指明一名已经在场、有实际位置的收信生物。"}
             op={"op":"cast","spell":m.NAME,"target":target,"message":line}
@@ -122,3 +129,6 @@ def checkpoint(text,state,world,recent):
     plan={"ops":[op],"citations":[m.REF],"verified":[proof],"intrinsic_time_only":True}
     if used:plan[spell_material_story.FIELD]=used
     return {**base,"plan":plan,"outcomes":out,"rolls":[]}
+
+
+SPEC = proto.InteractionSpec(name="message", category="cantrip", checkpoint=checkpoint, uses_history=True, recall=recall)

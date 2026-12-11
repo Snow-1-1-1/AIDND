@@ -9,7 +9,20 @@ import re
 from books import library
 from engine.trade import _number
 from engine import rules_goodberry as berry
-from dm import simple_cast
+from dm import interaction_protocol as proto
+from dm import simple_cast, text_match
+
+_NEGATIVE_TERMS = (
+    "不想", "不愿", "不同意", "拒绝", "不肯", "不收", "别给", "别吃", "不要给", "不要吃",
+    "不吃", "先别", "先放着", "等会儿再", "以后再", "还没答应", "还没同意", "没有同意", "没同意",
+)
+_BERRY_NOUNS = ("神莓", "浆果", "莓果")
+_HEDGE_TERMS = ("也许", "如果", "除非", "可能", "才考虑", "要是", "是否", "问")
+_TENSION_TERMS = (
+    "正在争执", "正争执", "正在争吵", "正争吵", "正在对峙", "正对峙", "正在谈判", "正谈判",
+    "正在威胁", "正威胁", "正在逼问", "正逼问", "正在追杀", "正追杀", "正在交战", "正交战",
+    "剑拔弩张", "突然闯入", "突然遇袭", "拔剑相向", "兵刃相向",
+)
 
 
 NUM=r"(?:[0-9]{1,3}|[零一二两三四五六七八九十百]{1,4})"
@@ -22,7 +35,6 @@ HAND=r"(?:递给|交给|送给|分给|给)"
 STORE=r"(?:[，,]?(?:让|请)[她他]先收(?:好|着)|[，,]?请[她他]收下)?"
 MEAL=r"(?:现在)?(?:花一个动作|用一个动作)?(?:亲自|自己)?(?:吃下|吃掉|咽下|服用|吃)"
 KEEP=rf"(?:[，,。]?(?:[她他我]|把|将)?(?:留好另(?P<keep>{NUM}){UNIT}|另(?P<saved>{NUM}){UNIT}留好|留下另(?P<left>{NUM}){UNIT}))?"
-NEGATIVE=re.compile(r"不想|不愿|不同意|拒绝|不肯|不收|别给|别吃|不要给|不要吃|不吃|先别|先放着|等会儿再|以后再|还没(?:答应|同意)|没(?:有)?同意")
 AGENT_QUOTE=re.compile(r"(?:你|玩家|我)(?:曾经?|刚才|坚持|反复)?(?:说|声称|谎称|宣称|转述|保证|猜测|认为)|听说|据说|假装|假设|骗|冒充")
 
 
@@ -85,11 +97,11 @@ def permitted(world,recent,state,mode):
     decision=False
     accept=re.compile(re.escape(p)+r"(?:点头)?(?:说|表示|答道|说道|答应|同意|愿意|主动接过|点头同意)")
     for text in lines:
-        for scene in re.split(r"[。！？\n]",text):
+        for scene in text_match.split_sentences(text):
             if p not in scene:continue
-            if NEGATIVE.search(scene):decision=False;continue
-            if AGENT_QUOTE.search(scene) or not accept.search(scene) or not re.search(r"神莓|浆果|莓果",scene):continue
-            if re.search("也许|如果|除非|可能|才考虑|要是|是否|问",scene):continue
+            if text_match.has_any(scene,_NEGATIVE_TERMS):decision=False;continue
+            if AGENT_QUOTE.search(scene) or not accept.search(scene) or not text_match.has_any(scene,_BERRY_NOUNS):continue
+            if text_match.has_any(scene,_HEDGE_TERMS):continue
             if mode=="give":
                 if re.search(r"愿(?:意)?(?:接过|收下|接)|答应(?:接过|收下)|同意(?:接过|收下)|我(?:会|来|愿意)(?:收下|接过)",scene):decision=True
             elif re.search(r"(?:愿意|同意|答应|我会|我愿意)(?:自己|亲自)?(?:吃|服用)|等.{1,12}示意再(?:自己|亲自)?吃",scene):decision=True
@@ -108,11 +120,10 @@ def quiet(state,world,recent):
 
     if adventure_hooks.for_campaign(state).has_encounter_context(state,place):return False
     names={c["name"] for c in party.values()}
-    tension=r"正(?:在)?(?:争执|争吵|对峙|谈判|威胁|逼问|追杀|交战)|剑拔弩张|突然(?:闯入|遇袭)|拔剑相向|兵刃相向"
-    if any(re.search(tension,m.get("text","")) for m in recent[-2:] if m.get("role")=="assistant"):return False
+    if any(text_match.has_any(m.get("text",""),_TENSION_TERMS) for m in recent[-2:] if m.get("role")=="assistant"):return False
     people={n:p for n,p in world.get("people",{}).items() if n not in names}
     mem=[m for m in world.get("memories",[]) if not (m.get("kind")=="npc" and any(m.get("topic","").startswith(n) for n in names)
-         and not any(who in m.get("text","") for who in people) and not re.search(tension,m.get("text","")))]
+         and not any(who in m.get("text","") for who in people) and not text_match.has_any(m.get("text",""),_TENSION_TERMS))]
     return simple_cast.quiet_scene(state,{**world,"people":people,"memories":mem},recent)
 
 
@@ -156,8 +167,12 @@ def checkpoint(text,state,world,recent):
     try:lines=transactions.apply(state,[op],sources,user_request=text,travel_context={"origin":p})
     except ValueError:return None
     line="\n".join(lines)
-    plan["road_scene"]={"observations":line,"location":p,"minutes":round(state["minutes"]-minutes,2),"canonical_scene":True,
-                        "trail_witnesses":{k:c["id"] for k,c in state["party"].items()},
-                        "memories":[{"kind":"event","topic":"神莓的交接" if op["mode"]=="give" else "食用神莓",
-                                     "text":line,"source":"现场","witness":line,"audience":"hero"}]}
+    plan["road_scene"]=proto.make_road_scene(
+        line, p, minutes=round(state["minutes"]-minutes,2),
+        topic="神莓的交接" if op["mode"]=="give" else "食用神莓",
+        witnesses={k:c["id"] for k,c in state["party"].items()},
+    )
     return {"sources":sources,"recall":"","state":state,"plan":plan,"outcomes":lines,"rolls":state["rolls"][start:]}
+
+
+SPEC = proto.InteractionSpec(name="goodberry", category="spell", checkpoint=checkpoint, uses_history=True, phase="early_goodberry")

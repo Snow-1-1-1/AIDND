@@ -4,12 +4,16 @@ from engine import transactions
 import re
 
 from books import library
+from dm import interaction_protocol as proto
+from dm import text_match
 from engine import knight_spells
 from engine.rules_weapon_bond import NAME,REF
 
+_BOND_TRIGGERS = ("联结", "联契", "召回", "战士升", "战士提")
+
 
 def checkpoint(text,s,w,recent=()):
-    if not s.get("party") or not re.search("联结|联契|召回|战士(?:升|提)",text):return None
+    if not s.get("party") or not text_match.has_any(text,_BOND_TRIGGERS):return None
     line=text.strip().rstrip("。！!？?");key="hero"
     if "companion" in s["party"]:
         lead=re.match("(?:请)?(?:让|由)(?:同伴|"+re.escape(s["party"]["companion"]["name"])+")[，,]?",line)
@@ -51,10 +55,11 @@ def checkpoint(text,s,w,recent=()):
     else:return None
     op.update(op="weapon_bond",actor=key)
     seen=[m["text"] for m in recent if m.get("role")=="assistant" and m.get("scene_place")]
-    try:out=transactions.apply(s,[op],[h],user_request=text,travel_context={"witnessed_transfers":seen})
-    except ValueError as e:return {**ck,"fixed_reply":str(e)}
-    reply="\n".join(out)
-    ck.update(outcomes=out,plan={"ops":[op],"verified":proof,"citations":[REF],"intrinsic_time_only":True,
-              "road_scene":{"observations":reply,"location":w["location"],"minutes":0,"canonical_scene":True,
-                            "trail_witnesses":{key:c["id"]},"memories":[]}})
-    return ck
+    return proto.apply_checkpoint(
+        s, w, [op], [h], proof,
+        user_request=text, travel_context={"witnessed_transfers":seen},
+        witnesses={key:c["id"]}, memories=[],
+    )
+
+
+SPEC = proto.InteractionSpec(name="weapon_bond", category="feature", checkpoint=checkpoint, uses_history=True)

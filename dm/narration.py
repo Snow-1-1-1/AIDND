@@ -573,21 +573,15 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             return {"observations":"你留在原地，调整站姿准备闪避。眼下看不见对手的动作。你的动作已用，回合仍在继续。",
                     "minutes":0,"location":ctx["当前地点"],"memories":[],"canonical_scene":True,"limited_perception":True}
     if whisper:=rules_message.private_scene(ctx,plan,state):return whisper
-    from dm import help_chat
-    if not rolls and not state.get("combat",{}).get("active"):
-        if assisted:=help_chat.pending_scene(plan.get("ops",[]),public,ctx):return assisted
-    if plan.get("jump_gesture"):
-        from dm import mobility_chat
-        if gesture:=mobility_chat.gesture_scene(ctx,plan,public,state):return gesture
+    from dm import interactions
+    pre_scene,ctx=interactions.resolve_scene_override(ctx,plan,public,rolls,state,phase="pre_world")
+    if pre_scene is not None:return pre_scene
 
     if bridge_turn:=adventure_hooks.for_campaign(ctx).turn_override_scene(ctx,state,plan,public):return bridge_turn
     from dm import stonework_scene
     if stone_scene:=stonework_scene.resolve(ctx,plan,public,rolls,state,people,resolve):return stone_scene
-    from dm import familiar_chat
-    if result:=familiar_chat.scene(ctx,plan,public,state):return result
-    ctx=familiar_chat.vantage(ctx,plan,state)
-    from dm import thoughts_chat
-    if mental:=thoughts_chat.scene(ctx,plan,public,state):return mental
+    post_scene,ctx=interactions.resolve_scene_override(ctx,plan,public,rolls,state,phase="post_world")
+    if post_scene is not None:return post_scene
     if vigil:=rules_sleep.wait_scene(ctx,plan,state):return vigil
     if berries:=rules_goodberry.wait_scene(ctx,plan,state):return berries
     if web_scene:=rules_web.scene(ctx,plan,public,state):return web_scene

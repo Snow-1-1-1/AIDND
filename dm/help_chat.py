@@ -5,16 +5,18 @@ from engine import rules_feat_support
 from engine import rules_help
 from engine import transactions
 import re
+from dm import interaction_protocol as proto
+from dm import text_match
 
+_PENDING_BLOCK_TERMS = ("然后", "接着", "顺便", "问问", "问道", "问他", "问她", "聊聊", "说给")
 
 
 def pending_scene(ops,public,ctx):
     if not ops or not public or not all(o.get("op")=="abandon_help" or o in rules_help.request_ops(ops) for o in ops):
         return
-    if re.search(r"然后|接着|顺便|问(?:问|道|他|她)|聊聊|说给",ctx.get("输入","")):return
+    if text_match.has_any(ctx.get("输入",""),_PENDING_BLOCK_TERMS):return
     text=" ".join(public)
-    return {"observations":text,"location":ctx["当前地点"],"minutes":0,"canonical_scene":True,
-            "memories":[{"kind":"event","audience":"hero","topic":"现场协助","text":text,"source":"现场","witness":text}]}
+    return proto.make_road_scene(text,ctx["当前地点"],topic="现场协助")
 
 
 def attack_order(text,state):
@@ -52,10 +54,19 @@ def checkpoint(text,state,world):
         lines=[f"{checks.actor(state,v['actor'])['name']}正在协助{checks.actor(state,v['ally'])['name']}"+
                (f"攻击{checks.actor(state,v['target'])['name']}。" if v.get("target") else f"处理「{v['task']}」。") for v in visible]
         return {**base,"fixed_reply":"\n".join(lines) if lines else "你当前没有尚待结算的协助。"}
-    try:out=transactions.apply(state,[op],hits,user_request=text)
-    except ValueError as err:return {**base,"fixed_reply":str(err)}
-    lines="\n".join(out)
-    draft={"location":world["location"],"minutes":0,"observations":lines,"canonical_scene":True,
-           "memories":[{"kind":"event","audience":"hero","topic":"佯攻协助","text":lines,"source":"现场","witness":lines}]}
-    return {**base,"recall":"","outcomes":out,"rolls":[],"plan":{"ops":[op],"verified":refs,
-            "citations":[h["id"] for h in hits],"road_scene":draft,"intrinsic_time_only":True}}
+    return proto.apply_checkpoint(
+        state, world, [op], hits, refs,
+        user_request=text, topic="佯攻协助",
+    )
+
+
+def _scene_override(ctx, plan, public, rolls, state):
+    if not rolls and not state.get("combat", {}).get("active"):
+        return pending_scene(plan.get("ops", []), public, ctx)
+    return None
+
+
+SPEC = proto.InteractionSpec(
+    name="help", category="tactic", checkpoint=checkpoint, uses_history=False,
+    scene_override=_scene_override, scene_phase="pre_world",
+)

@@ -4,7 +4,10 @@ from engine import transactions
 import re
 from books import library
 from engine import rules_familiar as f
-from dm import simple_cast
+from dm import interaction_protocol as proto
+from dm import simple_cast, text_match
+
+_SCENE_INVESTIGATE_TERMS = ("有没有", "是否", "藏着", "找出", "发现什么", "偷听", "听到什么", "看看里面")
 
 DIST=r"([0-9一二两三四五六七八九十百]+)"
 FORM="|".join(sorted((*f.SHAPES,*f.SPECIAL,*f.ALIASES),key=len,reverse=True))
@@ -89,9 +92,8 @@ def checkpoint(text,state,world,recent):
 def scene(ctx,plan,lines,state):
     ops=plan.get("ops",[])
     if not ops or not all(o.get("op")=="familiar" or o.get("op")=="cast" and o.get("spell")==f.NAME for o in ops):return None
-    if re.search(r"有没有|是否|藏着|找出|发现什么|偷听|听到什么|看看里面",ctx.get("输入","")):return None
-    return {"observations":"\n".join(lines),"minutes":0,"location":ctx.get("当前地点",state.get("scene_location","")),
-            "canonical_scene":True,"memories":[]}
+    if text_match.has_any(ctx.get("输入",""),_SCENE_INVESTIGATE_TERMS):return None
+    return proto.make_road_scene("\n".join(lines),ctx.get("当前地点",state.get("scene_location","")),memories=[])
 
 
 def vantage(ctx,plan,state):
@@ -110,3 +112,11 @@ def vantage(ctx,plan,state):
         new["资料摘录"]=[h for h in ctx.get("资料摘录",[]) if h.get("kind")!="campaign"]
         new["魔宠借感官"]["地点资料"]="如观察位置没有独立的现场记录，只交代能确认的感官和位置；主人的现场内容不能移用。"
     return new
+
+
+SPEC = proto.InteractionSpec(
+    name="familiar", category="spell", checkpoint=checkpoint, uses_history=True,
+    triggers=("魔宠",),
+    scene_override=lambda ctx, plan, public, rolls, state: scene(ctx, plan, public, state),
+    scene_phase="post_world", context_adapter=vantage,
+)

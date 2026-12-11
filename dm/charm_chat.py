@@ -6,6 +6,7 @@ from engine import transactions
 import re
 
 from books import library
+from dm import interaction_protocol as proto
 from engine import rules_charm as magic
 
 
@@ -50,14 +51,13 @@ def checkpoint(text,s,w):
     sources=[h]
     if name==magic.PERSON:sources.append(library.read("phb:p290"))
     proof=[{"id":x["id"],"title":x["title"],"quote":x["text"][:250]} for x in sources]
-    base={"state":s,"world":w,"recall":"","sources":sources,"evidence":proof,"outcomes":[],"rolls":[],"plan":{}}
     if op["op"]=="end_concentration" and checks.actor(s,op["actor"]).get("concentration")!=name:
-        return {**base,"fixed_reply":f"{checks.actor(s,op['actor'])['name']}当前没有在维持交友术。"}
-    n=len(s["rolls"])
-    try:out=transactions.apply(s,[op],sources,user_request=text,travel_context={"thought_people":w.get("people",{})})
-    except ValueError as e:return {**base,"fixed_reply":str(e)}
-    msg="\n".join(out)
-    plan={"ops":[op],"verified":proof,"citations":[x["id"] for x in sources],"intrinsic_time_only":True,
-          "road_scene":{"observations":msg,"location":w["location"],"minutes":0,"canonical_scene":True,
-              "trail_witnesses":{op["actor"]:s["party"][op["actor"]]["id"]},"memories":[]}}
-    return {**base,"outcomes":out,"rolls":s["rolls"][n:],"plan":plan}
+        return {**proto.checkpoint_base(s,w,sources,proof),"fixed_reply":f"{checks.actor(s,op['actor'])['name']}当前没有在维持交友术。"}
+    return proto.apply_checkpoint(
+        s, w, [op], sources, proof,
+        user_request=text, travel_context={"thought_people":w.get("people",{})},
+        witnesses={op["actor"]:s["party"][op["actor"]]["id"]}, memories=[],
+    )
+
+
+SPEC = proto.InteractionSpec(name="charm", category="spell", checkpoint=checkpoint, uses_history=False)

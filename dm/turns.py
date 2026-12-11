@@ -148,12 +148,12 @@ def _run(action_id, text):
             from dm import personal_recall
             query=personal_recall.followup(text,recent) or (text if personal_recall.wants(text) else None)
             if query:
-                from dm import message_chat
+                from dm import interactions
 
                 # These readers consult narrower records than the public journal.
                 # A physical clue, private whisper or die receipt keeps its own
                 # audience and source. Only previously witnessed recruitment is eligible.
-                specific=(message_chat.recall(text,state,world)
+                specific=(interactions.run_recalls(text,state,world)
                           or (hooks.opening_checkpoint(text,state,world,persistence.witnessed_turn) if world["location"]!="冒险启程前" else None)
                           or local_actions.known_answer(text,state,world,recent,consult_book=False))
                 if specific is not None:
@@ -177,8 +177,8 @@ def _run(action_id, text):
             if waited:=local_actions.stable_recovery_wait(text,state,world):
                 persistence.advance(action_id,stage,"initiative",waited)
                 continue
-            from dm import gnome_chat
-            if gnome:=gnome_chat.checkpoint(text,state,world,recent):
+            from dm import interactions
+            if gnome:=interactions.run_checkpoint("gnome",text,state,world,recent):
                 persistence.advance(action_id,stage,"resolved" if gnome.get("fixed_reply") else "initiative",gnome)
                 continue
             if hide:=rules_hiding.checkpoint(text,state,world,recent):
@@ -223,8 +223,7 @@ def _run(action_id, text):
             if worn:=rules_armor.checkpoint(text,state,world):
                 persistence.advance(action_id,stage,"resolved" if worn.get("fixed_reply") else "initiative",worn)
                 continue
-            from dm import goodberry_chat
-            if fruit:=goodberry_chat.checkpoint(text,state,world,recent):
+            if fruit:=interactions.run_checkpoint("goodberry",text,state,world,recent):
                 persistence.advance(action_id,stage,"resolved" if fruit.get("fixed_reply") else "initiative",fruit)
                 continue
 

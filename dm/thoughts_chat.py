@@ -4,7 +4,12 @@ from engine import transactions
 import re
 
 from books import library
+from dm import interaction_protocol as proto
+from dm import text_match
 from engine import rules_thoughts as minds
+
+_READ_VERBS = ("读出", "读取", "读透", "窥探", "深入", "探入")
+_MIND_NOUNS = ("思想", "心念", "脑海", "内心", "心思", "读心")
 
 
 def evidence(mode):
@@ -73,13 +78,22 @@ def scene(ctx,plan,lines,state):
     reads=[op for op in plan.get("ops",[]) if op.get("op")=="thought" or op.get("op")=="cast" and op.get("spell")==minds.NAME]
     if not reads:
         text=ctx.get("输入","")
-        if plan.get("ops") or not re.search(r"读(?:出|取|透)|窥探|深入|探入",text) or not re.search(r"思想|心念|脑海|内心|心思|读心",text):return None
+        if plan.get("ops") or not text_match.has_any(text,_READ_VERBS) or not text_match.has_any(text,_MIND_NOUNS):return None
         if not (minds.NAME in text or any(minds.active(state,k) for k in state["party"])):return None
-        return {"observations":"你还没有从这次探查中读到心念。先选定眼前的生物读取表层，或搜索三十尺内的思想。",
-                "minutes":0,"location":ctx.get("当前地点",state.get("scene_location","")),"canonical_scene":True,"memories":[]}
+        return proto.make_road_scene(
+            "你还没有从这次探查中读到心念。先选定眼前的生物读取表层，或搜索三十尺内的思想。",
+            ctx.get("当前地点",state.get("scene_location","")), memories=[],
+        )
     receiver=reads[0].get("caster",reads[0].get("actor","hero"))
     unit=state["party"].get(receiver)
     text="\n".join(lines) if unit else "现场有生物施展或抵抗了读心法术。"
     return {"observations":text,"minutes":0,"location":ctx.get("当前地点",state.get("scene_location","")),
             "canonical_scene":True,"personal_observer":receiver,"trail_witnesses":{receiver:unit["id"]} if unit else {},
             "memories":[{"kind":"event","audience":"hero","topic":"侦测思想所得","text":text,"witness":text,"source":"现场"}] if unit else []}
+
+
+SPEC = proto.InteractionSpec(
+    name="thoughts", category="spell", checkpoint=checkpoint, uses_history=False,
+    scene_override=lambda ctx, plan, public, rolls, state: scene(ctx, plan, public, state),
+    scene_phase="post_world",
+)

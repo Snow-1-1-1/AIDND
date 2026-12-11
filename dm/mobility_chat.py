@@ -10,6 +10,7 @@ from copy import deepcopy
 
 from engine import rules_mobility as m
 from engine.rules_mobility import NUM, number
+from dm import interaction_protocol as proto
 
 
 def _targets(label,state):
@@ -197,7 +198,21 @@ def checkpoint(text,state,world,recent):
         return {**base,"plan":{"ops":[op],"verified":proof,"citations":[s["id"] for s in sources],
                              "intrinsic_time_only":True,"jump_gesture":True},
                 "outcomes":out,"rolls":state["rolls"][before:]}
-    draft={"observations":line,"location":world["location"],"minutes":round(state["minutes"]-start,2),"canonical_scene":True,
-           "memories":[{"kind":"event","audience":"hero","topic":name or ("跳跃" if op["op"]=="jump" else m.WIND),"text":line,"source":"现场","witness":line}]}
+    draft=proto.make_road_scene(
+        line, world["location"], minutes=round(state["minutes"]-start,2),
+        topic=name or ("跳跃" if op["op"]=="jump" else m.WIND),
+    )
     return {**base,"plan":{"ops":[op],"verified":proof,"citations":[s["id"] for s in sources],"road_scene":draft,
                          "intrinsic_time_only":True},"outcomes":out,"rolls":state["rolls"][before:]}
+
+
+def _scene_override(ctx, plan, public, rolls, state):
+    if plan.get("jump_gesture"):
+        return gesture_scene(ctx, plan, public, state)
+    return None
+
+
+SPEC = proto.InteractionSpec(
+    name="mobility", category="tactic", checkpoint=checkpoint, uses_history=True,
+    scene_override=_scene_override, scene_phase="pre_world",
+)

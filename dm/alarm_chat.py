@@ -10,8 +10,17 @@ import re
 
 from books import library
 from engine import rules_alarm as alarm
-from dm import spell_case
+from dm import interaction_protocol as proto
+from dm import spell_case, text_match
 from books import spell_clauses
+
+_CAST_VERBS = ("施展", "施放", "施术", "布置", "设置", "布下", "用仪式", "以仪式")
+_MENTAL_TERMS = ("精神", "心灵", "意念")
+_AUDIBLE_TERMS = ("声音", "有声", "摇铃")
+_CUBE_ANCHORS = ("脚下", "跟前", "我面前", "我的面前", "从我这里", "标尺", "坐标", "战线")
+_CUBE_EXCLUDES = ("中心", "上方", "下方", "斜向", "朝上", "朝下", "向左", "向右", "往左", "往右")
+_BACK_TERMS = ("向后", "往后", "身后")
+_CLAUSE_TERMS = ("不速之客", "微型", "一里", "1里", "10秒", "惊醒")
 
 
 
@@ -25,25 +34,25 @@ from books import spell_clauses
 
 
 def cast_op(text,s,world):
-    if alarm.NAME not in text or len(text)>230 or QUESTION.search(text) or not re.search(r"施展|施放|施术|布置|设置|布下|(?:用|以)仪式",text):return None
+    if alarm.NAME not in text or len(text)>230 or QUESTION.search(text) or not text_match.has_any(text,_CAST_VERBS):return None
     if re.search(r"(?:，|,|。|；|;|并|同时|也)(?:我|我们|同伴|他)?(?:去|回|走|攻击|调查|搜|躺|睡|休息|守夜|试试|试着|询问|抓|抢|购买|学习|准备法术|打开|关上|等待|偷|离开)",text):return None
     key,_=actor_prefix(text,s)
-    modes=[mode for mode,pattern in (("mental","精神|心灵|意念"),("audible","声音|有声|摇铃")) if re.search(pattern,text)]
+    modes=[mode for mode,terms in (("mental",_MENTAL_TERMS),("audible",_AUDIBLE_TERMS)) if text_match.has_any(text,terms)]
     if len(modes)!=1:return None
     ex=exemptions(text,s,key)
     spec={"mode":modes[0],"exempt":ex}
     n=re.search(r"(?:边长(?:为|是|约)?\s*)?("+NUMBER+r")\s*(?:英)?尺(?:的)?(?:立方(?:体|区域)?|正方体)",text)
     if n:
-        if not re.search(r"脚下|跟前|我(?:的)?面前|从我这里|标尺|坐标|战线",text):return None
+        if not text_match.has_any(text,_CUBE_ANCHORS):return None
         # The near face begins at the selected point. A request for a center or different orientation needs adjudication.
-        if any(t in text for t in ("中心","上方","下方","斜向","朝上","朝下","向左","向右","往左","往右")):return None
-        spec.update(kind="cube",side=number(n[1]),direction=-1 if re.search(r"向后|往后|身后",text) else 1)
+        if text_match.has_any(text,_CUBE_EXCLUDES):return None
+        spec.update(kind="cube",side=number(n[1]),direction=-1 if text_match.has_any(text,_BACK_TERMS) else 1)
         point=re.search(r"(?:战线|坐标|标尺)\s*(-?\d+)\s*尺",text)
         if point:spec["point"]=int(point[1])
     else:
         names={name for name in world.get("doors",{}).get(world["location"],{}) if name in text}
         names.update(o["name"] for o in s.get("light_objects",{}).values() if o.get("place")==world["location"] and
-                     o["name"] in text and re.search(r"[门窗]$",o["name"]))
+                     o["name"] in text and o["name"].endswith(("门","窗")))
         quoted=re.findall(r"[「“]([^」”]{2,25}[门窗])[」”]",text)
         names.update(quoted)
         if len(names)!=1:return None
@@ -68,8 +77,8 @@ def checkpoint(text,s,world,recent):
     if not query and not op and alarm.NAME not in text:return None
     ref=library.read(alarm.REF)
     proofs=[spell_case.exact_clause(ref,part["quote"]) for row in spell_clauses.clauses_for(alarm.NAME) for part in row["parts"]
-            if any(w in "".join(part["quote"].split()) for w in ("不速之客","微型","一里","1里","10秒","惊醒"))]
-    base={"sources":[ref],"recall":"","state":s,"world":world,"plan":{"ops":[]},"outcomes":[],"evidence":proofs}
+            if text_match.has_any("".join(part["quote"].split()),_CLAUSE_TERMS)]
+    base=proto.checkpoint_base(s,world,[ref],proofs,plan={"ops":[]})
     if query:
         uid=s["party"]["hero"]["id"]
         active=[f"{a['place']}的{a['name']}还剩{max(0,a['until']-s['minutes']):g}分钟。" for a in alarm.active(s) if a["owner_id"]==uid]
@@ -81,7 +90,7 @@ def checkpoint(text,s,world,recent):
             op=cast_op(text,s,world)
             if op and not s["combat"].get("active"):
                 from dm import simple_cast
-                prior=[{**m,"text":re.sub(r"布置了(?:声音|精神)警报，持续8小时","完成了八小时的布防",m.get("text",""))} for m in recent]
+                prior=[{**m,"text":m.get("text","").replace("布置了声音警报，持续8小时","完成了八小时的布防").replace("布置了精神警报，持续8小时","完成了八小时的布防")} for m in recent]
                 if not simple_cast.quiet_scene(s,world,prior):return None
         if not op:return None
         if op.get("actor")=="companion" and s["party"]["companion"].get("travel_separated"):return None
@@ -93,7 +102,9 @@ def checkpoint(text,s,world,recent):
         out=[line for line in out if line.startswith("你")]
     observations="".join(out) or "你没有察觉到新的警报信号。"
     # This player's declared action and their own sensory receipt are safe to publish.
-    view={"observations":observations,"minutes":0,"location":world["location"],"canonical_scene":True,
-          "memories":[{"kind":"event","topic":alarm.NAME,"text":observations,"witness":observations,"source":"现场","audience":"hero"}]}
+    view=proto.make_road_scene(observations,world["location"],topic=alarm.NAME)
     return {**base,"state":new,"plan":{"ops":[op],"verified":proofs,"citations":[alarm.REF],"intrinsic_time_only":True,
                                        "road_scene":view},"outcomes":out,"rolls":[]}
+
+
+SPEC = proto.InteractionSpec(name="alarm", category="spell", checkpoint=checkpoint, uses_history=True)

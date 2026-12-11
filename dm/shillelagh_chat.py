@@ -4,6 +4,7 @@ from engine import transactions
 import re
 
 from books import library
+from dm import interaction_protocol as proto
 from engine.rules_shillelagh import ABILITIES,HANDS,NAME,REF,current
 
 
@@ -48,12 +49,10 @@ def checkpoint(text,state,world,recent):
     h=library.read(REF)
     quote=h["text"].split("持续时间：",1)[1].split("\n",1)[1].strip()
     proof=[{"id":REF,"title":h["title"],"quote":quote}]
-    base={"state":state,"world":world,"sources":[h],"evidence":proof,"recall":"","outcomes":[],"rolls":[],"plan":{}}
-    start=len(state["rolls"])
-    try:out=transactions.apply(state,[op],[h],user_request=text)
-    except ValueError as e:return {**base,"fixed_reply":str(e)}
-    shown="\n".join(out);base.update(outcomes=out,rolls=state["rolls"][start:])
-    base["plan"]={"ops":[op],"verified":proof,"citations":[REF],"intrinsic_time_only":True,
-                 "road_scene":{"observations":shown,"location":world["location"],"minutes":0,"canonical_scene":True,
-                               "trail_witnesses":{key:card["id"]},"memories":[]}}
-    return base
+    return proto.apply_checkpoint(
+        state, world, [op], [h], proof,
+        user_request=text, witnesses={key:card["id"]}, memories=[],
+    )
+
+
+SPEC = proto.InteractionSpec(name="shillelagh", category="cantrip", checkpoint=checkpoint, uses_history=True)
