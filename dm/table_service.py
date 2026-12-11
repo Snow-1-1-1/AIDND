@@ -5,6 +5,7 @@ from dm import turns
 from engine import characters
 import copy
 import json
+import os
 import sqlite3
 import threading
 import uuid
@@ -15,8 +16,11 @@ from books.table_store import attach, legacy, lobby, lookup, roster_db, scope, s
 from view import reference_service
 
 READ_OPS=frozenset({"snapshot","reference","references","catalog"})
+READ_WORKERS=max(1,int(os.getenv("AIDM_READ_WORKERS","2") or "2"))
+WRITE_WORKERS=max(1,int(os.getenv("AIDM_WRITE_WORKERS","2") or "2"))
 _pools={}
 _read_pools={}
+_save_locks={}
 _lock=threading.Lock()
 
 def initialize():
@@ -121,16 +125,28 @@ def _execute(table,operation,args):
         raise ValueError("未知存档操作")
 
 
+def _save_lock(save_id):
+    with _lock:
+        lock=_save_locks.get(save_id)
+        if lock is None:
+            lock=threading.Lock()
+            _save_locks[save_id]=lock
+        return lock
+
+
 def call(save,operation,*args):
     table=lookup(save);book=table["campaign_id"]
     with _lock:
         if operation in READ_OPS:
-            if book not in _read_pools:_read_pools[book]=ProcessPoolExecutor(2,initializer=_worker,initargs=(book,))
+            if book not in _read_pools:_read_pools[book]=ProcessPoolExecutor(READ_WORKERS,initializer=_worker,initargs=(book,))
             pool=_read_pools[book]
         else:
-            if book not in _pools:_pools[book]=ProcessPoolExecutor(1,initializer=_worker,initargs=(book,))
+            if book not in _pools:_pools[book]=ProcessPoolExecutor(WRITE_WORKERS,initializer=_worker,initargs=(book,))
             pool=_pools[book]
-    return pool.submit(_execute,table,operation,args).result()
+    if operation in READ_OPS:
+        return pool.submit(_execute,table,operation,args).result()
+    with _save_lock(table["id"]):
+        return pool.submit(_execute,table,operation,args).result()
 
 
 def shutdown():
@@ -138,3 +154,4 @@ def shutdown():
         for pool in (*_pools.values(),*_read_pools.values()):pool.shutdown()
         _pools.clear()
         _read_pools.clear()
+        _save_locks.clear()

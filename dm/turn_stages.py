@@ -166,7 +166,7 @@ def handle_rolled(action_id, text, state, world, recent, hooks, ctx, ck):
     if after.get("hiding"):
         rules_hiding.observe_turn(after, text, draft)
     alarm_observations.observed_doors(after, world, draft, text, ck["outcomes"], ck["plan"])
-    narration.remember(world, draft, elapsed, action_id, outcomes=ck["outcomes"])
+    narration.remember(world, draft, elapsed, action_id, outcomes=ck["outcomes"], state=after)
     rules_mending.distinguish_claim(world, action_id, text)
     if state.get("scene_location") != world["location"]:
         for row in after.get("scene_defects", {}).get(state.get("scene_location"), []):

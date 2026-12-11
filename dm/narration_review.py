@@ -9,6 +9,92 @@ from llm import deepseek
 
 _HEARING_SOUND_WORDS = ("声", "响", "磕", "碰")
 _HEARING_UNCERTAIN = ("好像", "也许", "可能", "不确定", "不清楚", "说不准", "没感觉", "没有感觉")
+_PURSE_PREFIXES = ("钱袋", "荷包", "腰包", "背包", "行囊", "随身")
+_PURSE_SIGNAL_TERMS = ("答应", "约定", "承诺", "委托", "欠", "押", "赎", "偷", "抢", "给", "付", "收", "买", "卖", "线索", "发现", "密", "伤", "死")
+
+
+def _is_low_signal_purse_echo(text):
+    """Filter trivial purse-count echoes without dropping plot events, deals, or clues."""
+    clean = str(text or "").strip(" 。！!；;，,")
+    if not clean or len(clean) > 24:
+        return False
+    if text_match.has_any(clean, _PURSE_SIGNAL_TERMS):
+        return False
+    return (
+        text_match.has_any(clean, _PURSE_PREFIXES)
+        and text_match.has_any(clean, ("金币", "银币", "铜币", "铂金币", "银金币"))
+        and text_match.has_any(clean, ("里有", "里是", "装有", "装着", "共有", "还有", "剩下", "只剩"))
+    )
+
+
+def sync_structured_people(world, state, draft, action_id):
+    """Ensure active on-screen entourage, custody counterparties, and contacts enter world['people']."""
+    if not isinstance(state, dict):
+        return
+    obs = str(draft.get("observations") or "")
+    if not obs.strip():
+        return
+    party_names = {
+        c.get("name") for c in (state.get("party") or {}).values()
+        if isinstance(c, dict) and c.get("name")
+    }
+    people = world.get("people") or {}
+    place = world.get("location", "")
+    existing_updates = {
+        row.get("name") for row in draft.get("npc_updates", [])
+        if isinstance(row, dict) and row.get("name")
+    }
+    candidates = []
+    for row in state.get("entourage") or []:
+        if not isinstance(row, dict):
+            continue
+        name = str(row.get("name") or "").strip()
+        if not name or name in party_names or name not in obs:
+            continue
+        role = str(row.get("role") or "随行人员").strip()
+        status_label = {"following": "同行", "waiting": "在原地等候", "parked": "留守"}.get(row.get("status"), "同行")
+        loc = str(row.get("location") or place).strip() or place
+        candidates.append((name, "身份", role, f"{name}（{role}）目前在{loc}{status_label}。", "随行状态同步"))
+    for row in (*custody_state.active_pending(state, place, state.get("minutes", 0)), *custody_state.active_escrow(state)):
+        if not isinstance(row, dict):
+            continue
+        name = str(row.get("counterparty") or "").strip()
+        if not name or name in party_names or name not in obs:
+            continue
+        item = str(row.get("item") or "财物").strip()
+        reason = str(row.get("reason") or "实物交接").strip()
+        candidates.append((name, "关系", "实物交接", f"{name}涉及「{item}」的交接或托管事宜（{reason}）。", "托管账本同步"))
+    for contact in (state.get("social_contacts") or {}).values():
+        if not isinstance(contact, dict):
+            continue
+        name = str(contact.get("name") or "").strip()
+        if not name or name in party_names or name not in obs:
+            continue
+        if (contact.get("session") or {}).get("location") == place:
+            candidates.append((name, "所在", place, f"{name}在{place}与主角交谈。", "现场交谈同步"))
+    synthetic = []
+    seen = set()
+    for name, field, subject, fact, cause in candidates:
+        if name in seen or name in existing_updates:
+            continue
+        seen.add(name)
+        dossier = people.get(name)
+        already_recorded_here = bool(
+            dossier and any(h.get("turn") == action_id for h in dossier.get("history", []))
+        )
+        if already_recorded_here:
+            continue
+        synthetic.append({
+            "name": name,
+            "aliases": [],
+            "field": field,
+            "subject": subject,
+            "fact": fact,
+            "cause": cause,
+            "source": "现场",
+        })
+    if synthetic:
+        worldbook.record(world, {"npc_updates": synthetic}, action_id)
 
 
 def _needs_review(ctx, plan, public, state=None, draft=None):
@@ -91,7 +177,7 @@ def _review_scene(ctx, plan, public, state, draft, *, custody=(), recognition=No
                          (str(issue)[:700] if issue else "未确认本轮叙述与结算相符"))
 
 
-def remember(world, draft, engine_minutes, action_id, *, outcomes=None):
+def remember(world, draft, engine_minutes, action_id, *, outcomes=None, state=None):
     obs = draft.get("observations")
     if not isinstance(obs, str) or not obs.strip():
         raise ValueError("缺少可呈现的场景")
@@ -107,6 +193,8 @@ def remember(world, draft, engine_minutes, action_id, *, outcomes=None):
         world["location"] = loc[:100]
     known = {m["topic"] for m in world["memories"] if m["kind"] == "secret"}
     rests = None if outcomes is None else {kind for kind, line in (("short", "队伍完成1小时短休。"), ("long", "队伍完成8小时长休。")) if line in outcomes}
+    known_people = set((world.get("people") or {}).keys())
+    known_people.update(row.get("name") for row in draft.get("npc_updates", []) if isinstance(row, dict) and row.get("name"))
     new_entries = []
     for m in draft.get("memories", [])[:24]:
         if not isinstance(m, dict) or not all(isinstance(m.get(k), str) and m[k].strip() for k in ("kind", "topic", "text", "source")):
@@ -118,6 +206,8 @@ def remember(world, draft, engine_minutes, action_id, *, outcomes=None):
         text, source = m["text"][:1000], m["source"][:250]
         if visible and draft.get("canonical_scene"):
             text = m["witness"].strip()
+            if kind == "event" and _is_low_signal_purse_echo(text) and not any(name and name in text for name in known_people):
+                continue
             from dm import memory_topics
             topic = m["topic"] = memory_topics.grounded(topic, text, elapsed, rests)
             departure = draft.get("_departed_scene")
@@ -141,3 +231,5 @@ def remember(world, draft, engine_minutes, action_id, *, outcomes=None):
     from dm import memory_topics
     world["memories"].extend(memory_topics.unique_witnessed_events(new_entries))
     worldbook.record(world, draft, action_id)
+    if state is not None:
+        sync_structured_people(world, state, draft, action_id)
