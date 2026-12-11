@@ -739,10 +739,18 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
             spell_material_story.validate(draft,material_uses)
             rules_mobility.verify_scene(draft,state,ops)
             rules_stabilizing.verify_scene(draft,state,ops)
-            scene_doors.validate(draft,ctx)
+            try:
+                scene_doors.validate(draft,ctx)
+            except ValueError:
+                if attempt<2:raise
+                draft.pop("door_notes",None)
             rules_alarm.check_scene(state,draft,public)
             from dm import memory_topics
-            memory_topics.validate_scene(draft,ctx.get("输入",""),max(draft.get("minutes",0),state.get("minutes",0)-ctx.get("权威角色与战局",{}).get("minutes",0)),ops)
+            try:
+                memory_topics.validate_scene(draft,ctx.get("输入",""),max(draft.get("minutes",0),state.get("minutes",0)-ctx.get("权威角色与战局",{}).get("minutes",0)),ops)
+            except ValueError:
+                if attempt<2:raise
+                draft["memories"]=[m for m in draft.get("memories",[]) if isinstance(m,dict) and m.get("kind")=="secret"]
             check_request.verify_scene(draft,plan)
             from engine import rules_contests
             rules_contests.verify_scene(draft,rolls)
@@ -755,7 +763,12 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
                 adventure_hooks.for_campaign(ctx).adventure_bridge.validate(ctx,draft,state,ops,rolls)
             rules_images.check_scene(draft,state,ops,ctx.get("输入",""))
             rules_inspiration.validate_awards(draft,state,ctx.get("输入",""))
-            worldbook.validate(draft,ctx,last_attempt=attempt==2)
+            try:
+                worldbook.validate(draft,ctx,last_attempt=attempt==2)
+            except ValueError:
+                if attempt<2:raise
+                draft["npc_updates"]=[]
+                draft["storyline"]={"route":ctx.get("主线与人物",{}).get("当前路线","主线")}
             if people is not None and draft.get("npc_updates"):
                 if attempt==2:
                     cleaned_updates=[]
@@ -767,7 +780,11 @@ def resolve(ctx, plan, public, rolls, state, *, people=None, observation=None):
                     draft["npc_updates"]=cleaned_updates
                 else:
                     draft["npc_updates"]=worldbook.canonical_people(people,draft["npc_updates"],place=draft.get("location") or ctx["当前地点"],scene=draft["observations"])
-            worldbook.apply_route(draft,ctx)
+            try:
+                worldbook.apply_route(draft,ctx)
+            except ValueError:
+                if attempt<2:raise
+                draft["storyline"]={"route":ctx.get("主线与人物",{}).get("当前路线","主线")}
             custody=[row for row in request.get("回访时仍须核对的承诺",[])
                      if re.search(r"保管|留在|留置|不碰|不动|不交|原处|原位|代管",row[1])]
             hearing=request.get("最近雷鸣的个人听闻")

@@ -54,21 +54,68 @@ class ActionUnavailable(ValueError):
         self.final=final
 
 
+def _entity_matches(unit, cleaned):
+    name=str(unit.get("name") or "").strip()
+    aliases=[str(a).strip() for a in (unit.get("aliases") or ()) if isinstance(a,str) and a.strip()]
+    if cleaned==name or cleaned in aliases:
+        return "exact"
+    if len(cleaned)>=2:
+        if (name and (cleaned in name or name in cleaned)) or any(cleaned in a or a in cleaned for a in aliases):
+            return "partial"
+    return None
+
+
+def _resolve_entity_slot(state, key):
+    cleaned=key.strip()
+    if not cleaned:
+        return key
+    groups=(state["party"],state["enemies"],beasts.units(state),familiars.units(state))
+    all_items=[(slot,unit) for group in groups for slot,unit in group.items()]
+    combat=state.get("combat") or {}
+    combat_actors=set(combat.get("actors") or ()) if combat.get("active") else set()
+    loc=state.get("scene_location","")
+    scopes=[]
+    if combat_actors:
+        scopes.append([(s,u) for s,u in all_items if s in combat_actors and u.get("status")=="alive"])
+        scopes.append([(s,u) for s,u in all_items if s in combat_actors])
+    if loc:
+        scopes.append([(s,u) for s,u in all_items if u.get("status")=="alive" and (s in state["party"] or u.get("location")==loc)])
+    scopes.append([(s,u) for s,u in all_items if u.get("status")=="alive"])
+    scopes.append(all_items)
+    for scope in scopes:
+        if not scope:
+            continue
+        exact=[s for s,u in scope if _entity_matches(u,cleaned)=="exact"]
+        if len(exact)==1:
+            return exact[0]
+        if len(exact)>1:
+            return key
+        partial=[s for s,u in scope if _entity_matches(u,cleaned)=="partial"]
+        if len(partial)==1:
+            return partial[0]
+        if len(partial)>1:
+            return key
+    return key
+
+
 def slot_key(state, key):
     if not isinstance(key,str):
         return key
     groups=(state["party"],state["enemies"],beasts.units(state),familiars.units(state))
     if any(key in group for group in groups):
         return key
-    return next((slot for group in groups for slot,unit in group.items() if unit.get("id")==key),key)
+    by_id=next((slot for group in groups for slot,unit in group.items() if unit.get("id")==key),None)
+    if by_id is not None:
+        return by_id
+    return _resolve_entity_slot(state,key)
 
 
 def normalize_op(state, op):
     result=dict(op)
-    for field in ("actor","target","defender","attacker"):
+    for field in ("actor","target","defender","attacker","toward","away_from"):
         if field in result:
             result[field]=slot_key(state,result[field])
-    for field in ("actors","targets","willing_targets"):
+    for field in ("actors","targets","willing_targets","surprised"):
         if isinstance(result.get(field),list):
             result[field]=[slot_key(state,key) for key in result[field]]
     for field in ("positions","allocations"):

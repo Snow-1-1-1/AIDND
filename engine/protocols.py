@@ -55,7 +55,7 @@ CORE = """顺序ops。actor/target 填槽位键（hero/companion/敌方编号）
 cast(actor,spell,target或targets,rank,spell_class,ritual,pact,innate,item)，prepare(actor,spells,prepared)，end_concentration(actor)。持续裁定book_binding/effect填source、target、minutes、reason。能力feature(actor,name,source,target,action)。
 rest(kind:short/long,hit_dice:{角色ID:数量})。隐患plan.concealed:{key,place,owner,object,truth,sign,inference,surface,consequence,dc或skill/modifier}，未察觉保密。对赌wager(opponent,stake_cp,place,ignored,profile)，一次结清。"""
 BUILD = """roll_abilities(actor)，create(actor,name,race,class,background,abilities,skills,spells,prepared,subclass,equipment,choices,feat_choices)，custom_background:{base,skill_base,feature_from,languages,tools}。level(actor,class,hp_method,asi,feat,spells,subclass)，兼职需满足属性前提。"""
-BATTLE = """spawn(id,monster,name)，start_combat(actors,positions,landmarks?)优先[x前,y侧,z高]每格5尺。turn，end_combat。use(name:疾走/撤离/闪避/躲藏)。动作/附赠/反应各一。cover:none/half/three_quarters/total(物体掩护自动算)。monster_action(actor,name,target,targets,option,point)；控物object/mode，位移feet。"""
+BATTLE = """spawn(id,monster,name,aliases?)，start_combat(actors,positions,landmarks?)优先[x前,y侧,z高]每格5尺。turn，end_combat。use(name:疾走/撤离/闪避/躲藏)。动作/附赠/反应各一。cover:none/half/three_quarters/total(物体掩护自动算)。monster_action(actor,name,target,targets,option,point)；控物object/mode，位移feet。"""
 FEATURES = (
     ("圣武士",14,"净化之触用feature(name:净化之触,target,spell,willing:true)。"),
     ("武僧",18,"空灵体用feature(name:空灵体)花4气获得一分钟隐形及力场以外伤害抗性。"),

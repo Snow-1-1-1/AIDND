@@ -163,13 +163,15 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
                    and not re.search(r"每人|每个学员|各自(?:至多|最多|只)",study_request or "") else None)
     spent_on_work=0
     last=None
+    batch_spawned=[]
     interrupted_by_road=False
     preparation_start=None
     sheet_cast=re.match(r"^让(主角|同伴)「([^」]+)」(?:使用([^「」，]+)来源)?(?P<ritual>以仪式)?施放「(?P<spell>[^」]+)」(?:[，,]使用材料「(?P<material>[^」]+)」)?",(user_request or "").strip())
     for op_index,op in enumerate(ops):
+        checks.require(isinstance(op,dict),"操作需为对象")
+        op=checks.normalize_op(updated,op)
         if len(ops)==1:op=shillelagh.declared_attack(updated,op,user_request)
         updated["combat"].pop("feint_roll",None)
-        checks.require(isinstance(op,dict),"操作需为对象")
         checks.require(not interrupted_by_road,"行程在弯道遇到了新情况，先停在本段旅行结算处，后续选择留给玩家。")
         cond=op.get("when")
         if cond is not None:
@@ -518,12 +520,16 @@ def _apply(state, ops, sources=(), *, user_request=None, oath_witnesses=None, tr
         elif kind=="custody":
             custody.apply(updated,op,out)
         else:
+            if kind=="start_combat" and batch_spawned:
+                op={**op,"_batch_spawned":list(batch_spawned)}
             if op.get("hidden") and kind in {"ruling","effect","spawn"}:
                 secret=[]; start=len(updated["rolls"])
                 operations.process(updated,op,secret,sources)
                 for row in updated["rolls"][start:]: row["hidden"]=True
                 if secret: checks.record(updated,out," / ".join(secret),[],True)
             else: operations.process(updated,op,out,sources)
+            if kind=="spawn" and isinstance(op.get("id"),str) and op["id"].strip() in updated.get("enemies",{}):
+                batch_spawned.append(op["id"].strip())
         if kind=="start_combat":dragonborn.remember_field(updated,travel_context)
         if alarm_positions:alarm.after_move(updated,alarm_positions,out)
         if alarm_route:alarm.arrival(updated,alarm_route)

@@ -72,7 +72,19 @@ def process(state,op,out,sources,*,ki_movement=False):
     elif kind=="spawn":
         from books.library import monster, resolve_monster, monster_suggestions
         sid=checks.string(op.get("id"),"敌人编号")
-        checks.require(sid not in {*state["enemies"],"hero","companion","hero_beast","companion_beast","hero_familiar","companion_familiar"},"编号已存在，沿用原有敌人")
+        checks.require(sid not in {"hero","companion","hero_beast","companion_beast","hero_familiar","companion_familiar"},"编号已存在，沿用原有敌人")
+        raw_aliases=[a.strip() for a in (op.get("aliases") or ()) if isinstance(a,str) and a.strip()]
+        existing=state["enemies"].get(sid)
+        if existing is not None:
+            same_place=(not state.get("scene_location") or not existing.get("location") or existing.get("location")==state.get("scene_location"))
+            if existing.get("status")=="alive" and same_place:
+                if raw_aliases:
+                    merged=list(dict.fromkeys([*(existing.get("aliases") or ()),*raw_aliases]))
+                    existing["aliases"]=merged
+                if "hostile" in op:
+                    existing["hostile"]=bool(op["hostile"])
+                return
+            checks.require(False,"编号已存在，沿用原有敌人")
         raw_monster=checks.string(op.get("monster"),"怪物名称")
         m=resolve_monster(raw_monster)
         if m is None:
@@ -86,6 +98,8 @@ def process(state,op,out,sources,*,ki_movement=False):
             if variant and variant.get("base")==m["name"]: m=variant
         c={**m,"max_hp":m["hp"],"id":sid,"name":op.get("name") or m["name"],"species":m["name"],"status":"alive",
            "abilities":{a:m.get(a,10) for a in ABILITIES},"conditions":[],"effects":[],"awarded":False}
+        if raw_aliases:c["aliases"]=list(dict.fromkeys(raw_aliases))
+        if "hostile" in op:c["hostile"]=bool(op["hostile"])
         if c.get("monster_spells"):c.update(feats=[],inventory={},hands={"main":"","off":""},class_levels={},choices={})
         stabilization.death_policy(c,op,sources)
         c["statblock_actions_v2"]=True

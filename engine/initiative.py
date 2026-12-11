@@ -261,6 +261,20 @@ def next_turn(state,out,legendary_choices=None):
 def start_combat(state,op,out):
     ids=checks.names(op.get("actors"),"参战者")
     ids=list(ids)
+    loc=state.get("scene_location","")
+    excluded=set(op.get("exclude_actors") or ())
+    batch_spawned=set(op.get("_batch_spawned") or ())
+    include_all=bool(op.get("include_present_enemies"))
+    for eid,enemy in state.get("enemies",{}).items():
+        if (eid not in ids and eid not in excluded
+                and (not loc or enemy.get("location")==loc)
+                and enemy.get("status")=="alive"
+                and not enemy.get("allied_mount")
+                and not enemy.get("away")
+                and not enemy.get("banished")
+                and enemy.get("hostile") is not False
+                and (enemy.get("hostile") is True or eid in batch_spawned or include_all)):
+            ids.append(eid)
     for uid,pet in familiars.units(state).items():
         pet.pop("orders",None)
         if pet["owner"] in ids and uid not in ids and pet["presence"]=="present" and pet.get("location")==state.get("scene_location","") and familiars.point(state,uid) is not None:ids.append(uid)
