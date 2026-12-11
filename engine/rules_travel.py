@@ -490,9 +490,8 @@ def apply(state,op,out,sources,ctx=None):
             elif "hot" in op:
                 supply.handle(state,{"mode":"climate","actor":k,"hot":op["hot"]},out,sources,ctx)
 
-    lost=state.get("campaign_id","lost_mine")=="lost_mine"
     transport_ctx=ctx or {}
-    if (lost and mode=="walk" and "hero" in party and adventure_hooks.for_campaign(state).has_transport(state,transport_ctx)
+    if (mode=="walk" and "hero" in party and adventure_hooks.for_campaign(state).has_transport(state,transport_ctx)
             and adventure_hooks.for_campaign(state).requests_driver(transport_ctx.get("request",""))):
         checks.require(op.get("transport") in {"货车","牛车","四轮货车"},"玩家明确驾驶实际受托的货车。行程须记录 transport 为货车。")
     if op.get("transport") not in (None,"步行","foot"):
@@ -500,7 +499,7 @@ def apply(state,op,out,sources,ctx=None):
         checks.require(isinstance(vehicle,str) and vehicle in {"客车","货车","四轮货车","马车","牛车"},"此行程适用于徒步或有依据的陆上车辆。")
         known=any(state["party"][k].get("inventory",{}).get(vehicle,0)>0 for k in party) or entourage.has_following_vehicle(state,vehicle,(ctx or {}).get("origin",""))
 
-        if lost and not adventure_hooks.for_campaign(state).route_record(state).get("robbed") and adventure_hooks.for_campaign(state).transport_available(state,(ctx or {}).get("origin","")):
+        if not adventure_hooks.for_campaign(state).route_record(state).get("robbed") and adventure_hooks.for_campaign(state).transport_available(state,(ctx or {}).get("origin","")):
             wording=r"(?:把|将).{0,8}"+vehicle+r".{0,5}(?:交给|借给|托付给)你|(?:你|你们).{0,10}(?:驾着|赶着|驾驶|掌着|拿到了).{0,6}"+vehicle
             known=known or any(re.search(wording,row["text"]) for row in (ctx or {}).get("routes",[]))
             known=known or (adventure_hooks.for_campaign(state).has_transport(state,transport_ctx) and not adventure_hooks.for_campaign(state).other_transport_request(transport_ctx.get("request","")) and vehicle in {"牛车","货车","四轮货车"})
@@ -561,7 +560,7 @@ def apply(state,op,out,sources,ctx=None):
             checks.require(not route.get("lost_tracks"),"需要先花时间重新寻找已丢失的踪迹。")
             tracking=track(state,op,party,terrain,out,route,ctx=ctx)
         forage_origin=(ctx or {}).get("origin") or route["location"]
-        if lost and mode=="walk":
+        if mode=="walk":
 
             waypoint=adventure_hooks.for_campaign(state).next_waypoint(state,route,party,ctx)
             if waypoint is None:
@@ -645,7 +644,7 @@ def apply(state,op,out,sources,ctx=None):
     elif town_limit is not None and moved:
 
         adventure_hooks.for_campaign(state).record_arrival_leg(state,state["travel"]["last"],ctx,op.get("transport"))
-    elif lost and moved and mode=="walk":
+    elif moved and mode=="walk":
         adventure_hooks.for_campaign(state).record_transport_leg(state,state["travel"]["last"],transport_ctx,op.get("transport"))
     return state["travel"]["last"]
 

@@ -78,7 +78,7 @@ def _run(action_id, text):
                 raise persistence.Conflict("行动已撤回。")
             state, world = persistence.game(db)
             recent = persistence.messages(db,world["epoch"],limit=9)
-        lost=worldbook.is_lost(world)
+        hooks=adventure_hooks.for_campaign(world)
         text=rules_hex.followup(text,recent)
         text=action_plans.cast_identity_followup(text,recent,state["party"].get("hero") or {})
         stage, ck = row["stage"], json.loads(row["checkpoint"])
@@ -110,13 +110,13 @@ def _run(action_id, text):
             reply["before_adventure"]=True
             persistence.advance(action_id,stage,"resolved",reply)
             continue
-        if (stage=="new" and lost and world["location"]=="冒险启程前" and not world.get("story")
+        if (stage=="new" and hooks.module_opening and world["location"]=="冒险启程前" and not world.get("story")
                 and worldbook.opening_request(text)):
-            opening=adventure_hooks.for_campaign(world).adventure_opening.checkpoint(text,state,world)
+            opening=hooks.opening_checkpoint(text,state,world)
             if opening:
                 persistence.advance(action_id,stage,"initiative",opening)
                 continue
-        if stage=="new" and not lost and not world.get("story"):
+        if stage=="new" and not hooks.module_opening and not world.get("story"):
             reply={"state":state,"world":world,"plan":{},"sources":[],"outcomes":[],"fixed_reply":worldbook.opening(world)}
             state["scene_location"]=world["location"]
             persistence.advance(action_id,stage,"resolved",reply)
@@ -126,24 +126,12 @@ def _run(action_id, text):
                 next_stage,data=inspected
                 persistence.advance(action_id,stage,next_stage,data)
                 continue
-            if lost:
-                pending=state.get("pending_departure")
-                if (not pending and len(state["party"])>1 and recent and recent[-1]["role"]=="assistant"
-                        and recent[-1]["text"].endswith(adventure_hooks.for_campaign(world).adventure_road.FORMATION_PROMPT)
-                        and adventure_hooks.for_campaign(world).adventure_road.wagon_offered(world) and not state.get("road_journey")):
-                    pending=state["pending_departure"]={"origin":world["location"],"positions":{},
-                        "members":{k:c["id"] for k,c in state["party"].items()},"request":"恢复原护送行程"}
-                if pending and (pending["origin"]!=world["location"] or pending.get("members")!={k:c["id"] for k,c in state["party"].items()}):
-                    state.pop("pending_departure",None)
-                    pending=None
-                site=adventure_hooks.for_campaign(world).adventure_road.record(state)
-                phase="formation" if pending else "ambush" if (world["location"]==adventure_hooks.for_campaign(world).adventure_road.SITE and site.get("active_ambush")) else None
-                if phase and (choice:=adventure_hooks.for_campaign(world).adventure_road.interpret_transition(text,state,world,recent,phase)):
-                    persistence.advance(action_id,stage,"initiative",local_actions.road_checkpoint(choice,state,world))
-                    continue
-        if stage=="new" and lost and state.get("trail_fall_choice"):
+            if choice:=hooks.road_choice(text,state,world,recent):
+                persistence.advance(action_id,stage,"initiative",local_actions.road_checkpoint(choice,state,world))
+                continue
+        if stage=="new" and state.get("trail_fall_choice") and (fall:=hooks.resolve_fall(text,state,world)):
 
-            persistence.advance(action_id,stage,"resolved",adventure_hooks.for_campaign(world).adventure_trail.resolve_fall(text,state,world))
+            persistence.advance(action_id,stage,"resolved",fall)
             continue
         if stage=="new" and (cmd:=protocol_commands.checkpoint(text,state,world,recent)):
             persistence.advance(action_id,stage,"resolved",cmd)
@@ -166,7 +154,7 @@ def _run(action_id, text):
                 # A physical clue, private whisper or die receipt keeps its own
                 # audience and source. Only previously witnessed recruitment is eligible.
                 specific=(message_chat.recall(text,state,world)
-                          or (adventure_hooks.for_campaign(world).adventure_opening.checkpoint(text,state,world,persistence.witnessed_turn) if lost and world["location"]!="冒险启程前" else None)
+                          or (hooks.opening_checkpoint(text,state,world,persistence.witnessed_turn) if world["location"]!="冒险启程前" else None)
                           or local_actions.known_answer(text,state,world,recent,consult_book=False))
                 if specific is not None:
                     persistence.advance(action_id,stage,"resolved",specific)
@@ -180,10 +168,8 @@ def _run(action_id, text):
                 elif personal_recall.VISIT_ORDER.search(query):answer["personal_recall_question"]=query
                 persistence.advance(action_id,stage,"resolved",answer)
                 continue
-        if lost and stage in ("new","retrieved"):
-            adventure_hooks.for_campaign(world).adventure_lookout.prepare(state,world["location"])
-            adventure_hooks.for_campaign(world).adventure_kennel.prepare(state,world["location"])
-            adventure_hooks.for_campaign(world).adventure_bridge.prepare(state,world["location"])
+        if stage in ("new","retrieved"):
+            hooks.prepare_location(state,world["location"])
         if stage=="new":
             if ended:=local_actions.natural_end_turn(text,state,world):
                 persistence.advance(action_id,stage,"resolved" if ended.get("fixed_reply") else "initiative",ended)
@@ -246,7 +232,7 @@ def _run(action_id, text):
             if reputation:=renown.checkpoint(text,state,world,recent,action_id):
                 persistence.advance(action_id,stage,"resolved",reputation)
                 continue
-            delivery=adventure_hooks.for_campaign(world).adventure_delivery.checkpoint(text,state,world,action_id) if lost else None
+            delivery=hooks.delivery_checkpoint(text,state,world,action_id)
             if delivery is not None:
                 persistence.advance(action_id,stage,"resolved",delivery)
                 continue
@@ -271,52 +257,11 @@ def _run(action_id, text):
                     narration.remember(world,account["draft"],0,action_id)
                 persistence.advance(action_id,stage,"resolved",account)
                 continue
-            if lost:
-
-
-                if opening:=adventure_hooks.for_campaign(world).adventure_opening.checkpoint(text,state,world,persistence.witnessed_turn):
-                    persistence.advance(action_id,stage,"resolved" if opening.get("fixed_reply") else "initiative",opening)
-                    continue
-
-                if approach:=adventure_hooks.for_campaign(world).adventure_mine_route.checkpoint(text,state,world,action_id):
-                    persistence.advance(action_id,stage,"resolved",approach)
-                    continue
-                if bridge:=adventure_hooks.for_campaign(world).adventure_bridge.local_intent(text,state,world):
-                    roll_start=len(state["rolls"])
-                    draft,outcomes=adventure_hooks.for_campaign(world).adventure_bridge.execute(bridge,state,world)
-                    persistence.advance(action_id,stage,"initiative",{"sources":list(adventure_hooks.for_campaign(world).adventure_bridge.sources()),"recall":"","state":state,
-                        "plan":{"ops":[],"road_scene":draft},"outcomes":outcomes,"rolls":state["rolls"][roll_start:]})
-                    continue
-                den=adventure_hooks.for_campaign(world).adventure_kennel.local_intent(text,state,world)
-                if den:
-                    roll_start=len(state["rolls"])
-                    draft,outcomes=adventure_hooks.for_campaign(world).adventure_kennel.execute(den,state,world)
-                    accounts=draft.pop("_kennel_accounts",{})
-                    persistence.advance(action_id,stage,"initiative",{"sources":list(adventure_hooks.for_campaign(world).adventure_kennel.sources()),"recall":"","state":state,
-                        "kennel_accounts":accounts,"plan":{"ops":[],"road_scene":draft},"outcomes":outcomes,"rolls":state["rolls"][roll_start:]})
-                    continue
-                guard=adventure_hooks.for_campaign(world).adventure_lookout.local_intent(text,state,world)
-                if guard:
-                    roll_start=len(state["rolls"])
-                    draft,outcomes=adventure_hooks.for_campaign(world).adventure_lookout.execute(guard,state,world)
-                    persistence.advance(action_id,stage,"initiative",{"sources":list(adventure_hooks.for_campaign(world).adventure_lookout.sources()),"recall":"","state":state,
-                        "plan":{"ops":[],"road_scene":draft},"outcomes":outcomes,"rolls":state["rolls"][roll_start:]})
-                    continue
-                trail=adventure_hooks.for_campaign(world).adventure_trail.local_intent(text,state,world)
-                if trail:
-                    roll_start=len(state["rolls"])
-                    draft,outcomes=adventure_hooks.for_campaign(world).adventure_trail.execute(trail,state,world)
-                    persistence.advance(action_id,stage,"initiative",{"sources":list(adventure_hooks.for_campaign(world).adventure_trail.sources()),"recall":"","state":state,
-                        "plan":{"ops":[],"road_scene":draft},"outcomes":outcomes,"rolls":state["rolls"][roll_start:]})
-                    continue
-                road=adventure_hooks.for_campaign(world).adventure_road.local_intent(text,state,world)
-                if (not road and len(state["party"])>1 and adventure_hooks.for_campaign(world).adventure_road.wagon_offered(world)
-                        and not state.get("road_journey") and not adventure_hooks.for_campaign(world).adventure_road.record(state)
-                        and adventure_hooks.for_campaign(world).adventure_road._at_departure(world["location"],(adventure_hooks.for_campaign(world).adventure_road._departure(world) or {}).get("location"))):
-                    road=adventure_hooks.for_campaign(world).adventure_road.interpret_transition(text,state,world,recent,"origin")
-                if road:
-                    persistence.advance(action_id,stage,"initiative",local_actions.road_checkpoint(road,state,world,request=text))
-                    continue
+            encounter=hooks.encounter_checkpoint(text,state,world,recent,action_id,persistence.witnessed_turn,local_actions.road_checkpoint)
+            if encounter:
+                next_stage,data=encounter
+                persistence.advance(action_id,stage,next_stage,data)
+                continue
             if receipt:=rules_bardic.jack_question(text,state,world) or local_actions.hit_die_reply(text,state,world) or local_actions.potion_reply(text,state,world) or local_actions.pearl_reply(text,state,world) or local_actions.staff_armor_reply(text,state,world) or local_actions.flexible_casting_reply(text,state,world) or local_actions.dragon_wings_reply(text,state,world) or local_actions.affinity_duration_reply(text,state,world) or local_actions.dragon_ancestor_reply(text,state,world) or local_actions.draconic_resilience_reply(text,state,world):
                 persistence.advance(action_id,stage,"resolved",receipt)
                 continue
@@ -371,7 +316,7 @@ def _run(action_id, text):
         if stage=="retrieved" and ck.get("mode")=="行动" and not ck.get("missing"):
             # Old pending turns have retrieved sources but have not committed any
             # dice, time, cargo or position. Recover recognized departures under the same ID.
-            if lost and (road:=adventure_hooks.for_campaign(world).adventure_road.local_intent(text,state,world)) in {"resume","journey"}:
+            if (road:=hooks.road_intent(text,state,world)) in {"resume","journey"}:
                 persistence.advance(action_id,stage,"initiative",local_actions.road_checkpoint(road,state,world,request=text))
                 continue
             if rules_travel.relevant(text) or ck.get("travel_push_on")=="push" or rules_travel.march_limit_pending(state):
@@ -493,7 +438,7 @@ def _run(action_id, text):
                         ck["plan"].update(opening["plan"])
                         ck["sources"].extend(opening["sources"])
                         draft=opening["plan"]["road_scene"]
-                    elif not lost:
+                    elif not hooks.module_opening:
                         draft={"observations":worldbook.opening(world),"location":world["location"],
                                "canonical_scene":True,"minutes":0,"memories":[]}
                     else:

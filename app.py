@@ -202,7 +202,7 @@ def lobby():
 @app.post("/api/tables")
 @app.post("/api/lobby/tables")
 def new_table(body:NewTable):
-    try:return table_store.create(body.campaign_id)
+    try:return table_store.create(body.campaign_id, body.title)
     except ValueError as exc:raise HTTPException(422,str(exc)) from exc
 
 

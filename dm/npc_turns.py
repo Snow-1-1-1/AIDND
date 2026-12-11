@@ -50,8 +50,7 @@ def npc_actions(ctx, state, key, feedback):
         request["实际察觉的精神探查"]={"施法者":probes,"可选行动":"可在自己回合用一个动作进行智力对抗。","操作":{"op":"thought","mode":"contest","actor":key,"caster":probes[0]}}
     if webs:=rules_web.areas(state,key):
         request["当地蛛网"]=[{k:w[k] for k in ("id","point","direction","anchor","burning","burned")} for w in webs]
-    if lost and state["combat"].get("kennel") and state["enemies"].get(key,{}).get("species") in ("地精","熊地精"):
-        request["本地释放动物动作"]=adventure_hooks.for_campaign(state).adventure_kennel.SCHEMA
+    request.update(adventure_hooks.for_campaign(state).npc_options(state,key))
     simple_monster=key in state["enemies"] and not feedback and not any(
         checks.actor(state,key).get(field) for field in ("spells","slots","resources","class_levels"))
     protocol=protocols.assemble(state,ctx,ctx.get("资料摘录",[])) if not simple_monster else """

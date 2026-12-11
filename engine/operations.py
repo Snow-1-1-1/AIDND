@@ -16,7 +16,6 @@ from engine import rules_feat_support as feat_support
 from engine import rules_forms as forms
 from engine import rules_goodberry as goodberry
 from engine import rules_inspiration as inspiration
-from books.adventure_registry import is_lost
 from engine import rules_mage_armor as mage_armor
 from engine import rules_minor_magic as minor_magic
 from engine import rules_rage as rage
@@ -42,7 +41,7 @@ from engine import recovery
 
 def process(state,op,out,sources,*,ki_movement=False):
     if op.get("op") in {"bridge_notice","kennel","barthen_delivery"}:
-        checks.require(is_lost(state),"此动作只属于失落矿坑")
+        checks.require(op["op"] in adventure_hooks.for_campaign(state).encounter_ops,"此战役不支持该动作")
     if op.get("op")=="release_shillelagh":return shillelagh.drop(state,op,out)
     if op.get("op")=="weapon_bond":return weapon_bond.action(state,op,out)
     if op.get("op")=="bridge_notice":
@@ -112,11 +111,7 @@ def process(state,op,out,sources,*,ki_movement=False):
     elif kind=="familiar":familiars.apply(state,op,out)
     elif kind=="start_combat":
         initiative.start_combat(state,op,out)
-        if is_lost(state) and state.get("adventure_sites"):
-
-            adventure_hooks.for_campaign(state).prepare_terrain(state)
-
-            adventure_hooks.for_campaign(state).mark_combatants(state)
+        if adventure_hooks.for_campaign(state).initialize_site_combat(state):
             scene_objects.hydrate_combat(state)
         wild_shape.observe_combat(state,state["combat"]["actors"])
     elif kind=="turn": initiative.next_turn(state,out,op.get("legendary"))

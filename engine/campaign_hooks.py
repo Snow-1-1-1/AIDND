@@ -95,7 +95,37 @@ class DefaultCampaignHooks:
     def manages_site(self, site):
         return False
 
-    # Lifecycle hooks consumed polymorphically by dm/ so non-default campaigns never need is_lost branches.
+    encounter_ops = frozenset()
+    module_opening = False
+    passage_sites = {}
+    opening_title = None
+
+    def initialize_site_combat(self, state):
+        return False
+
+    def consume_thrown_weapon(self, me, op):
+        pass
+
+    def opening_checkpoint(self, text, state, world, *args):
+        return None
+
+    def road_choice(self, text, state, world, recent):
+        return None
+
+    def resolve_fall(self, text, state, world):
+        return None
+
+    def prepare_location(self, state, location):
+        pass
+
+    def delivery_checkpoint(self, text, state, world, action_id):
+        return None
+
+    def encounter_checkpoint(self, text, state, world, recent, action_id, witnessed_turn, road_checkpoint):
+        return None
+
+    def road_intent(self, text, state, world):
+        return None
     def preparing_commission(self, state, world, request):
         return False
 
@@ -107,6 +137,9 @@ class DefaultCampaignHooks:
 
     def vehicle_unavailable_reply(self, state, world, ctx):
         return None
+
+    def npc_options(self, state, key):
+        return {}
 
     def npc_tactics(self, ctx, state, key, feedback):
         return None

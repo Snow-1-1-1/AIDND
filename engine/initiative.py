@@ -13,7 +13,6 @@ from engine import rules_feat_support as feat_support
 from engine import rules_goodberry as goodberry
 from engine import rules_hex as hexes
 from engine import rules_images as images
-from books.adventure_registry import is_lost
 from engine import rules_minor_magic as minor_magic
 from engine import rules_precision as precision
 from engine import rules_rage as rage
@@ -224,10 +223,8 @@ def next_turn(state,out,legendary_choices=None):
         tactics.begin_turn(state,key)
         rage.turn_start(state,key,out)
         message_spell.turn(state,key)
-        if is_lost(state) and c.get("cragmaw_bridge"):
-
-            adventure_hooks.for_campaign(state).on_initiative(state,out,initiative=key)
-            if not c.get("active"):return
+        adventure_hooks.for_campaign(state).on_initiative(state,out,initiative=key)
+        if not c.get("active"):return
         cooperation.begin_turn(state,key)
         familiars.tick(state,key)
         if familiars.own(state,key):card.pop("beast_help",None);card.pop("dodging",None)

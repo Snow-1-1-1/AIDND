@@ -77,7 +77,6 @@ _EXPORTS = {
     **dict.fromkeys(('AMMO_ALIASES',), 'books.library'),
     **dict.fromkeys(('Counter',), 'collections'),
     **dict.fromkeys(('SPELL_NAMES', 'ABILITIES', 'BACKGROUND', 'BACKGROUND_GEAR', 'BACKGROUND_ALIAS', 'BG_VARIANTS', 'CASTER', 'CLASS', 'RACE', 'RACE_ALIAS', 'SKILL', 'SKILL_ALIAS', 'SLOTS', 'START', 'SUBCLASS', 'tables'), 'books.catalog'),
-    **dict.fromkeys(('is_lost',), 'books.adventure_registry'),
     **dict.fromkeys(('initial', 'require', 'integer', 'string', 'names', 'mod', 'proficiency', 'actor', 'dice', 'aura_bonus', 'save_bonus', '_base_save_bonus', 'roll_expr', 'record', 'd20', 'dragon_interaction_bonus', 'resolve_check'), 'engine.checks'),
     **dict.fromkeys(('ARMOR', 'GEAR_DEFAULT', 'INSTRUMENTS', 'BARD_FOCI', 'ARCANE_FOCI', 'HOLY_FOCI', 'DRUID_FOCI', 'CLASS_FOCI', 'CASTING_GEAR', 'SPELL_ALIAS', 'PREPARED', 'CANTRIPS', 'KNOWN', 'SPELL_DEFAULT', 'DOMAIN', 'enchanted', 'weapon_data', 'slot_max', 'ac_components', '_ordinary_ac_components', 'recalc_ac', 'starting_focus_options', 'starting_gear_groups', 'starting_gear', 'add_token', 'spells_for', 'spell_counts', 'set_magic', 'choose_subclass', 'roll_trinket', 'create', 'class_features'), 'engine.characters'),
     **dict.fromkeys(('open_threat', 'notice_concealed', 'WagerUnavailable', 'settle_wager'), 'engine.encounters'),

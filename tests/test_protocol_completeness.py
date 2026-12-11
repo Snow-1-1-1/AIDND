@@ -152,6 +152,10 @@ def cases():
 
 
 class ProtocolCompletenessTests(unittest.TestCase):
+    def test_combat_setup_uses_local_statblock(self):
+        contract=protocols.assemble({}, {"protocol_intents":["combat"]})
+        self.assertIn("引擎读取本地数据块",contract)
+
     def test_every_dispatched_operation_has_a_planner_scenario(self):
         paths = [ROOT / "engine" / name for name in ("transactions.py", "operations.py", "item_actions.py")]
         paths.extend((ROOT / "adventures").rglob("*.py"))

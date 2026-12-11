@@ -26,6 +26,9 @@ def initialize():
         CREATE TABLE IF NOT EXISTS saves(id TEXT PRIMARY KEY,campaign_id TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS heroes(id TEXT PRIMARY KEY,card TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS visits(hero TEXT,save TEXT,book TEXT,place TEXT,PRIMARY KEY(hero,save));""")
+        db.execute("BEGIN IMMEDIATE")
+        if "title" not in {column[1] for column in db.execute("PRAGMA table_info(saves)")}:
+            db.execute("ALTER TABLE saves ADD COLUMN title TEXT")
     with persistence.connection() as db:
         attach(db)
         row=db.execute("INSERT OR IGNORE INTO roster.saves(id,campaign_id) VALUES('legacy',?)",(registry.LOST,))
@@ -34,9 +37,10 @@ def initialize():
             sync(db,state["party"].get("hero"),world,{"id":"legacy","campaign_id":registry.LOST})
 
 
-def create(book):
+def create(book, title=None):
     if book not in registry.registry(library.BOOKS):raise ValueError("战役不存在")
-    table={"campaign_id":book,"id":uuid.uuid4().hex}
+    clean = title.strip()[:80] if isinstance(title, str) and title.strip() else None
+    table={"campaign_id":book,"id":uuid.uuid4().hex,"title":clean}
     with scope(table):
         persistence.init()
         with persistence.connection() as db:
@@ -45,7 +49,7 @@ def create(book):
             s["campaign_id"]=book
             s["combat_difficulty"]="adaptive"
             db.execute("UPDATE game SET state=?,world=? WHERE id=1",(persistence.dump(s),persistence.dump(w)))
-            db.execute("INSERT INTO roster.saves(id,campaign_id) VALUES(?,?)",(table["id"],book))
+            db.execute("INSERT INTO roster.saves(id,campaign_id,title) VALUES(?,?,?)",(table["id"],book,clean))
     return table
 
 

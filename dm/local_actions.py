@@ -271,7 +271,7 @@ def road_checkpoint(choice,state,world,request=None):
 def inspect_scene(text,state,world,turn,recent=()):
     here=world["location"]
     active={k:v for k,v in state.get("concealed_threats",{}).items() if v["place"]==here and not v.get("exposed")
-            and (not v.get("road") or worldbook.is_lost(world) and adventure_hooks.for_campaign(state).adventure_road.record(state).get("active_ambush"))}
+            and (not v.get("road") or adventure_hooks.for_campaign(world).route_record(state).get("active_ambush"))}
     if not active:return None
     decision=narration.observe_intent(text,active)
     method=decision.get("method")
@@ -338,11 +338,10 @@ def known_answer(text,state,world,recent,*,consult_book=True):
         r"(?:这里的|眼前的|这条|那条)?(?:干涸的|曲折的)?(?:通道|水渠|渠道)(?:到底|大约)?"
         r"(?:(?P<width>有多宽|多宽|宽几尺|宽多少尺)|(?P<depth>有多深|多深|底部比地面低多少尺)|"
         r"(?P<height>(?:离开房间后|出房间后|在房间内|在房间里)?(?:的)?(?:天花板|净高)(?:有多高|多高|是多少|有几尺)))[？?。]?",text.strip())
-    if worldbook.is_lost(world) and consult_book and state["party"].get("hero") and passage_question:
+    if consult_book and state["party"].get("hero") and passage_question:
         path=[part.strip() for part in re.split(r"[·/／]",world["location"])]
         place=path[-1]
-        sites={"营房废墟":("campaign:L1710:1","一条狭窄曲折的通道向东穿过废墟。"),
-               "冶炼洞窟":("campaign:L2158:1","水车位于房间地板上凿出的十英尺宽通道中，但通道已经干涸。")}
+        sites=adventure_hooks.for_campaign(world).passage_sites
         parents={"营房废墟":{"峭壁堡","克拉摩堡"},"冶炼洞窟":{"回声洞","回声洞穴","回声洞窟"}}
         anchor=(world.get("story") or [{}])[-1]
         anchored=(len(path)==1 and place in sites and world.get("route","主线")=="主线"

@@ -14,7 +14,6 @@ from engine import rules_feat_support as feat_support
 from engine import rules_forms as forms
 from engine import rules_hex as hexes
 from engine import rules_hiding as hiding
-from books.adventure_registry import is_lost
 from engine import rules_parry as parry
 from engine import rules_precision as precision
 from engine import rules_rage as rage
@@ -145,15 +144,12 @@ def attack(state,op,out,*,opportunity=False,familiar_strike=False,command_die=No
     b=feat_support.redirect(state,a,b,out)
     op={**op,"target":b}
     if command_die:op["_commanded"]=True
-    if is_lost(state) and state["combat"].get("kennel"):
-
-        adventure_hooks.for_campaign(state).on_attack(state,a,b)
+    hooks = adventure_hooks.for_campaign(state)
+    hooks.on_attack(state,a,b)
     me,foe=checks.actor(state,a),checks.actor(state,b)
     if op.get("weapon")=="徒手打击" and not any(row["name"]=="徒手打击" for row in me.get("attacks",[])):
         op={**op,"weapon":"徒手"}
-    if is_lost(state) and me.get("adventure_site")=="cragmaw-overpass" and op.get("weapon")=="标枪" and op.get("thrown"):
-        checks.require(me.get("inventory",{}).get("标枪",0)>0,"哨兵目前没有已登记可投掷的标枪。")
-        me["inventory"]["标枪"]-=1
+    hooks.consume_thrown_weapon(me,op)
     if op.get("precision"):precision.available(me)
     checks.require(not feat_support.rider_of(state,a),"受控坐骑只能疾走、撤离或闪避，不能发动攻击")
     checks.require(not effects.effect_names(me)&(effects.INCAPACITATED|{"加速倦怠"}),"当前不能发动攻击")

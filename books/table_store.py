@@ -37,7 +37,8 @@ def lobby():
     from books.library_trade import balance
     books=registry.registry(library.BOOKS)
     with closing(sqlite3.connect(roster_db())) as db:
-        saves=[dict(id=i,campaign_id=k,created=t) for i,k,t in db.execute("SELECT * FROM saves ORDER BY created DESC,rowid DESC")]
+        db.row_factory=sqlite3.Row
+        saves=[{"title":None, **dict(row)} for row in db.execute("SELECT * FROM saves ORDER BY created DESC,rowid DESC")]
         heroes=[]
         for i,card in db.execute("SELECT id,card FROM heroes ORDER BY rowid DESC"):
             h=json.loads(card)

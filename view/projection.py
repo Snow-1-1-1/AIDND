@@ -33,6 +33,7 @@ from view import player_catalog
 from view import player_journal
 from view.creation_catalog import DWARF_TOOLS
 from books import table_store
+from engine import custody, entourage
 from storage import persistence, snapshots
 
 
@@ -182,6 +183,18 @@ def unfinished_class_spells(state):
     return result
 
 
+def travel_and_custody(state, location):
+    def fields(rows, keys):
+        return [{k: row[k] for k in keys if k in row} for row in rows]
+
+    return {
+        "vehicles": fields(entourage.active_vehicles(state,location), ("name","kind","driver","status","location")),
+        "entourage": fields(entourage.active_entourage(state,location), ("name","role","status","location")),
+        "escrow": fields(custody.active_escrow(state), ("actor","actor_id","holder","item","quantity","condition")),
+        "pending_transfers": fields(custody.active_pending(state,location), ("actor","actor_id","direction","counterparty","item","quantity","condition")),
+    }
+
+
 def snapshot():
     from view.map_view import atlas
     from engine.encounter_difficulty import MODES
@@ -191,7 +204,7 @@ def snapshot():
         row = db.execute("SELECT * FROM turns WHERE stage!='done'").fetchone()
         chat = [plain_receipts.format_message(m) for m in party_witnesses.player_messages(persistence.messages(db,world["epoch"]))]
         notes = player_journal.notebook(world,chat)
-        return {"combat_difficulty":state.get("combat_difficulty","raw"),"difficulty_options":MODES,"id":(table_store.current.get() or {}).get("id","local"),"campaign_id":world.get("campaign_id","lost_mine"),"party":public_party(state),"location":world["location"],"minutes":world["elapsed"],"rules_minutes":state["minutes"],"clock":world_clock.describe(world["elapsed"]),
+        return {**travel_and_custody(state,world["location"]), "combat_difficulty":state.get("combat_difficulty","raw"),"difficulty_options":MODES,"id":(table_store.current.get() or {}).get("id","local"),"campaign_id":world.get("campaign_id","lost_mine"),"party":public_party(state),"location":world["location"],"minutes":world["elapsed"],"rules_minutes":state["minutes"],"clock":world_clock.describe(world["elapsed"]),
                 "unfinished_hero_name":state.get("unfinished_hero",{}).get("name",""),
                 "unfinished_ability_allocation":ability_generation.recover_fixed(state),
                 "unfinished_hero_choices":{k:v for k,v in state.get("unfinished_hero",{}).items()

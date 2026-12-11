@@ -7,6 +7,79 @@ from engine.campaign_hooks import DefaultCampaignHooks, DEFAULT, PLUGINS, for_ca
 
 
 class LostMineHooks(DefaultCampaignHooks):
+    encounter_ops = frozenset({"bridge_notice","kennel","barthen_delivery"})
+    module_opening = True
+    opening_title = "在凡达林见我"
+    passage_sites = {"营房废墟":("campaign:L1710:1","一条狭窄曲折的通道向东穿过废墟。"),
+                     "冶炼洞窟":("campaign:L2158:1","水车位于房间地板上凿出的十英尺宽通道中，但通道已经干涸。")}
+
+    def initialize_site_combat(self, state):
+        if not state.get("adventure_sites"):
+            return False
+        self.prepare_terrain(state)
+        self.mark_combatants(state)
+        return True
+
+    def consume_thrown_weapon(self, me, op):
+        from engine import checks
+        if me.get("adventure_site")=="cragmaw-overpass" and op.get("weapon")=="标枪" and op.get("thrown"):
+            checks.require(me.get("inventory",{}).get("标枪",0)>0,"哨兵目前没有已登记可投掷的标枪。")
+            me["inventory"]["标枪"]-=1
+
+    def road_choice(self, text, state, world, recent):
+        pending=state.get("pending_departure")
+        if (not pending and len(state["party"])>1 and recent and recent[-1]["role"]=="assistant"
+                and recent[-1]["text"].endswith(self.adventure_road.FORMATION_PROMPT)
+                and self.adventure_road.wagon_offered(world) and not state.get("road_journey")):
+            pending=state["pending_departure"]={"origin":world["location"],"positions":{},
+                "members":{k:c["id"] for k,c in state["party"].items()},"request":"恢复原护送行程"}
+        if pending and (pending["origin"]!=world["location"] or pending.get("members")!={k:c["id"] for k,c in state["party"].items()}):
+            state.pop("pending_departure",None)
+            pending=None
+        site=self.adventure_road.record(state)
+        phase="formation" if pending else "ambush" if (world["location"]==self.adventure_road.SITE and site.get("active_ambush")) else None
+        if phase and (choice:=self.adventure_road.interpret_transition(text,state,world,recent,phase)):
+            return choice
+
+    def resolve_fall(self, text, state, world):
+        return self.adventure_trail.resolve_fall(text,state,world)
+
+    def prepare_location(self, state, location):
+        for site in (self.adventure_lookout,self.adventure_kennel,self.adventure_bridge):
+            site.prepare(state,location)
+
+    def delivery_checkpoint(self, text, state, world, action_id):
+        return self.adventure_delivery.checkpoint(text,state,world,action_id)
+
+    def opening_checkpoint(self, text, state, world, *args):
+        return self.adventure_opening.checkpoint(text,state,world,*args)
+
+    def road_intent(self, text, state, world):
+        return self.adventure_road.local_intent(text,state,world)
+
+    def encounter_checkpoint(self, text, state, world, recent, action_id, witnessed_turn, road_checkpoint):
+        if opening:=self.opening_checkpoint(text,state,world,witnessed_turn):
+            return ("resolved" if opening.get("fixed_reply") else "initiative"),opening
+        if approach:=self.adventure_mine_route.checkpoint(text,state,world,action_id):
+            return "resolved",approach
+        for site in (self.adventure_bridge,self.adventure_kennel,self.adventure_lookout,self.adventure_trail):
+            if intent:=site.local_intent(text,state,world):
+                start=len(state["rolls"])
+                draft,outcomes=site.execute(intent,state,world)
+                data={"sources":list(site.sources()),"recall":"","state":state,"plan":{"ops":[],"road_scene":draft},
+                      "outcomes":outcomes,"rolls":state["rolls"][start:]}
+                if site is self.adventure_kennel:
+                    data["kennel_accounts"]=draft.pop("_kennel_accounts",{})
+                return "initiative",data
+        road=self.road_intent(text,state,world)
+        route=self.adventure_road
+        if (not road and len(state["party"])>1 and route.wagon_offered(world)
+                and not state.get("road_journey") and not route.record(state)
+                and route._at_departure(world["location"],(route._departure(world) or {}).get("location"))):
+            road=route.interpret_transition(text,state,world,recent,"origin")
+        if road:
+            return "initiative",road_checkpoint(road,state,world,request=text)
+
     def settle_defeat(self,s,out):
         return self.adventure_road.defeat(s,out,settling=True)
 
@@ -43,10 +116,12 @@ class LostMineHooks(DefaultCampaignHooks):
         return self.adventure_kennel.pack(s, key, target)
 
     def on_attack(self, s, key, target):
-        return self.adventure_kennel.combat_attack(s, key, target)
+        if s["combat"].get("kennel"):
+            return self.adventure_kennel.combat_attack(s, key, target)
 
     def on_initiative(self, s, out, initiative=None):
-        return self.adventure_bridge.tick(s, out, initiative)
+        if s["combat"].get("cragmaw_bridge"):
+            return self.adventure_bridge.tick(s, out, initiative)
 
     def signal(self, s, op, out):
         return self.adventure_bridge.signal(s, op, out)
@@ -138,6 +213,11 @@ class LostMineHooks(DefaultCampaignHooks):
         else:
             note += "你打算去哪里取车？"
         return note
+
+    def npc_options(self, state, key):
+        if state["combat"].get("kennel") and state["enemies"].get(key,{}).get("species") in ("地精","熊地精"):
+            return {"本地释放动物动作":self.adventure_kennel.SCHEMA}
+        return {}
 
     def npc_tactics(self, ctx, state, key, feedback):
         if not feedback and (kennel := self.adventure_kennel.tactics(state, key)) is not None:

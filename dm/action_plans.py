@@ -12,6 +12,23 @@ from engine import custody as custody_state
 from engine import encounters
 
 
+def combat_statblock_refs(ops, state):
+    """Only setup-only plans can dispense with a redundant stat-block summary."""
+    if not ops or any(op.get("op") not in {"spawn","start_combat"} for op in ops):
+        return set()
+    refs=set()
+    for op in ops:
+        if op["op"]=="spawn":
+            name=op.get("monster")
+            monsters=[library.resolve_monster(name)] if isinstance(name,str) else []
+        else:
+            monsters=[state.get("enemies",{}).get(key) for key in op.get("actors",[]) if isinstance(key,str)]
+        for monster in monsters:
+            if monster and (ref:=library.statblock_id(monster.get("source"))):
+                refs.add(ref)
+    return refs
+
+
 def custody_pending(state, ctx):
     return bool(custody_state.active_pending(state, ctx.get("当前地点", ""), state.get("minutes", 0)))
 from engine import oath_atonement
@@ -314,7 +331,7 @@ def apply_plan(ctx, state, sources, *, world=None):
                               for ref in ("phb:r165-1279","phb:r195-1911")]
                     if any(o.get("op")=="use" for o in plan["ops"]):
                         evidence.append({"id":"phb:r192-1314","quote":"执行疾走动作时，你可以在本回合里获得额外的移动力。"})
-                proof=handbook.proof(evidence,ctx["资料摘录"])
+                proof=handbook.proof(evidence,ctx["资料摘录"], optional_statblocks=combat_statblock_refs(plan["ops"],state))
                 for op in skill_ops:
                     for cite in ability_sources.proof(op,ctx["资料摘录"],private=True):
                         if op["op"]=="group_check" and cite["id"]==rules_group_checks.SOURCE:

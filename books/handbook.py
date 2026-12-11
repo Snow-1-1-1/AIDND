@@ -64,7 +64,7 @@ def resolve_spell_name(value, aliases=None):
     return clean
 
 
-def proof(raw, hits):
+def proof(raw, hits, *, optional_statblocks=()):
     by_id = {h["id"]:h for h in hits}
     result=[]
     if not isinstance(raw,list):
@@ -87,6 +87,15 @@ def proof(raw, hits):
             if start>=0:
                 quote=src[mapping[start]:mapping[start+len(candidate)-1]+1]
                 result.append({"id":h["id"],"title":h["title"],"quote":quote})
+                continue
+            # Indexed excerpts can carry a third, numeric chunk component.
+            kind, _, coordinates=h["id"].partition(":")
+            line, _, chunk=coordinates.partition(":")
+            stat_line=quote.strip().lstrip("> ").strip()
+            if (f"{kind}:{line}" in optional_statblocks and (not chunk or chunk.isdecimal())
+                    and kind in {"monster","mpmm","ftd","bgg"}
+                    and stat_line.startswith(("**先攻**","**先攻加值**","**Initiative**"))
+                    and all(ch in "+-−()（）0123456789 ：:" for ch in stat_line.split("**",2)[-1])):
                 continue
             raise ValueError(f"引文必须逐字连续匹配标出的原文。请核对 {h['id']} 中的「{quote[:100]}」，从该条目复制直接支持裁定的短句。")
         result.append({"id":h["id"],"title":h["title"],"quote":quote.strip()})

@@ -4,7 +4,7 @@ import re
 
 from books import library
 from books import adventure_index
-from books.adventure_registry import is_lost
+from adventures import hooks as adventure_hooks
 from dm import npc_identity
 
 
@@ -44,13 +44,14 @@ def anchors(query, world, route=None):
     trail=world.get("story",[])
     follow_module=(route or route_for(query,world,"沿用"))!="支线"
     refs=[]
-    if is_lost(world) and world["location"]=="冒险启程前" and follow_module:
-        refs.extend(r.ref for r in rows if r.title=="在凡达林见我")
+    hooks=adventure_hooks.for_campaign(world)
+    if hooks.opening_title and world["location"]=="冒险启程前" and follow_module:
+        refs.extend(r.ref for r in rows if r.title==hooks.opening_title)
     if follow_module and recalling_terms(query,trail):
         refs.append(prior_anchor(query,trail)["id"])
     refs.extend(r.ref for r in adventure_index.sections_for(query,world["location"],trail,world.get("people",{}),rows,follow_module))
     limit=4
-    if follow_module and trail and not is_lost(world):
+    if follow_module and trail and not hooks.module_opening:
         current=":".join(trail[-1]["id"].split(":")[:2])
         for index,row in enumerate(rows):
             if row.ref==current:

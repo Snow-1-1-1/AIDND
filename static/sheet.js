@@ -183,7 +183,18 @@ function drawCharacterSheet(root) {
     getRulesMinutes: () => game.rules_minutes ?? game.minutes
   };
 
-  if (characterTab === "gear") window.sheetViews.drawGear(shell, card, helpers);
+  if (characterTab === "gear") {
+    window.sheetViews.drawGear(shell, card, helpers);
+    badges(shell, "随行载具", (game.vehicles || []).map(v =>
+      [v.name, v.status === "parked" ? "停放中" : "随行", v.driver].filter(Boolean).join(" · ")));
+    badges(shell, "随行人员", (game.entourage || []).map(m =>
+      [m.name, m.role, m.status === "waiting" ? "等候中" : "随行"].filter(Boolean).join(" · ")));
+    const owned = row => row.actor_id ? row.actor_id === card.id : row.actor === selectedActor;
+    badges(shell, "托管在外", (game.escrow || []).filter(owned).map(r =>
+      [r.item + " ×" + r.quantity, r.holder, r.condition].filter(Boolean).join(" · ")));
+    badges(shell, "本地待交接", (game.pending_transfers || []).filter(owned).map(r =>
+      [(r.direction === "give" ? "交出 " : "领取 ") + r.item + " ×" + r.quantity, r.counterparty, r.condition].filter(Boolean).join(" · ")));
+  }
   else if (characterTab === "spell") window.sheetViews.drawSpells(shell, card, helpers);
   else if (characterTab === "downtime") drawDowntime(shell, card);
   else if (characterTab === "growth") drawGrowth(shell, card);
